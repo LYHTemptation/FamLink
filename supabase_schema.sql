@@ -811,5 +811,35 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.admin_cancel_photobook_order(UUID, TEXT) TO authenticated;
 
+-- 30. 가족 애칭(families.nickname) 및 커스텀 채팅방·상단 고정 공지 영구 저장(public.chat_rooms)
+ALTER TABLE public.families
+  ADD COLUMN IF NOT EXISTS nickname TEXT;
+
+CREATE TABLE IF NOT EXISTS public.chat_rooms (
+  id TEXT NOT NULL,
+  family_id UUID REFERENCES public.families(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL DEFAULT '가족 대화방',
+  member_ids JSONB DEFAULT '[]'::jsonb,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  pinned_notice JSONB,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  PRIMARY KEY (family_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_family ON public.chat_rooms (family_id, updated_at DESC);
+ALTER TABLE public.chat_rooms ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Family members can manage own chat rooms" ON public.chat_rooms;
+CREATE POLICY "Family members can manage own chat rooms" ON public.chat_rooms
+  FOR ALL USING (family_id = public.get_my_family_id())
+  WITH CHECK (family_id = public.get_my_family_id());
+
+DO $$
+BEGIN
+  BEGIN alter publication supabase_realtime add table public.chat_rooms; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
+
+
 
 

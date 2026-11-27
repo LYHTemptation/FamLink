@@ -12,6 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MessageCircle, ArrowDown } from 'lucide-react-native';
+import { supabase } from '../lib/supabase';
 import { stripEmojis } from '../utils/topics';
 
 import {
@@ -407,20 +408,59 @@ export default function ChatScreen({
       }
     }
 
-    AsyncStorage.getItem(`@famlink_pinned_notice_${selectedRoomId}`)
-      .then((res) => {
-        if (res) {
-          try {
-            setPinnedNotice(JSON.parse(res));
-          } catch (_) {
+    let isMounted = true;
+    const famId = currentUserProfile?.family_id;
+
+    // 1. public.chat_rooms 영구 DB에서 상단 고정 공지 조회 (대화 200건 초과 시에도 유지)
+    const syncPinnedNoticeFromDB = async () => {
+      if (famId) {
+        try {
+          const { data: roomRow, error } = await supabase
+            .from('chat_rooms')
+            .select('pinned_notice')
+            .eq('family_id', famId)
+            .eq('id', selectedRoomId)
+            .maybeSingle();
+
+          if (!error && roomRow) {
+            if (!isMounted) return;
+            if (roomRow.pinned_notice) {
+              setPinnedNotice(roomRow.pinned_notice);
+              AsyncStorage.setItem(
+                `@famlink_pinned_notice_${selectedRoomId}`,
+                JSON.stringify(roomRow.pinned_notice)
+              ).catch(() => {});
+            } else {
+              setPinnedNotice(null);
+              AsyncStorage.removeItem(`@famlink_pinned_notice_${selectedRoomId}`).catch(() => {});
+            }
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // 2. 오프라인 또는 chat_rooms 미생성 환경 시 로컬 캐시 폴백
+      AsyncStorage.getItem(`@famlink_pinned_notice_${selectedRoomId}`)
+        .then((res) => {
+          if (!isMounted) return;
+          if (res) {
+            try {
+              setPinnedNotice(JSON.parse(res));
+            } catch (_) {
+              setPinnedNotice(null);
+            }
+          } else {
             setPinnedNotice(null);
           }
-        } else {
-          setPinnedNotice(null);
-        }
-      })
-      .catch(() => {});
-  }, [selectedRoomId, messages, isMessageInRoom]);
+        })
+        .catch(() => {});
+    };
+
+    syncPinnedNoticeFromDB();
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedRoomId, messages, isMessageInRoom, currentUserProfile?.family_id]);
 
   // ⚡ 채팅 탭이 실제로 활성화(isActive)되어 있고 방에 들어가 있을 때만 읽음 처리 트리거
   useEffect(() => {
@@ -683,6 +723,21 @@ export default function ChatScreen({
       );
     } catch (_) {}
 
+    if (currentUserProfile?.family_id) {
+      Promise.resolve(
+        supabase.from('chat_rooms').upsert(
+          {
+            id: selectedRoomId,
+            family_id: currentUserProfile.family_id,
+            name: selectedRoomId === 'family-group' ? '우리 가족 수다방' : '가족 대화방',
+            pinned_notice: noticeObj,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'family_id,id' }
+        )
+      ).catch(() => {});
+    }
+
     if (onSendMessage) {
       onSendMessage({
         text: `[공지설정] ${JSON.stringify(noticeObj)}`,
@@ -692,7 +747,7 @@ export default function ChatScreen({
 
     setContextMenuVisible(false);
     Alert.alert('공지 등록 📌', '가족 대화방 상단에 공지로 고정되었습니다.');
-  }, [selectedMsgForMenu, selectedRoomId, myActorName, onSendMessage]);
+  }, [selectedMsgForMenu, selectedRoomId, myActorName, onSendMessage, currentUserProfile?.family_id]);
 
   const handleUnpinNotice = useCallback(async () => {
     setPinnedNotice(null);
@@ -700,6 +755,19 @@ export default function ChatScreen({
       try {
         await AsyncStorage.removeItem(`@famlink_pinned_notice_${selectedRoomId}`);
       } catch (_) {}
+
+      if (currentUserProfile?.family_id) {
+        Promise.resolve(
+          supabase
+            .from('chat_rooms')
+            .update({
+              pinned_notice: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('family_id', currentUserProfile.family_id)
+            .eq('id', selectedRoomId)
+        ).catch(() => {});
+      }
 
       if (onSendMessage) {
         onSendMessage({
@@ -711,7 +779,7 @@ export default function ChatScreen({
         });
       }
     }
-  }, [selectedRoomId, onSendMessage]);
+  }, [selectedRoomId, onSendMessage, currentUserProfile?.family_id]);
 
   const handleTriggerDelete = useCallback(() => {
     if (!selectedMsgForMenu) return;

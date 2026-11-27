@@ -324,25 +324,26 @@ function InteriorScreen({
   const todayStartIso = useMemo(() => `${todayDateStr}T00:00:00.000Z`, [todayDateStr]);
 
   const refreshWhisperExpCounts = useCallback(async () => {
-    if (!currentUserProfile?.id) return;
+    if (!currentUserProfile?.id || !familyId) return;
     try {
+      const sendPrefix = `WHISPER_SEND:${currentUserProfile.id}:${todayDateStr}`;
+      const readPrefix = `WHISPER_READ:${currentUserProfile.id}:${todayDateStr}`;
       const { data, error } = await supabase
         .from('petmong_activities')
-        .select('activity_type, exp_earned')
-        .eq('user_id', currentUserProfile.id)
-        .gte('created_at', todayStartIso)
-        .in('activity_type', ['WHISPER', 'WHISPER_READ']);
+        .select('action_type')
+        .eq('family_id', familyId)
+        .gte('created_at', todayStartIso);
 
       if (!error && Array.isArray(data)) {
-        const sendCount = data.filter(d => d.activity_type === 'WHISPER' && (d.exp_earned || 0) > 0).length;
-        const readCount = data.filter(d => d.activity_type === 'WHISPER_READ' && (d.exp_earned || 0) > 0).length;
+        const sendCount = data.filter(d => (d.action_type || '').startsWith(sendPrefix)).length;
+        const readCount = data.filter(d => (d.action_type || '').startsWith(readPrefix)).length;
         setDailyWhisperSendExpCount(sendCount);
         setDailyWhisperReadExpCount(readCount);
       }
     } catch (e) {
       console.warn('Failed to query petmong_activities for whisper exp counts:', e);
     }
-  }, [currentUserProfile?.id, todayStartIso]);
+  }, [currentUserProfile?.id, familyId, todayDateStr, todayStartIso]);
 
   useEffect(() => {
     refreshWhisperExpCounts();
@@ -502,11 +503,8 @@ function InteriorScreen({
       try {
         supabase.from('petmong_activities').insert({
           family_id: familyId,
-          character_id: familyPetmong.id,
-          user_id: currentUserProfile.id,
-          activity_type: actionType,
-          notes: note,
-          exp_earned: 5,
+          actor_id: familyPetmong.id,
+          action_type: `CARE:${actionType}:${currentUserProfile.id}`,
         }).then(() => {}, (e) => console.warn('Activity log error:', e));
       } catch (e) {
         console.warn('Activity log error:', e);
@@ -655,16 +653,16 @@ function InteriorScreen({
         AsyncStorage.setItem(sendKey, String(nextSendCount)).catch(() => {});
       }
 
-      try {
-        await supabase.from('petmong_activities').insert({
-          character_id: familyPetmong?.id,
-          user_id: currentUserProfile?.id,
-          activity_type: 'WHISPER',
-          notes: `${currentUserProfile?.name || '가족'}님이 ${whisperTargetUser.name}님에게 비밀 귓속말 편지를 맡겼습니다 💌`,
-          exp_earned: sendExpToAward,
-        });
-      } catch (actErr) {
-        console.warn('Activity log error:', actErr);
+      if (canEarnSendExp && familyId && familyPetmong?.id && currentUserProfile?.id) {
+        try {
+          await supabase.from('petmong_activities').insert({
+            family_id: familyId,
+            actor_id: familyPetmong.id,
+            action_type: `WHISPER_SEND:${currentUserProfile.id}:${todayDateStr}`,
+          });
+        } catch (actErr) {
+          console.warn('Activity log error:', actErr);
+        }
       }
 
       if (canEarnSendExp && onAwardExp && currentUserProfile?.id) {
@@ -730,16 +728,16 @@ function InteriorScreen({
 
       const sender = familyMembers.find(m => m.id === whisper.from_user_id);
 
-      try {
-        await supabase.from('petmong_activities').insert({
-          character_id: familyPetmong?.id,
-          user_id: currentUserProfile?.id,
-          activity_type: 'WHISPER_READ',
-          notes: `${currentUserProfile?.name || '가족'}님이 ${sender?.name || '가족'}님의 비밀 귓속말을 읽고 하트를 보냈습니다! 💖`,
-          exp_earned: readExpToAward,
-        });
-      } catch (actErr) {
-        console.warn('Activity log error:', actErr);
+      if (canEarnReadExp && familyId && familyPetmong?.id && currentUserProfile?.id) {
+        try {
+          await supabase.from('petmong_activities').insert({
+            family_id: familyId,
+            actor_id: familyPetmong.id,
+            action_type: `WHISPER_READ:${currentUserProfile.id}:${todayDateStr}`,
+          });
+        } catch (actErr) {
+          console.warn('Activity log error:', actErr);
+        }
       }
       refreshWhisperExpCounts();
 
@@ -1385,14 +1383,12 @@ function InteriorScreen({
 
           if (updateError) throw updateError;
 
-          if (currentUserProfile?.id) {
+          if (currentUserProfile?.id && familyId) {
             try {
               await supabase.from('petmong_activities').insert({
-                character_id: familyPetmong.id,
-                user_id: currentUserProfile.id,
-                activity_type: 'REINCARNATION',
-                notes: `${currentUserProfile.name || '가족'}님이 500P로 우리 반려몽의 모습을 ${newEmoji}로 변경했습니다!`,
-                exp_earned: 0,
+                family_id: familyId,
+                actor_id: familyPetmong.id,
+                action_type: `REINCARNATION:${currentUserProfile.id}:${newEmoji || '🐶'}`,
               });
             } catch (actErr) {
               console.warn('Activity log error:', actErr);

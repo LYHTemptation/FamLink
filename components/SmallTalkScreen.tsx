@@ -150,19 +150,19 @@ function SmallTalkScreen({
     return `@famlink_daily_game_rewards_${currentUserId}_${todayStr}`;
   }, [currentUserId, todayStr]);
 
-  // DB(petmong_activities)에서 오늘 완료한 미니게임 보상 횟수 직접 조회 (크로스 디바이스 동기화)
+  // DB(petmong_activities 실제 컬럼: family_id, actor_id, action_type)에서 오늘 완료한 미니게임 보상 횟수 조회
   const refreshGameRewardCount = useCallback(async () => {
-    if (!currentUserProfile?.id) return;
+    if (!currentUserProfile?.id || !currentUserProfile?.family_id) return;
     try {
+      const prefix = `MINIGAME:${currentUserProfile.id}:${todayStr}:`;
       const { data, error } = await supabase
         .from('petmong_activities')
-        .select('activity_type, exp_earned')
-        .eq('user_id', currentUserProfile.id)
-        .gte('created_at', todayStartIso)
-        .eq('activity_type', 'MINIGAME');
+        .select('id, action_type')
+        .eq('family_id', currentUserProfile.family_id)
+        .ilike('action_type', `${prefix}%`);
 
       if (!error && Array.isArray(data)) {
-        const rewardedCount = data.filter(d => (d.exp_earned || 0) > 0).length;
+        const rewardedCount = data.length;
         setDailyGameRewardCount(rewardedCount);
         AsyncStorage.setItem(rewardStorageKey, String(rewardedCount)).catch(() => {});
         return;
@@ -179,7 +179,7 @@ function SmallTalkScreen({
         }
       })
       .catch(() => {});
-  }, [currentUserProfile?.id, todayStartIso, rewardStorageKey]);
+  }, [currentUserProfile?.id, currentUserProfile?.family_id, todayStr, rewardStorageKey]);
 
   useEffect(() => {
     refreshGameRewardCount();
@@ -200,17 +200,17 @@ function SmallTalkScreen({
         onAwardPetExp(null, finalExp, `${currentUserProfile?.name || '가족'}님의 ${gameTitle} (+${finalExp} EXP)`);
       }
 
-      // Log to petmong_activities for cross-device truth
-      try {
-        await supabase.from('petmong_activities').insert({
-          character_id: petCharacter?.id,
-          user_id: currentUserProfile?.id,
-          activity_type: 'MINIGAME',
-          notes: `${currentUserProfile?.name || '가족'}님이 [${gameTitle}]을 완료했습니다! (${score}점)`,
-          exp_earned: finalExp,
-        });
-      } catch (logErr) {
-        console.warn('Failed to log minigame activity:', logErr);
+      // Log to petmong_activities (실제 스키마 컬럼: family_id, actor_id, action_type) for cross-device truth
+      if (currentUserProfile?.family_id && petCharacter?.id && currentUserProfile?.id) {
+        try {
+          await supabase.from('petmong_activities').insert({
+            family_id: currentUserProfile.family_id,
+            actor_id: petCharacter.id,
+            action_type: `MINIGAME:${currentUserProfile.id}:${todayStr}:${gameTitle}:${finalExp}`,
+          });
+        } catch (logErr) {
+          console.warn('Failed to log minigame activity:', logErr);
+        }
       }
       refreshGameRewardCount();
 

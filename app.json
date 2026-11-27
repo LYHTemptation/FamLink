@@ -2,7 +2,7 @@
   "expo": {
     "name": "FamLink",
     "slug": "family-messenger",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -28,7 +28,7 @@
         "backgroundImage": "./assets/android-icon-background.png"
       },
       "package": "com.yonknow.familymessenger",
-      "versionCode": 4,
+      "versionCode": 6,
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",

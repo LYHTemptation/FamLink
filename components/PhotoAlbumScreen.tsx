@@ -80,11 +80,16 @@ function PhotoAlbumScreen({
   const [dbResponses, setDbResponses] = useState<SmallTalkResponseRow[]>([]);
   const [dbTopics, setDbTopics] = useState<any[]>([]);
 
-  // Load Photobook Project & SmallTalk History on Mount
+  // Load Photobook Project & SmallTalk History on Mount and whenever new SmallTalk responses arrive
+  const smallTalkResponsesSignature = useMemo(
+    () => JSON.stringify(smallTalkState?.responses || {}),
+    [smallTalkState?.responses]
+  );
+
   useEffect(() => {
     loadSavedPhotobookConfig();
     fetchSmallTalkHistory();
-  }, [currentUserProfile?.family_id]);
+  }, [currentUserProfile?.family_id, smallTalkResponsesSignature]);
 
   const loadSavedPhotobookConfig = async (): Promise<void> => {
     try {

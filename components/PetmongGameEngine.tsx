@@ -221,27 +221,55 @@ function PetmongGameEngine({
 
   // 쓰다듬기 콤보 & 바닥 탭 물결 리플 상태
   const [pettingCombo, setPettingCombo] = useState(0);
-  // 쓰다듬기 일일 경험치 획득 횟수 (스마트폰 로컬 스토리지 기반 1일 최대 3회 = 15 EXP 제한)
+  // 쓰다듬기 일일 경험치 획득 횟수 (Supabase DB petmong_activities 기반 1일 최대 3회 = 15 EXP 제한)
   const [dailyPettingExpCount, setDailyPettingExpCount] = useState(0);
+  const pettingActorKey = owner?.id || character?.user_id || 'default';
   const pettingExpStorageKey = useMemo(
-    () => `@famlink_petting_exp_${todayStr}_${character?.id || 'default'}`,
-    [todayStr, character?.id]
+    () => `@famlink_petting_exp_${todayStr}_${pettingActorKey}_${character?.id || 'default'}`,
+    [todayStr, pettingActorKey, character?.id]
   );
 
   useEffect(() => {
     let isMounted = true;
-    AsyncStorage.getItem(pettingExpStorageKey)
-      .then((val) => {
-        if (!isMounted) return;
-        if (val !== null) {
-          setDailyPettingExpCount(parseInt(val, 10) || 0);
+    const targetFamilyId = character?.family_id || owner?.family_id;
+
+    const syncPettingCount = async () => {
+      if (targetFamilyId) {
+        try {
+          const prefix = `PETTING_EXP:${pettingActorKey}:${todayStr}`;
+          const { data, error } = await supabase
+            .from('petmong_activities')
+            .select('id')
+            .eq('family_id', targetFamilyId)
+            .ilike('action_type', `${prefix}%`);
+
+          if (!error && Array.isArray(data)) {
+            if (isMounted) {
+              setDailyPettingExpCount(data.length);
+              AsyncStorage.setItem(pettingExpStorageKey, String(data.length)).catch(() => {});
+            }
+            return;
+          }
+        } catch (e) {
+          console.warn('Petting exp DB sync note:', e);
         }
-      })
-      .catch(() => {});
+      }
+
+      AsyncStorage.getItem(pettingExpStorageKey)
+        .then((val) => {
+          if (!isMounted) return;
+          if (val !== null) {
+            setDailyPettingExpCount(parseInt(val, 10) || 0);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncPettingCount();
     return () => {
       isMounted = false;
     };
-  }, [pettingExpStorageKey]);
+  }, [pettingExpStorageKey, pettingActorKey, todayStr, character?.family_id, owner?.family_id]);
 
   const [floorRipples, setFloorRipples] = useState<FloorRipple[]>([]);
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
@@ -840,6 +868,16 @@ function PetmongGameEngine({
         );
 
         if (onGainExp) onGainExp(5);
+        const targetFamilyId = character?.family_id || owner?.family_id;
+        if (targetFamilyId && character?.id) {
+          Promise.resolve(
+            supabase.from('petmong_activities').insert({
+              family_id: targetFamilyId,
+              actor_id: character.id,
+              action_type: `PETTING_EXP:${pettingActorKey}:${todayStr}:${nextCount}`,
+            })
+          ).catch(() => {});
+        }
         spawnHeartToast(
           `🔥 ${nextCombo}콤보 행복 폭발! +5 EXP 💖 (${nextCount}/${MAX_DAILY_PETTING_EXP_COUNT}회)`
         );

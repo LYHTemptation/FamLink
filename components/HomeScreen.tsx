@@ -224,25 +224,79 @@ function HomeScreenComponent({
       })
       .catch(() => {});
 
+    let nickChannel: any = null;
     if (isSupabaseReady && currentUserProfile?.family_id) {
-      supabase
-        .from('petmong_activities')
-        .select('notes, created_at')
-        .eq('family_id', currentUserProfile.family_id)
-        .eq('action_type', 'FAMILY_NICKNAME_UPDATE')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .then(({ data }) => {
-          const remoteName = data?.[0]?.notes?.trim();
-          if (isMounted && remoteName) {
-            setFamilyNickname(remoteName);
-            AsyncStorage.setItem(nicknameStorageKey, remoteName).catch(() => {});
+      const famId = currentUserProfile.family_id;
+      Promise.resolve(
+        supabase
+          .from('families')
+          .select('nickname')
+          .eq('id', famId)
+          .maybeSingle()
+      )
+        .then(({ data, error }) => {
+          const famNick = !error ? (data as any)?.nickname?.trim() : '';
+          if (isMounted && famNick) {
+            setFamilyNickname(famNick);
+            AsyncStorage.setItem(nicknameStorageKey, famNick).catch(() => {});
+            return;
           }
+          // families.nickname 미적용 환경 폴백: petmong_activities 실제 컬럼(action_type)에서 조회
+          return supabase
+            .from('petmong_activities')
+            .select('action_type, created_at')
+            .eq('family_id', famId)
+            .ilike('action_type', 'FAMILY_NICKNAME:%')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .then(({ data: actData }) => {
+              const rawAction = actData?.[0]?.action_type || '';
+              const remoteName = rawAction.startsWith('FAMILY_NICKNAME:')
+                ? rawAction.slice('FAMILY_NICKNAME:'.length).trim()
+                : '';
+              if (isMounted && remoteName) {
+                setFamilyNickname(remoteName);
+                AsyncStorage.setItem(nicknameStorageKey, remoteName).catch(() => {});
+              }
+            });
         })
         .catch(() => {});
+
+      // 가족 애칭 실시간 동기화 구독 (다른 가족이 변경 시 즉시 반영)
+      try {
+        nickChannel = supabase
+          .channel(`realtime-family-nickname-${famId}`)
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'families', filter: `id=eq.${famId}` },
+            (payload: any) => {
+              const nextNick = payload?.new?.nickname?.trim();
+              if (isMounted && nextNick) {
+                setFamilyNickname(nextNick);
+                AsyncStorage.setItem(nicknameStorageKey, nextNick).catch(() => {});
+              }
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'petmong_activities', filter: `family_id=eq.${famId}` },
+            (payload: any) => {
+              const rawAction = payload?.new?.action_type || '';
+              if (isMounted && rawAction.startsWith('FAMILY_NICKNAME:')) {
+                const nextNick = rawAction.slice('FAMILY_NICKNAME:'.length).trim();
+                if (nextNick) {
+                  setFamilyNickname(nextNick);
+                  AsyncStorage.setItem(nicknameStorageKey, nextNick).catch(() => {});
+                }
+              }
+            }
+          )
+          .subscribe();
+      } catch (_) {}
     }
     return () => {
       isMounted = false;
+      if (nickChannel) supabase.removeChannel(nickChannel);
     };
   }, [nicknameStorageKey, currentUserProfile?.family_id]);
 
@@ -254,23 +308,29 @@ function HomeScreenComponent({
       AsyncStorage.setItem(nicknameStorageKey, cleaned).catch(() => {});
 
       if (isSupabaseReady && currentUserProfile?.family_id) {
-        supabase
-          .from('petmong_activities')
-          .insert({
-            family_id: currentUserProfile.family_id,
-            user_id: currentUserProfile.id,
-            action_type: 'FAMILY_NICKNAME_UPDATE',
-            notes: cleaned,
-            exp_gained: 0,
-            points_awarded: 0,
-          })
-          .then(
-            () => {},
-            () => {}
-          );
+        const famId = currentUserProfile.family_id;
+        // 1. families.nickname 정식 컬럼 영구 저장
+        Promise.resolve(
+          supabase
+            .from('families')
+            .update({ nickname: cleaned } as any)
+            .eq('id', famId)
+        ).catch(() => {});
+
+        // 2. petmong_activities 실제 컬럼(family_id, actor_id, action_type) 동기화 백업
+        const petId = petmongCharacters?.[0]?.id;
+        if (petId) {
+          Promise.resolve(
+            supabase.from('petmong_activities').insert({
+              family_id: famId,
+              actor_id: petId,
+              action_type: `FAMILY_NICKNAME:${cleaned}`,
+            })
+          ).catch(() => {});
+        }
       }
     },
-    [nicknameStorageKey, currentUserProfile?.family_id, currentUserProfile?.id]
+    [nicknameStorageKey, currentUserProfile?.family_id, petmongCharacters]
   );
 
   const familyTitle = familyNickname || '사랑하는 우리 가족';

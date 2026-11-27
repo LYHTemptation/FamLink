@@ -347,6 +347,13 @@ export default function App() {
       })
       .subscribe();
 
+    const chatRoomsChannel = supabase
+      .channel(`realtime-chat-rooms-${familyId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_rooms', filter: `family_id=eq.${familyId}` }, () => {
+        fetchRealChatRooms(familyId);
+      })
+      .subscribe();
+
     const petmongChannel = supabase
       .channel(`realtime-petmong-${familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'petmong_characters' }, (payload) => {
@@ -407,6 +414,7 @@ export default function App() {
       supabase.removeChannel(topicsChannel);
       supabase.removeChannel(profilesChannel);
       supabase.removeChannel(shoppingChannel);
+      supabase.removeChannel(chatRoomsChannel);
       supabase.removeChannel(petmongChannel);
       supabase.removeChannel(presenceChannel);
     };
@@ -501,7 +509,7 @@ export default function App() {
           .update({
             last_active_at: new Date().toISOString(),
             platform: Platform.OS,
-            app_version: '1.0.0',
+            app_version: '1.0.4',
           })
           .eq('id', currentSession.user.id)
       ).catch(() => {});
@@ -559,16 +567,83 @@ export default function App() {
     ]);
     setAppLoading(false);
 
-    // 2단계: 무거운 데이터(채팅 200개, 반려몽 Base64 이미지, 스몰톡 전체 목록, 포토북 1권 캐시)는 백그라운드에서 비동기 로드
+    // 2단계: 무거운 데이터(채팅 200개, 커스텀 채팅방, 반려몽 Base64 이미지, 스몰톡 전체 목록, 포토북 1권 캐시)는 백그라운드에서 비동기 로드
     Promise.all([
       fetchRealSmallTalk(familyId),
       fetchRealMessages(familyId),
+      fetchRealChatRooms(familyId),
       fetchRealPetmongCharacters(familyId, profile?.id),
       fetchRealPetVitals(familyId),
       preloadFamilyPhotobookData(familyId),
     ]).catch((err) => {
       console.warn('Background sync warning:', err);
     });
+  };
+
+  // 커스텀 가족 채팅방 목록 DB 조회 (public.chat_rooms 우선 + 200건 제한 없는 [방생성] 메시지 폴백)
+  const fetchRealChatRooms = async (familyId: string) => {
+    if (!familyId) return;
+    const mergedMap = new Map<string, any>();
+
+    try {
+      const { data: roomRows, error } = await supabase
+        .from('chat_rooms')
+        .select('*')
+        .eq('family_id', familyId)
+        .order('updated_at', { ascending: false });
+
+      if (!error && Array.isArray(roomRows)) {
+        roomRows.forEach((r: any) => {
+          if (r.id && r.id !== 'family-group') {
+            mergedMap.set(r.id, {
+              id: r.id,
+              name: r.name,
+              memberIds: Array.isArray(r.member_ids) ? r.member_ids : [],
+              createdAt: r.created_at,
+            });
+          }
+        });
+      }
+    } catch (_) {}
+
+    // chat_rooms 테이블 생성 전 또는 기존 [방생성] 메시지 호환 (최근 200건 제한에 잘리지 않도록 별도 쿼리)
+    try {
+      const { data: metaMsgs } = await supabase
+        .from('messages')
+        .select('text, created_at')
+        .eq('family_id', familyId)
+        .ilike('text', '%[방생성]%')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (Array.isArray(metaMsgs)) {
+        metaMsgs.forEach((m: any) => {
+          const idx = typeof m.text === 'string' ? m.text.indexOf('[방생성]') : -1;
+          if (idx !== -1) {
+            try {
+              const parsed = JSON.parse(m.text.slice(idx + '[방생성]'.length).trim());
+              if (parsed?.id && !mergedMap.has(parsed.id)) {
+                mergedMap.set(parsed.id, parsed);
+              }
+            } catch (_) {}
+          }
+        });
+      }
+    } catch (_) {}
+
+    if (mergedMap.size > 0) {
+      const remoteList = Array.from(mergedMap.values());
+      setCustomRooms(prev => {
+        const nextMap = new Map<string, any>();
+        remoteList.forEach(r => nextMap.set(r.id, r));
+        prev.forEach(r => {
+          if (r?.id && !nextMap.has(r.id)) nextMap.set(r.id, r);
+        });
+        const nextList = Array.from(nextMap.values());
+        AsyncStorage.setItem('FAMLINK_CUSTOM_ROOMS', JSON.stringify(nextList)).catch(() => {});
+        return nextList;
+      });
+    }
   };
 
   const persistPetmongCache = (familyId: string, chars: PetmongCharacter[]) => {
@@ -1779,7 +1854,25 @@ export default function App() {
     } catch (e) {
       console.error('Failed to save custom room', e);
     }
-    // 🚀 클라우드 실시간 동기화: 별도 DB 테이블 없이도 모든 가족 기기에서 새 대화방이 자동 생성되도록 메타 메시지 브로드캐스트
+
+    // 1. public.chat_rooms 테이블에 영구 저장 (대화가 200건 넘어가도 유실되지 않음)
+    if (isSupabaseReady && profile?.family_id && newRoom?.id) {
+      Promise.resolve(
+        supabase.from('chat_rooms').upsert(
+          {
+            id: newRoom.id,
+            family_id: profile.family_id,
+            name: newRoom.name || '가족 대화방',
+            member_ids: Array.isArray(newRoom.memberIds) ? newRoom.memberIds : [],
+            created_by: profile.id || null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'family_id,id' }
+        )
+      ).catch(() => {});
+    }
+
+    // 2. 클라우드 실시간 동기화: 모든 가족 기기에 새 대화방 생성 메타 메시지 브로드캐스트
     await handleSendMessage({
       text: `[방생성] ${JSON.stringify(newRoom)}`,
       roomId: newRoom.id,
