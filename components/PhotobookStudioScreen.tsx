@@ -56,7 +56,10 @@ import {
   QrCode,
   Smartphone,
   Lock,
+  Package,
+  Copy,
 } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../lib/supabase';
 import { colors, typography, commonStyles } from '../theme';
 import UserAvatar from './UserAvatar';
@@ -68,6 +71,8 @@ import {
   fetchFamilyPhotobookVolume,
   fetchFamilyPhotobookVolumes,
   fetchOrderedVolumeIds,
+  fetchFamilyPhotobookOrders,
+  PhotobookOrderSummary,
   createPhotobookOrderInDB,
   getCachedPhotobookVolume,
   getCachedPhotobookVolumesList,
@@ -92,7 +97,18 @@ import {
   CAPTION_PRESETS_POOL,
   PHOTOBOOK_POINT_PRICE,
   PHOTOBOOK_EXTRA_COPY_POINT,
+  getVolumeSequenceNumber,
+  extractFamilyWordIndex,
 } from './photobook/photobookConstants';
+import {
+  StorybookCoverView,
+  StorybookTextPage,
+  StorybookWordIndexPage,
+} from './photobook/StorybookPages';
+import PhotobookOrderHistoryModal, {
+  FAMLINK_BANK_ACCOUNT,
+  FAMLINK_BANK_LABEL,
+} from './photobook/PhotobookOrderHistoryModal';
 import PhotobookHudModals from './photobook/PhotobookHudModals';
 import styles from './photobook/PhotobookStyles';
 
@@ -179,7 +195,7 @@ export default function PhotobookStudioScreen({
   const isVolumeLocked = useMemo(() => orderedVolumeIds.includes(selectedVolume), [orderedVolumeIds, selectedVolume]);
 
   const [selectedThemeId, setSelectedThemeId] = useState<string>(
-    () => initialCachedVol?.selectedThemeId || 'linen'
+    () => initialCachedVol?.selectedThemeId || 'storybook'
   );
   const currentTheme = STUDIO_THEMES.find(t => t.id === selectedThemeId) || STUDIO_THEMES[0];
   const isDarkTheme = selectedThemeId === 'navy';
@@ -220,21 +236,14 @@ export default function PhotobookStudioScreen({
     () => initialCachedVol?.pageFormats || {}
   );
 
+  // 단일 레트로 그림책 출판 공식: 왼쪽 페이지 = 이야기(프롤로그/스몰톡/낱말사전), 오른쪽 페이지 = 대표 사진 1장(P.16 에필로그 제외)
   const getPageFormat = (sIdx: number, side: string) => {
-    const key = `${sIdx}_${side}`;
-    if (pageFormats[key]) return pageFormats[key];
     const sDef = SPREAD_DEFINITIONS[sIdx] || SPREAD_DEFINITIONS[0];
-    if (sDef.category === 'interview') {
-      return side === 'left' ? 'smalltalk' : 'photo';
-    }
-    if (sDef.category === 'photos') {
-      return 'photo';
-    }
-    if (sDef.category === 'prologue') {
-      return side === 'left' ? 'smalltalk' : 'photo';
-    }
     if (sDef.category === 'epilogue') {
-      return 'smalltalk'; // P.15는 온기 통계 리포트, P.16은 에필로그
+      return 'smalltalk'; // P.15: 우리 가족 낱말 사전, P.16: 에필로그 & 판권지
+    }
+    if (sDef.category === 'prologue' || sDef.category === 'interview') {
+      return side === 'left' ? 'smalltalk' : 'photo';
     }
     return 'photo';
   };
@@ -256,8 +265,23 @@ export default function PhotobookStudioScreen({
     return raw;
   }); // 커스텀 겉표지 대표 사진
   const [coverStyle, setCoverStyle] = useState<string>(
-    () => initialCachedVol?.coverStyle || 'classic'
-  ); // 'classic' (액자형) | 'full' (화보형) | 'minimal' (감성 타이포)
+    () => initialCachedVol?.coverStyle || 'storybook'
+  ); // 'storybook' (레트로 그림책) | 'classic' (액자형) | 'full' (화보형) | 'minimal' (감성 타이포)
+  const isStorybookMode = selectedThemeId === 'storybook' || coverStyle === 'storybook';
+  const currentVolumeSeqNum = useMemo(() => getVolumeSequenceNumber(selectedVolume), [selectedVolume]);
+  const familyWordIndexList = useMemo(() => {
+    const stTexts = (Array.isArray(smallTalkArchiveList) ? smallTalkArchiveList : []).flatMap((item: any) => {
+      const list: string[] = [];
+      if (item?.topic) list.push(String(item.topic));
+      if (Array.isArray(item?.answers)) {
+        item.answers.forEach((a: any) => {
+          if (a?.text) list.push(String(a.text));
+        });
+      }
+      return list;
+    });
+    return extractFamilyWordIndex(messages || [], stTexts);
+  }, [messages, smallTalkArchiveList]);
   const [editTitleModalVisible, setEditTitleModalVisible] = useState(false);
   const [tempTitle, setTempTitle] = useState(bookTitle);
   const [tempSubtitle, setTempSubtitle] = useState(bookSubtitle);
@@ -473,6 +497,87 @@ export default function PhotobookStudioScreen({
   const [orderShippingMemo, setOrderShippingMemo] = useState('문 앞에 놓아주세요');
   const [orderAddCopy, setOrderAddCopy] = useState(false); // 부모님/선물용 추가 1권 (+12,000원 또는 +12,000 P)
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [orderHistoryVisible, setOrderHistoryVisible] = useState(false);
+  const [orderHistoryList, setOrderHistoryList] = useState<PhotobookOrderSummary[]>([]);
+  const [isLoadingOrderHistory, setIsLoadingOrderHistory] = useState(false);
+
+  const handleOpenOrderHistory = async () => {
+    setOrderHistoryVisible(true);
+    setIsLoadingOrderHistory(true);
+    try {
+      const famId = currentUserProfile?.family_id;
+      if (famId && famId !== 'default-family') {
+        const list = await fetchFamilyPhotobookOrders(famId);
+        setOrderHistoryList(list);
+      } else {
+        setOrderHistoryList([]);
+      }
+    } finally {
+      setIsLoadingOrderHistory(false);
+    }
+  };
+
+  // [Pre-flight Check] 주문 전 표지 + 7개 사진 페이지(P.2~14)의 빈 슬롯 및 미업로드 로컬(file://) 사진 사전 점검
+  const handleOpenOrderModalWithCheck = () => {
+    const missingPages: Array<{ label: string; pageNum: number }> = [];
+    const localOnlyPages: string[] = [];
+
+    if (!effectiveCoverPhoto) {
+      missingPages.push({ label: '표지', pageNum: 0 });
+    } else if (typeof effectiveCoverPhoto === 'string' && effectiveCoverPhoto.startsWith('file://')) {
+      localOnlyPages.push('표지');
+    }
+
+    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+      const sDef = SPREAD_DEFINITIONS[sIdx];
+      const sPhotos = getSpreadPhotos(sIdx);
+      const rightPhoto = sPhotos[2] || sPhotos[1];
+      if (!rightPhoto) {
+        missingPages.push({ label: `P.${sDef.rightPage}`, pageNum: sDef.rightPage });
+      } else if (typeof rightPhoto === 'string' && rightPhoto.startsWith('file://')) {
+        localOnlyPages.push(`P.${sDef.rightPage}`);
+      }
+    }
+
+    if (localOnlyPages.length > 0) {
+      Alert.alert(
+        '업로드 미완료 사진 확인',
+        `클라우드에 저장되지 않은 사진(${localOnlyPages.join(', ')})이 있습니다.\n인쇄 시 누락될 수 있으니 사진을 다시 선택해 업로드한 뒤 주문해 주세요.`,
+        [
+          { text: '사진 다시 선택하기', style: 'cancel' },
+          { text: '그래도 주문 진행', onPress: () => setOrderModalVisible(true) },
+        ]
+      );
+      return;
+    }
+
+    if (missingPages.length > 0) {
+      const firstEmpty = missingPages[0];
+      const labels = missingPages.map((p) => p.label).join(', ');
+      Alert.alert(
+        '비어 있는 사진 페이지 안내',
+        `아직 사진이 채워지지 않은 페이지가 ${missingPages.length}곳 있어요.\n(${labels})\n\n사진을 채우고 주문하시겠어요?`,
+        [
+          {
+            text: `${firstEmpty.label}(으)로 이동`,
+            onPress: () => {
+              setStudioViewMode('layout');
+              handleGoToPage(firstEmpty.pageNum);
+            },
+          },
+          {
+            text: '그대로 주문 진행',
+            style: 'default',
+            onPress: () => setOrderModalVisible(true),
+          },
+        ]
+      );
+      return;
+    }
+
+    setOrderModalVisible(true);
+  };
 
   const [mobileAddrSearchVisible, setMobileAddrSearchVisible] = useState(false);
   const [mobileAddrKeyword, setMobileAddrKeyword] = useState('');
@@ -502,6 +607,18 @@ export default function PhotobookStudioScreen({
     try {
       const list = await searchKoreanAddressByKeyword(q);
       setMobileAddrResults(list);
+      if (list.length === 0) {
+        Alert.alert(
+          '검색 결과 없음',
+          '일치하는 도로명 주소를 찾지 못했습니다.\n검색어를 다시 입력하거나 아래 입력칸에 우편번호와 주소를 직접 입력해 주세요.'
+        );
+      }
+    } catch (addrErr) {
+      console.warn('[Photobook] Mobile address search error:', addrErr);
+      Alert.alert(
+        '주소 검색 오류',
+        '네트워크 상태로 인해 주소 검색에 실패했습니다.\n잠시 후 다시 시도하시거나 아래 입력칸에 주소를 직접 입력해 주세요.'
+      );
     } finally {
       setIsSearchingMobileAddr(false);
     }
@@ -672,12 +789,15 @@ export default function PhotobookStudioScreen({
 
     // 4. Supabase DB (family_photobooks) 영구 저장 및 활동 백업 (photobookService 위임)
     if (effectiveFamilyId && effectiveFamilyId !== 'default-family') {
+      setSaveStatus('saving');
       saveFamilyPhotobookToDB({
         familyId: effectiveFamilyId,
         volumeId: currentVol,
         payload: fullPayload,
         updatedBy: currentUserName,
-      });
+      })
+        .then(() => setSaveStatus('saved'))
+        .catch(() => setSaveStatus('idle'));
     }
   }, [
     effectiveFamilyId,
@@ -1203,25 +1323,32 @@ export default function PhotobookStudioScreen({
 
     const memberNames = activeFamilyList.map(m => m.name || m.role).join(', ');
     const essayText = await generatePhotobookEssay({
-      type,
+      type: type === 'epilogue' ? 'epilogue' : 'prologue',
       memberNames,
       topicSnippets,
+      style: isStorybookMode ? 'storybook' : 'essay',
     });
 
     setCustomEssayInput(essayText);
     setIsGeneratingAiEssay(false);
   };
 
-  const handleOpenAiEssayModal = (type: 'prologue' | 'epilogue') => {
+  const handleOpenAiEssayModal = (type: string) => {
     if (isVolumeLocked) {
       showLockedAlert();
       return;
     }
-    setTargetEssayType(type);
+    setTargetEssayType(type as any);
     if (type === 'prologue') {
       setCustomEssayInput(prologueEssay);
-    } else {
+    } else if (type === 'epilogue') {
       setCustomEssayInput(epilogueEssay);
+    } else if (type.startsWith('spread_')) {
+      const sIdxNum = Number(type.replace('spread_', ''));
+      const existing = spreadCaptions[sIdxNum];
+      const fallbackPreset =
+        CAPTION_PRESETS_POOL.storybook[(sIdxNum - 1 + CAPTION_PRESETS_POOL.storybook.length) % CAPTION_PRESETS_POOL.storybook.length];
+      setCustomEssayInput(existing || fallbackPreset);
     }
     setAiEssayModalVisible(true);
   };
@@ -1231,14 +1358,23 @@ export default function PhotobookStudioScreen({
     if (targetEssayType === 'prologue') {
       setPrologueEssay(finalTxt);
       broadcastPhotobookChange({ prologueEssay: finalTxt });
-    } else {
+    } else if (targetEssayType === 'epilogue') {
       setEpilogueEssay(finalTxt);
       broadcastPhotobookChange({ epilogueEssay: finalTxt });
+    } else if (String(targetEssayType).startsWith('spread_')) {
+      const sIdxNum = Number(String(targetEssayType).replace('spread_', ''));
+      const nextCaptions = { ...spreadCaptions, [sIdxNum]: finalTxt };
+      setSpreadCaptions(nextCaptions);
+      broadcastPhotobookChange({ spreadCaptions: nextCaptions });
     }
     setAiEssayModalVisible(false);
     Alert.alert(
-      targetEssayType === 'prologue' ? '프롤로그 반영 완료 📖' : '에필로그 반영 완료 📖',
-      '가족 스몰톡을 담은 AI 글귀가 실시간으로 가족 도서에 수록되었습니다!'
+      targetEssayType === 'prologue'
+        ? '프롤로그 반영 완료 📖'
+        : targetEssayType === 'epilogue'
+        ? '에필로그 반영 완료 📖'
+        : '그림책 문장 반영 완료 📖',
+      '가족의 이야기가 실시간으로 도서에 수록되었습니다!'
     );
   };
 
@@ -1367,6 +1503,11 @@ export default function PhotobookStudioScreen({
               spreadPhotos: nextSpreadPhotos,
             });
           }
+        } else if (effectiveFamilyId && effectiveFamilyId !== 'default-family') {
+          Alert.alert(
+            '사진 클라우드 저장 실패',
+            '네트워크 또는 저장소 오류로 사진이 서버에 업로드되지 않았습니다.\n이 상태로 주문하면 인쇄 본에 해당 사진이 누락될 수 있으니, 잠시 후 사진을 다시 선택해 주세요.'
+          );
         }
       }
     } catch (err) {
@@ -1449,6 +1590,7 @@ export default function PhotobookStudioScreen({
         postal_code: orderPostalCode.trim(),
         shipping_address: fullShippingAddress,
         shipping_memo: orderShippingMemo.trim() || '문 앞 배송 부탁드립니다',
+        points_deducted: usedPoints,
         book_snapshot: bookSnapshot,
         status: isFullyCovered ? 'pending' : 'pending_payment',
       };
@@ -1480,50 +1622,54 @@ export default function PhotobookStudioScreen({
           .catch(() => {});
       }
 
-      setTimeout(() => {
-        setIsSubmittingOrder(false);
-        setOrderModalVisible(false);
+      // [C-6] 주문 INSERT 직후 1초 지연 없이 포인트를 즉시 동기 차감 (조기 이탈 시 무료 발주 방지)
+      if (onDeductPoints && usedPoints > 0) {
+        await Promise.resolve(
+          onDeductPoints(
+            usedPoints,
+            `실물 포토북 ${orderAddCopy ? '2권' : '1권'} ${isFullyCovered ? '100% 무료 교환' : '포인트 차감 주문'}`
+          )
+        );
+        setDbPoints((prev) => (prev !== null ? Math.max(0, prev - usedPoints) : null));
+      }
 
-        if (onDeductPoints && usedPoints > 0) {
-          onDeductPoints(usedPoints, `실물 포토북 ${orderAddCopy ? '2권' : '1권'} ${isFullyCovered ? '100% 무료 교환' : '포인트 차감 주문'}`);
-          setDbPoints((prev) => (prev !== null ? Math.max(0, prev - usedPoints) : null));
-        }
+      setIsSubmittingOrder(false);
+      setOrderModalVisible(false);
 
-        if (onSendOrderNotice) {
-          const orderPayload = {
-            orderNumber,
-            bookTitle,
-            volume: selectedVolume,
-            copies: orderAddCopy ? 2 : 1,
-            totalPrice: cashDiff,
-            pointsUsed: usedPoints,
-            recipient: orderName.trim(),
-            address: fullShippingAddress,
-            postalCode: orderPostalCode.trim(),
-          };
-          onSendOrderNotice(`[포토북카드] ${JSON.stringify(orderPayload)}`);
-        }
+      if (onSendOrderNotice) {
+        const orderPayload = {
+          orderNumber,
+          bookTitle,
+          volume: selectedVolume,
+          copies: orderAddCopy ? 2 : 1,
+          totalPrice: cashDiff,
+          pointsUsed: usedPoints,
+          recipient: orderName.trim(),
+          address: fullShippingAddress,
+          postalCode: orderPostalCode.trim(),
+        };
+        onSendOrderNotice(`[포토북카드] ${JSON.stringify(orderPayload)}`);
+      }
 
-        if (isFullyCovered) {
-          Alert.alert(
-            '양장본 실물 포토북 무료 교환 완료! 📦',
-            `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 16P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n이 권차는 발간 완료되어 원본이 안전하게 보존되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
-            [
-              { text: '소장본 감상하기', style: 'cancel' },
-              { text: '다음 권차 시작하기 ✨', onPress: handleStartNextVolume },
-            ]
-          );
-        } else {
-          Alert.alert(
-            '양장본 인쇄 주문 접수 완료 (입금 대기) 📦',
-            `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'} 주문이 접수되었습니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 할인: -${usedPoints.toLocaleString()} P\n• 입금하실 금액: ${cashDiff.toLocaleString()}원 (배송비 무료)\n• 입금 계좌: 카카오뱅크 3333-28-5683901 (예금주: FamLink)\n• 입금자명: ${orderName.trim()}\n\n입금 확인 즉시 정밀 POD 양장본 인쇄 제작이 시작됩니다! ✨\n\n이 권차는 발간 완료되어 원본이 보존되며, 다음 권차에서 새로운 이야기를 이어갈 수 있습니다!`,
-            [
-              { text: '소장본 감상하기', style: 'cancel' },
-              { text: '다음 권차 시작하기 ✨', onPress: handleStartNextVolume },
-            ]
-          );
-        }
-      }, 1000);
+      if (isFullyCovered) {
+        Alert.alert(
+          '양장본 실물 포토북 무료 교환 완료! 📦',
+          `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 16P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n이 권차는 발간 완료되어 원본이 안전하게 보존되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
+          [
+            { text: '소장본 감상하기', style: 'cancel' },
+            { text: '다음 권차 시작하기 ✨', onPress: handleStartNextVolume },
+          ]
+        );
+      } else {
+        Alert.alert(
+          '양장본 인쇄 주문 접수 완료 (입금 대기) 📦',
+          `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'} 주문이 접수되었습니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 할인: -${usedPoints.toLocaleString()} P\n• 입금하실 금액: ${cashDiff.toLocaleString()}원 (배송비 무료)\n• 입금 계좌: 카카오뱅크 3333-28-5683901 (예금주: FamLink)\n• 입금자명: ${orderName.trim()}\n\n입금 확인 즉시 정밀 POD 양장본 인쇄 제작이 시작됩니다! ✨\n\n이 권차는 발간 완료되어 원본이 보존되며, 다음 권차에서 새로운 이야기를 이어갈 수 있습니다!`,
+          [
+            { text: '소장본 감상하기', style: 'cancel' },
+            { text: '다음 권차 시작하기 ✨', onPress: handleStartNextVolume },
+          ]
+        );
+      }
     };
 
     const handleExecuteOrder = async () => {
@@ -1569,7 +1715,24 @@ export default function PhotobookStudioScreen({
         {/* 책등 스파인 효과 라인 */}
         <View style={[styles.coverSpineBand, { backgroundColor: currentTheme.accent }]} />
 
-        <View style={[styles.coverInnerSurface, (isCompactCanvas || isCompactViewer) && { paddingVertical: 2 }]}>
+        <View style={[styles.coverInnerSurface, (isCompactCanvas || isCompactViewer) && { paddingVertical: 2 }, coverStyle === 'storybook' && { padding: 0, paddingVertical: 0 }]}>
+          {coverStyle === 'storybook' && (
+            <StorybookCoverView
+              volumeNumber={currentVolumeSeqNum}
+              bookTitle={bookTitle}
+              coverSignature={coverSignature}
+              effectiveCoverPhoto={effectiveCoverPhoto}
+              theme={currentTheme}
+              fontStyle={fontStyle}
+              fontScale={fontScale}
+              isViewer={isViewer}
+              isFull={isFull}
+              isCompact={isCompactCanvas || isCompactViewer}
+              onPressTitle={handleOpenEditTitleModal}
+              onPressPhoto={() => handleOpenPhotoPicker('cover')}
+            />
+          )}
+
           {coverStyle === 'classic' && (
             <View style={[styles.coverClassicContainer, (isCompactCanvas || isCompactViewer) && { padding: 4 }]}>
               <View style={[styles.coverEmbossFrame, (isCompactCanvas || isCompactViewer) && { paddingVertical: 6, paddingHorizontal: 6 }]}>
@@ -1798,8 +1961,25 @@ export default function PhotobookStudioScreen({
       );
     }
 
-    // 2. 특수 통계 & 180문답 리포트 페이지 (P.15)
+    // 2. 특수 통계 & 180문답 리포트 페이지 (P.15) — 레트로 그림책 모드 시 '우리 가족 낱말 사전' 부록 렌더링
     if (sDef.category === 'epilogue' && side === 'left' && format === 'smalltalk') {
+      if (isStorybookMode) {
+        return (
+          <StorybookWordIndexPage
+            volumeNumber={currentVolumeSeqNum}
+            words={familyWordIndexList}
+            pageNum={pageNum}
+            messageCount={realMessageCount}
+            smallTalkCount={answeredSmallTalkCount}
+            photoCount={realPhotoCount}
+            theme={currentTheme}
+            fontStyle={fontStyle}
+            fontScale={fontScale}
+            isViewer={isViewer}
+            isFull={isFull}
+          />
+        );
+      }
       return (
         <View style={styles.statsPageContent}>
           <Text style={[styles.statsPageHeading, { color: currentTheme.accent, ...fontStyle }]}>180-DAY MEMORY METRICS</Text>
@@ -1997,6 +2177,57 @@ export default function PhotobookStudioScreen({
       const aLineHeight = isCompactViewer ? 13 : (isViewer ? 16 : isFull ? 13 : 11.8);
       const articlePadV = isCompactViewer ? 3.5 : (isViewer ? 7 : 5);
       const articleMarginB = isCompactViewer ? 3 : (isViewer ? 8 : 6);
+
+      if (selectedThemeId === 'storybook') {
+        const firstTopic = displayTopics[0];
+        const speakerLines = firstTopic
+          ? activeFamilyList
+              .map((m) => {
+                const ansText =
+                  (m.id && firstTopic.answers?.[m.id]) ||
+                  (m.profileId && firstTopic.answers?.[m.profileId]) ||
+                  (m.name && firstTopic.answers?.[m.name]) ||
+                  m.answer ||
+                  '';
+                return ansText
+                  ? { speaker: m.name || m.role || '가족', text: String(ansText).trim() }
+                  : null;
+              })
+              .filter((x): x is { speaker: string; text: string } => Boolean(x))
+          : [];
+
+        const pageRawTexts = [
+          firstTopic?.topic || '',
+          sCaption || '',
+          ...speakerLines.map((s) => s.text),
+        ];
+        const pageKeywords = extractFamilyWordIndex([], pageRawTexts).slice(0, 3);
+
+        return (
+          <StorybookTextPage
+            chapterNumber={String(sIdx).padStart(2, '0')}
+            pageNum={pageNum}
+            topicQuestion={firstTopic?.topic}
+            speakerLines={speakerLines}
+            customStoryLines={sCaption}
+            pageKeywords={pageKeywords}
+            theme={currentTheme}
+            fontStyle={fontStyle}
+            fontScale={fontScale}
+            isViewer={isViewer}
+            isFull={isFull}
+            isCompact={isCompactViewer || isSmallScreen}
+            onPressChangeTopic={() => {
+              setCurrentPageNum(pageNum);
+              handleOpenTopicPicker(0);
+            }}
+            onPressEditText={() => {
+              setCurrentPageNum(pageNum);
+              handleOpenAiEssayModal(`spread_${sIdx}`);
+            }}
+          />
+        );
+      }
 
       return (
         <View style={styles.bookInterviewPageContainer}>
@@ -2850,6 +3081,56 @@ export default function PhotobookStudioScreen({
             </Text>
           </View>
 
+          {!isFullyCovered && (
+            <View
+              style={{
+                backgroundColor: '#FFF7ED',
+                borderWidth: 1,
+                borderColor: '#FED7AA',
+                borderRadius: 12,
+                padding: 12,
+                marginBottom: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#C2410C', marginBottom: 2 }}>
+                  무통장 입금 계좌 안내
+                </Text>
+                <Text style={{ fontSize: 11, color: '#9A3412', fontWeight: '600' }}>
+                  {FAMLINK_BANK_LABEL}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#FDBA74',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                }}
+                onPress={async () => {
+                  try {
+                    await Clipboard.setStringAsync(FAMLINK_BANK_ACCOUNT);
+                    Alert.alert('계좌번호 복사 완료', `카카오뱅크 ${FAMLINK_BANK_ACCOUNT}가 복사되었습니다.`);
+                  } catch (_) {
+                    Alert.alert('입금 계좌 안내', FAMLINK_BANK_LABEL);
+                  }
+                }}
+                activeOpacity={0.8}
+              >
+                <Copy size={12} color="#C2410C" style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#C2410C' }}>계좌 복사</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           <TouchableOpacity
             style={styles.submitOrderBtn}
             onPress={handleExecuteOrder}
@@ -2931,19 +3212,62 @@ export default function PhotobookStudioScreen({
     </View>
   );
 
-  const renderAiEssayModalContent = () => (
+  const renderAiEssayModalContent = () => {
+    const isPrologueTarget = targetEssayType === 'prologue';
+    const isEpilogueTarget = targetEssayType === 'epilogue';
+    const isSpreadStoryTarget = String(targetEssayType).startsWith('spread_');
+    const spreadIdxNum = isSpreadStoryTarget ? Number(String(targetEssayType).replace('spread_', '')) : 0;
+    const spreadLeftPageNum = SPREAD_DEFINITIONS[spreadIdxNum]?.leftPage || currentPageNum;
+
+    const modalTitle = isPrologueTarget
+      ? 'AI 프롤로그 (여는 글) 집필'
+      : isEpilogueTarget
+      ? 'AI 에필로그 (맺는 글) 집필'
+      : `P.${spreadLeftPageNum} 그림책 이야기 편집`;
+
+    const modalSub = isPrologueTarget
+      ? '가족들과 나눈 스몰톡 문답을 바탕으로 따뜻한 여는 글을 완성합니다.'
+      : isEpilogueTarget
+      ? '가족의 온기 기록을 갈무리하는 감동적인 맺는 글을 완성합니다.'
+      : '이 페이지에 담길 그림책 문장을 직접 쓰거나 AI로 다듬어 보세요.';
+
+    const inputLabel = isPrologueTarget
+      ? '📖 프롤로그 본문 문구'
+      : isEpilogueTarget
+      ? '✍️ 에필로그 본문 문구'
+      : `📖 P.${spreadLeftPageNum} 이야기 문구`;
+
+    const presetList = isPrologueTarget
+      ? [
+          '서로 다른 하루를 보낸 우리가 한자리에 모여 속마음을 털어놓던 매 순간이 눈부신 기적이었습니다.',
+          '가장 평범했던 우리 가족의 오늘이 훗날 꺼내볼 가장 애틋하고 빛나는 페이지가 됩니다.',
+          '말하지 않아도 전해지던 마음, 식탁 위에 피어난 웃음꽃을 이 책의 첫 페이지에 새깁니다.',
+        ]
+      : isEpilogueTarget
+      ? [
+          '180번의 질문과 수많은 대화 속에 우리 가족의 사랑은 더욱 단단하고 깊어졌습니다.',
+          '책장을 덮어도 우리 가족의 이야기는 계속됩니다. 언제나 서로의 가장 든든한 품이 되어주길.',
+          '그리울 때마다 펼쳐볼 우리들의 청춘과 사랑의 앨범, 함께여서 참 고맙습니다.',
+        ]
+      : CAPTION_PRESETS_POOL.storybook;
+
+    const applyLabel = isPrologueTarget
+      ? 'P.1 프롤로그에 수록하기'
+      : isEpilogueTarget
+      ? 'P.16 에필로그에 수록하기'
+      : `P.${spreadLeftPageNum} 페이지에 수록하기`;
+
+    return (
     <View style={styles.modalBackdrop}>
       <View style={[styles.pickerSheetCard, { maxHeight: '88%' }]}>
         {/* Header */}
         <View style={styles.sheetHeader}>
           <View style={{ flex: 1, marginRight: 10 }}>
             <Text style={styles.sheetTitle} numberOfLines={1}>
-              {targetEssayType === 'prologue' ? 'AI 프롤로그 (여는 글) 집필' : 'AI 에필로그 (맺는 글) 집필'}
+              {modalTitle}
             </Text>
             <Text style={styles.sheetSub}>
-              {targetEssayType === 'prologue'
-                ? '가족들과 나눈 지난 스몰톡 문답을 바탕으로 따뜻한 여는 글을 완성합니다.'
-                : '180일간의 온기 기록을 갈무리하는 감동적인 맺는 글을 완성합니다.'}
+              {modalSub}
             </Text>
           </View>
           <TouchableOpacity onPress={() => setAiEssayModalVisible(false)} style={styles.closeBtn}>
@@ -2985,7 +3309,7 @@ export default function PhotobookStudioScreen({
 
           {/* 에세이 직접 편집 인풋창 */}
           <Text style={styles.essayInputSectionTitle}>
-            {targetEssayType === 'prologue' ? '📖 프롤로그 본문 문구' : '✍️ 에필로그 본문 문구'}
+            {inputLabel}
           </Text>
           <View style={styles.essayInputCard}>
             <TextInput
@@ -3001,18 +3325,7 @@ export default function PhotobookStudioScreen({
 
           {/* 추천 프리셋 문구 리스트 */}
           <Text style={styles.presetSectionTitle}>추천 감성 글귀 프리셋</Text>
-          {(targetEssayType === 'prologue'
-            ? [
-                '서로 다른 하루를 보낸 우리가 한자리에 모여 속마음을 털어놓던 매 순간이 눈부신 기적이었습니다.',
-                '가장 평범했던 우리 가족의 오늘이 훗날 꺼내볼 가장 애틋하고 빛나는 페이지가 됩니다.',
-                '말하지 않아도 전해지던 마음, 식탁 위에 피어난 웃음꽃을 이 책의 첫 페이지에 새깁니다.',
-              ]
-            : [
-                '180번의 질문과 수많은 대화 속에 우리 가족의 사랑은 더욱 단단하고 깊어졌습니다.',
-                '책장을 덮어도 우리 가족의 이야기는 계속됩니다. 언제나 서로의 가장 든든한 품이 되어주길.',
-                '그리울 때마다 펼쳐볼 우리들의 청춘과 사랑의 앨범, 함께여서 참 고맙습니다.',
-              ]
-          ).map((presetText, pIdx) => (
+          {presetList.map((presetText, pIdx) => (
             <TouchableOpacity
               key={pIdx}
               style={styles.captionPresetItem}
@@ -3032,14 +3345,15 @@ export default function PhotobookStudioScreen({
             >
               <Check size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
               <Text style={styles.captionApplyBtnText}>
-                {targetEssayType === 'prologue' ? 'P.1 프롤로그에 수록하기' : 'P.16 에필로그에 수록하기'}
+                {applyLabel}
               </Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
       </View>
     </View>
-  );
+    );
+  };
 
   const renderTopicPickerContent = () => (
     <View style={styles.modalBackdrop}>
@@ -3470,7 +3784,17 @@ export default function PhotobookStudioScreen({
             )}
           </View>
           <Text style={styles.headerBookTitle}>{currentVolObj.label}</Text>
-          <Text style={styles.headerBookPeriod}>({currentVolObj.period})</Text>
+          {saveStatus === 'saving' ? (
+            <View style={{ backgroundColor: '#F5F5F4', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginLeft: 5 }}>
+              <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#78716C' }}>저장 중…</Text>
+            </View>
+          ) : saveStatus === 'saved' ? (
+            <View style={{ backgroundColor: '#F0FDF4', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginLeft: 5 }}>
+              <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#15803D' }}>저장됨 ✓</Text>
+            </View>
+          ) : (
+            <Text style={styles.headerBookPeriod}>({currentVolObj.period})</Text>
+          )}
           {isVolumeLocked && (
             <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginLeft: 4 }}>
               <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>발간 완료</Text>
@@ -3479,8 +3803,28 @@ export default function PhotobookStudioScreen({
           <ChevronDown size={13} color="#78716C" style={{ marginLeft: 3 }} />
         </TouchableOpacity>
 
-        {/* 페이지 형식 vs 스크롤 형식 모드 전환 탭 */}
-        <View style={styles.headerModeSwitcher}>
+        {/* 우측 컨트롤: 주문/배송 조회 + 페이지/스크롤 모드 전환 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E7E5E4',
+              paddingHorizontal: 8,
+              paddingVertical: 5,
+              borderRadius: 10,
+            }}
+            onPress={handleOpenOrderHistory}
+            activeOpacity={0.8}
+          >
+            <Package size={11} color="#1C1917" style={{ marginRight: 3 }} />
+            <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#1C1917' }}>주문내역</Text>
+          </TouchableOpacity>
+
+          {/* 페이지 형식 vs 스크롤 형식 모드 전환 탭 */}
+          <View style={styles.headerModeSwitcher}>
           <TouchableOpacity
             style={[styles.headerModeTab, studioViewMode === 'layout' && styles.headerModeTabActive]}
             onPress={() => setStudioViewMode('layout')}
@@ -3502,6 +3846,7 @@ export default function PhotobookStudioScreen({
               스크롤
             </Text>
           </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -3517,7 +3862,7 @@ export default function PhotobookStudioScreen({
           paddingHorizontal: 14,
           paddingVertical: 7,
         }}
-        onPress={() => setOrderModalVisible(true)}
+        onPress={handleOpenOrderModalWithCheck}
         activeOpacity={0.85}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
@@ -3716,6 +4061,7 @@ export default function PhotobookStudioScreen({
                   <Text style={[styles.formatSectionLabel, { marginBottom: 8 }]}>표지 디자인 스타일:</Text>
                   <View style={styles.formatSegmentContainer}>
                     {[
+                      { id: 'storybook', label: '그림책', icon: BookOpen },
                       { id: 'classic', label: '액자형', icon: Camera },
                       { id: 'full', label: '화보형', icon: Image },
                       { id: 'minimal', label: '타이포', icon: Type },
@@ -3776,169 +4122,122 @@ export default function PhotobookStudioScreen({
                   </View>
                 </View>
               ) : (
-                /* 내지 3대 포맷 선택 세그먼트 섹션 */
-                <>
-                  <View style={styles.formatSegmentSection}>
-                    {/* 현재 편집 중인 1:1 낱장 페이지 표시 & 3대 포맷 선택 탭 바 */}
-                    <View style={styles.formatSegmentHeaderRow}>
-                      <View style={styles.formatCurrentPageBadge}>
-                        <Text style={styles.formatCurrentPageBadgeText}>
-                          P.{currentPageNum} 편집 중
+                /* 📖 레트로 그림책 단일 공식: 포맷 선택 없이 현재 페이지 핵심 액션만 깔끔하게 제공 */
+                <View style={styles.dockSubActionRow}>
+                  {currentPageNum === 1 ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
+                        onPress={() => handleOpenAiEssayModal('prologue')}
+                        activeOpacity={0.8}
+                      >
+                        <Sparkles size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+                        <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
+                          AI 프롤로그 집필
                         </Text>
-                      </View>
-                      <Text style={styles.formatSectionLabel}>레이아웃 포맷 변경</Text>
-                    </View>
-
-                    <View style={styles.formatSegmentRow}>
-                      <View style={styles.formatSegmentContainer}>
-                        <TouchableOpacity
-                          style={[styles.formatSegmentTab, getPageFormat(currentSpreadIndex, activeSingleSide) === 'photo' && styles.formatSegmentTabActive]}
-                          onPress={() => handleSetPageFormat('photo', currentPageNum)}
-                          activeOpacity={0.8}
-                        >
-                          <Camera size={12} color={getPageFormat(currentSpreadIndex, activeSingleSide) === 'photo' ? '#FF6B47' : '#78716C'} style={{ marginRight: 3 }} />
-                          <Text style={[styles.formatSegmentTabText, getPageFormat(currentSpreadIndex, activeSingleSide) === 'photo' && styles.formatSegmentTabTextActive]}>
-                            포맷1 (사진)
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={[styles.formatSegmentTab, getPageFormat(currentSpreadIndex, activeSingleSide) === 'smalltalk' && styles.formatSegmentTabActive]}
-                          onPress={() => handleSetPageFormat('smalltalk', currentPageNum)}
-                          activeOpacity={0.8}
-                        >
-                          <FileText size={12} color={getPageFormat(currentSpreadIndex, activeSingleSide) === 'smalltalk' ? '#FF6B47' : '#78716C'} style={{ marginRight: 3 }} />
-                          <Text style={[styles.formatSegmentTabText, getPageFormat(currentSpreadIndex, activeSingleSide) === 'smalltalk' && styles.formatSegmentTabTextActive]}>
-                            포맷2 (스몰톡)
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={[styles.formatSegmentTab, getPageFormat(currentSpreadIndex, activeSingleSide) === 'hybrid' && styles.formatSegmentTabActive]}
-                          onPress={() => handleSetPageFormat('hybrid', currentPageNum)}
-                          activeOpacity={0.8}
-                        >
-                          <Sparkles size={12} color={getPageFormat(currentSpreadIndex, activeSingleSide) === 'hybrid' ? '#FF6B47' : '#78716C'} style={{ marginRight: 3 }} />
-                          <Text style={[styles.formatSegmentTabText, getPageFormat(currentSpreadIndex, activeSingleSide) === 'hybrid' && styles.formatSegmentTabTextActive]}>
-                            포맷3 (사진+톡)
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* 보조 에디팅 버튼들: 현재 페이지 포맷에 맞춰 맥락형 도크 제공 */}
-                  <View style={styles.dockSubActionRow}>
-                    {getPageFormat(currentSpreadIndex, activeSingleSide) === 'smalltalk' ? (
-                      <>
-                        <TouchableOpacity
-                          style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
-                          onPress={() => {
-                            setSelectedTopicSlot(0);
-                            setTopicPickerModalVisible(true);
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          <Shuffle size={12} color="#FF6B47" style={{ marginRight: 4 }} />
-                          <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
-                            스몰톡 질문 교체
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.dockSubBtn}
-                          onPress={() => setAppendixModalVisible(true)}
-                          activeOpacity={0.8}
-                        >
-                          <BookOpen size={12} color="#3B82F6" style={{ marginRight: 3 }} />
-                          <Text style={[styles.dockSubBtnText, { color: '#3B82F6' }]}>권말 부록 색인</Text>
-                        </TouchableOpacity>
-                      </>
-                    ) : getPageFormat(currentSpreadIndex, activeSingleSide) === 'hybrid' ? (
-                      <>
-                        <TouchableOpacity
-                          style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
-                          onPress={() => {
-                            setSelectedTopicSlot(0);
-                            setTopicPickerModalVisible(true);
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          <Shuffle size={12} color="#FF6B47" style={{ marginRight: 4 }} />
-                          <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
-                            질문 교체
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.dockSubBtn}
-                          onPress={() => handleOpenPhotoPicker(activeSingleSide === 'left' ? 0 : 2)}
-                          activeOpacity={0.8}
-                        >
-                          <Camera size={12} color="#FF6B47" style={{ marginRight: 3 }} />
-                          <Text style={styles.dockSubBtnText}>사진 변경</Text>
-                        </TouchableOpacity>
-                      </>
-                    ) : (
-                      <>
-                        <TouchableOpacity
-                          style={styles.dockSubBtn}
-                          onPress={() => {
-                            const pageLayoutKey = `${currentSpreadIndex}_${activeSingleSide}`;
-                            const isCurrentlyWide = (spreadLayouts[pageLayoutKey] ?? spreadLayouts[currentSpreadIndex]) === 'wide';
-                            const next = isCurrentlyWide ? 'single' : 'wide';
-                            const nextLayouts = { ...spreadLayouts, [pageLayoutKey]: next };
-                            setSpreadLayouts(nextLayouts);
-                            broadcastPhotobookChange({ spreadLayouts: nextLayouts });
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          <Layout size={12} color="#FF6B47" style={{ marginRight: 3 }} />
-                          <Text style={styles.dockSubBtnText}>
-                            {(spreadLayouts[`${currentSpreadIndex}_${activeSingleSide}`] ?? spreadLayouts[currentSpreadIndex]) === 'wide' ? '1장 전면' : '2장 분할'}
-                          </Text>
-                        </TouchableOpacity>
-
-                        {/* AI 글귀: 첫 페이지(P.1) 또는 마지막 페이지(P.16)에서 활성화 */}
-                        {(currentPageNum === 1 || currentPageNum === TOTAL_PHOTOBOOK_PAGES) && (
-                          <TouchableOpacity
-                            style={[styles.dockSubBtn, { backgroundColor: '#F3E8FF', borderColor: '#E9D5FF' }]}
-                            onPress={() => handleOpenAiEssayModal(currentPageNum === 1 ? 'prologue' : 'epilogue')}
-                            activeOpacity={0.8}
-                          >
-                            <Sparkles size={12} color="#7C3AED" style={{ marginRight: 3 }} />
-                            <Text style={[styles.dockSubBtnText, { color: '#7C3AED', fontWeight: '800' }]}>
-                              {currentPageNum === 1 ? 'AI 프롤로그' : 'AI 에필로그'}
-                            </Text>
-                          </TouchableOpacity>
-                        )}
-
-                        <TouchableOpacity
-                          style={styles.dockSubBtn}
-                          onPress={() => {
-                            setSelectedTopicSlot(0);
-                            setTopicPickerModalVisible(true);
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          <BookOpen size={12} color="#3B82F6" style={{ marginRight: 3 }} />
-                          <Text style={[styles.dockSubBtnText, { color: '#3B82F6' }]}>스몰톡 문답</Text>
-                        </TouchableOpacity>
-                      </>
-                    )}
-                  </View>
-                </>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.dockSubBtn}
+                        onPress={handleOpenEditTitleModal}
+                        activeOpacity={0.8}
+                      >
+                        <Edit3 size={13} color="#1C1917" style={{ marginRight: 4 }} />
+                        <Text style={styles.dockSubBtnText}>제목 편집</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : currentPageNum === TOTAL_PHOTOBOOK_PAGES ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
+                        onPress={() => handleOpenAiEssayModal('epilogue')}
+                        activeOpacity={0.8}
+                      >
+                        <Sparkles size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+                        <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
+                          AI 에필로그 집필
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.dockSubBtn}
+                        onPress={() => handleGoToPage(0)}
+                        activeOpacity={0.8}
+                      >
+                        <BookOpen size={13} color="#1C1917" style={{ marginRight: 4 }} />
+                        <Text style={styles.dockSubBtnText}>표지 보기</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : currentPageNum === TOTAL_PHOTOBOOK_PAGES - 1 ? (
+                    <>
+                      <TouchableOpacity
+                        style={styles.dockSubBtn}
+                        onPress={() => setAppendixModalVisible(true)}
+                        activeOpacity={0.8}
+                      >
+                        <BookOpen size={13} color="#1C1917" style={{ marginRight: 4 }} />
+                        <Text style={styles.dockSubBtnText}>권말 부록 보기</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
+                        onPress={() => handleGoToPage(TOTAL_PHOTOBOOK_PAGES)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
+                          에필로그 (P.16) →
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : getPageFormat(currentSpreadIndex, activeSingleSide) === 'smalltalk' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
+                        onPress={() => {
+                          setSelectedTopicSlot(0);
+                          setTopicPickerModalVisible(true);
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <Shuffle size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+                        <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
+                          스몰톡 질문 교체
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.dockSubBtn}
+                        onPress={() => handleOpenAiEssayModal(`spread_${currentSpreadIndex}`)}
+                        activeOpacity={0.8}
+                      >
+                        <Edit3 size={13} color="#1C1917" style={{ marginRight: 4 }} />
+                        <Text style={styles.dockSubBtnText}>문장 직접 쓰기</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
+                      onPress={() => handleOpenPhotoPicker(activeSingleSide === 'left' ? 0 : 2)}
+                      activeOpacity={0.8}
+                    >
+                      <Camera size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+                      <Text style={[styles.dockSubBtnText, { color: '#FF6B47', fontWeight: '800' }]}>
+                        P.{currentPageNum} 사진 교체
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               )}
 
               {/* 실물 도서 포인트 교환/주문 메인 CTA 버튼 */}
               {isVolumeLocked ? (
                 <View style={styles.lockedCtaRow}>
-                  <View style={[styles.dockMainOrderBtn, styles.lockedOrderDoneBtn]}>
+                  <TouchableOpacity
+                    style={[styles.dockMainOrderBtn, styles.lockedOrderDoneBtn]}
+                    onPress={handleOpenOrderHistory}
+                    activeOpacity={0.85}
+                  >
                     <CheckCircle2 size={14} color="#166534" strokeWidth={2.4} style={{ marginRight: 5 }} />
                     <Text style={styles.lockedOrderDoneText}>
-                      발간 완료 (인쇄 제작 중) 📦
+                      발간 완료 · 배송 조회 📦
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.dockMainOrderBtn, styles.startNextVolBtn]}
                     onPress={handleStartNextVolume}
@@ -3953,7 +4252,7 @@ export default function PhotobookStudioScreen({
               ) : (
                 <TouchableOpacity
                   style={styles.dockMainOrderBtn}
-                  onPress={() => setOrderModalVisible(true)}
+                  onPress={handleOpenOrderModalWithCheck}
                   activeOpacity={0.85}
                 >
                   <Gift size={14} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 5 }} />
@@ -4038,7 +4337,7 @@ export default function PhotobookStudioScreen({
             ) : (
               <TouchableOpacity
                 style={styles.previewBottomOrderBtn}
-                onPress={() => setOrderModalVisible(true)}
+                onPress={handleOpenOrderModalWithCheck}
                 activeOpacity={0.85}
               >
                 <Gift size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
@@ -4163,7 +4462,7 @@ export default function PhotobookStudioScreen({
 
             <TouchableOpacity
               style={styles.fullViewerOrderBtn}
-              onPress={() => setOrderModalVisible(true)}
+              onPress={handleOpenOrderModalWithCheck}
               activeOpacity={0.85}
             >
               <ShoppingBag size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
@@ -4303,6 +4602,15 @@ export default function PhotobookStudioScreen({
           )}
         </View>
       </Modal>
+
+      {/* 포토북 주문 · 배송 조회 모달 */}
+      <PhotobookOrderHistoryModal
+        visible={orderHistoryVisible}
+        loading={isLoadingOrderHistory}
+        orders={orderHistoryList}
+        onClose={() => setOrderHistoryVisible(false)}
+        onRefresh={handleOpenOrderHistory}
+      />
 
     </View>
   );

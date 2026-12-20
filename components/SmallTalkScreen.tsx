@@ -34,8 +34,13 @@ import {
 import UserAvatar from './UserAvatar';
 import { colors, typography, commonStyles } from '../theme';
 import SnackCatchGame from './minigames/SnackCatchGame';
-import CardMatchGame from './minigames/CardMatchGame';
 import BubblePopGame from './minigames/BubblePopGame';
+import BubbleTierArtwork from './minigames/BubbleTierArtwork';
+import {
+  fetchWeeklyFamilyLeaderboard,
+  WeeklyRankEntry,
+  MinigameType,
+} from '../services/minigameService';
 import { useTransparentImage } from '../lib/imageTransparencyService';
 import { stripEmojis } from '../utils/topics';
 
@@ -131,10 +136,32 @@ function SmallTalkScreen({
   // 로컬 집안일 상태
   const [fallbackChores, setFallbackChores] = useState<ChoreItem[]>([]);
 
-  // 1. 체류형 3대 반려몽 미니게임 모달 상태
+  // 1. 체류형 2대 반려몽 미니게임 모달 상태 (버블 머지 · 과일 슬라이스 집중 라인업)
   const [isSnackGameVisible, setIsSnackGameVisible] = useState(false);
-  const [isCardMatchGameVisible, setIsCardMatchGameVisible] = useState(false);
   const [isBubbleGameVisible, setIsBubbleGameVisible] = useState(false);
+
+  // 이번 주 우리 가족 주간 랭킹 보드 상태
+  const [rankTabGame, setRankTabGame] = useState<MinigameType>('bubble_merge');
+  const [weeklyBubbleRank, setWeeklyBubbleRank] = useState<WeeklyRankEntry[]>([]);
+  const [weeklySliceRank, setWeeklySliceRank] = useState<WeeklyRankEntry[]>([]);
+
+  const refreshWeeklyLeaderboards = useCallback(async () => {
+    const famId = currentUserProfile?.family_id || 'local';
+    try {
+      const [bubbleBoard, sliceBoard] = await Promise.all([
+        fetchWeeklyFamilyLeaderboard(famId, 'bubble_merge'),
+        fetchWeeklyFamilyLeaderboard(famId, 'fruit_slice'),
+      ]);
+      setWeeklyBubbleRank(bubbleBoard);
+      setWeeklySliceRank(sliceBoard);
+    } catch (_) {}
+  }, [currentUserProfile?.family_id]);
+
+  useEffect(() => {
+    if (activeTab === 'games' && !isBubbleGameVisible && !isSnackGameVisible) {
+      refreshWeeklyLeaderboards();
+    }
+  }, [activeTab, isBubbleGameVisible, isSnackGameVisible, refreshWeeklyLeaderboards]);
 
   // 온디바이스 배경 투명화 처리된 펫 이미지 URI
   const cleanPetmongUri = useTransparentImage(petCharacter?.image_url);
@@ -916,74 +943,146 @@ function SmallTalkScreen({
                   : `오늘의 1인 성장 보상을 모두 획득했습니다! 자유 연습 모드로 계속 플레이할 수 있어요.`}
               </Text>
 
+              {/* 이번 주 우리 가족 미니게임 주간 랭킹 보드 */}
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 18,
+                  padding: 14,
+                  marginBottom: 14,
+                  borderWidth: 1,
+                  borderColor: '#F5F0E8',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Trophy size={15} color="#FF6B47" />
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C1917' }}>
+                      이번 주 우리 가족 랭킹
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', backgroundColor: '#FAF8F3', borderRadius: 10, padding: 2 }}>
+                    <TouchableOpacity
+                      onPress={() => setRankTabGame('bubble_merge')}
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 8,
+                        backgroundColor: rankTabGame === 'bubble_merge' ? '#FFFFFF' : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: rankTabGame === 'bubble_merge' ? '#FF6B47' : '#78716C' }}>
+                        버블 머지
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setRankTabGame('fruit_slice')}
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 8,
+                        backgroundColor: rankTabGame === 'fruit_slice' ? '#FFFFFF' : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: rankTabGame === 'fruit_slice' ? '#FF6B47' : '#78716C' }}>
+                        과일 슬라이스
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {(() => {
+                  const activeBoard = rankTabGame === 'bubble_merge' ? weeklyBubbleRank : weeklySliceRank;
+                  if (activeBoard.length === 0) {
+                    return (
+                      <View style={{ paddingVertical: 12, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, color: '#78716C', fontWeight: '600' }}>
+                          이번 주 첫 기록의 주인공이 되어보세요!
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return activeBoard.slice(0, 3).map((entry) => (
+                    <View
+                      key={entry.userId}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingVertical: 7,
+                        borderTopWidth: entry.rank === 1 ? 0 : 1,
+                        borderTopColor: '#F5F0E8',
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 12,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: entry.rank === 1 ? '#FFF5F2' : '#FAF8F3',
+                          marginRight: 10,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '900', color: entry.rank === 1 ? '#FF6B47' : '#78716C' }}>
+                          {entry.rank}
+                        </Text>
+                      </View>
+                      <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: '#1C1917' }} numberOfLines={1}>
+                        {entry.userName}
+                      </Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: entry.rank === 1 ? '#FF6B47' : '#57534E' }}>
+                        {entry.bestScore.toLocaleString()}점
+                      </Text>
+                    </View>
+                  ));
+                })()}
+              </View>
+
               <View style={styles.gamesCardsList}>
-                {/* 펫게임 1: 후르츠 닌자 */}
-                <TouchableOpacity
-                  style={styles.gameActionCard}
-                  onPress={() => setIsSnackGameVisible(true)}
-                  activeOpacity={0.85}
-                >
-                  <View style={[styles.gameLargeIconBox, { backgroundColor: '#FFEDD5' }]}>
-                    <Text style={styles.gameLargeIcon}>🍉</Text>
-                  </View>
-                  <View style={styles.gameInfoCol}>
-                    <View style={styles.gameTitleRow}>
-                      <Text style={styles.gameTitleText}>후르츠 닌자</Text>
-                      <View style={[styles.gameBadgePill, { backgroundColor: '#FFEDD5' }]}>
-                        <Text style={[styles.gameBadgePillText, { color: '#C2410C' }]}>슬라이스</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.gameDescText}>솟구치는 수박과 과일을 샥- 썰어 반려몽 먹방 완성!</Text>
-                    <Text style={[styles.gamePointsText, { color: canEarnReward ? '#16A34A' : '#78716C' }]}>
-                      {canEarnReward ? '+15 ~ +50 EXP 획득 🌱' : '자유 연습 모드 🎯 (EXP 완료)'}
-                    </Text>
-                  </View>
-                  <Text style={styles.gameChevron}>›</Text>
-                </TouchableOpacity>
-
-                {/* 펫게임 2: 반려몽 카드 짝맞추기 */}
-                <TouchableOpacity
-                  style={styles.gameActionCard}
-                  onPress={() => setIsCardMatchGameVisible(true)}
-                  activeOpacity={0.85}
-                >
-                  <View style={[styles.gameLargeIconBox, { backgroundColor: '#FEF3C7' }]}>
-                    <Text style={styles.gameLargeIcon}>🃏</Text>
-                  </View>
-                  <View style={styles.gameInfoCol}>
-                    <View style={styles.gameTitleRow}>
-                      <Text style={styles.gameTitleText}>카드 짝맞추기</Text>
-                      <View style={[styles.gameBadgePill, { backgroundColor: '#FEF3C7' }]}>
-                        <Text style={[styles.gameBadgePillText, { color: '#B45309' }]}>3×6 메모리 🃏</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.gameDescText}>뒤집힌 18장의 카드 속 반려몽과 보물들의 짝을 찾아라!</Text>
-                    <Text style={[styles.gamePointsText, { color: canEarnReward ? '#16A34A' : '#78716C' }]}>
-                      {canEarnReward ? '+25 ~ +50 EXP 획득 🌱' : '자유 연습 모드 🎯 (EXP 완료)'}
-                    </Text>
-                  </View>
-                  <Text style={styles.gameChevron}>›</Text>
-                </TouchableOpacity>
-
-                {/* 펫게임 3: 비누방울 머지 */}
+                {/* 펫게임 1 (메인): 버블 머지 (수박게임식 커스텀 SVG + 햅틱 + 랭킹) */}
                 <TouchableOpacity
                   style={styles.gameActionCard}
                   onPress={() => setIsBubbleGameVisible(true)}
                   activeOpacity={0.85}
                 >
                   <View style={[styles.gameLargeIconBox, { backgroundColor: '#E0F2FE' }]}>
-                    <Text style={styles.gameLargeIcon}>🫧</Text>
+                    <BubbleTierArtwork level={4} radius={20} color="#F472B6" stroke="#DB2777" />
                   </View>
                   <View style={styles.gameInfoCol}>
                     <View style={styles.gameTitleRow}>
-                      <Text style={styles.gameTitleText}>비누방울 머지</Text>
+                      <Text style={styles.gameTitleText}>버블 머지</Text>
                       <View style={[styles.gameBadgePill, { backgroundColor: '#E0F2FE' }]}>
-                        <Text style={[styles.gameBadgePillText, { color: '#0284C7' }]}>머지퍼즐</Text>
+                        <Text style={[styles.gameBadgePillText, { color: '#0284C7' }]}>수박게임식</Text>
                       </View>
                     </View>
-                    <Text style={styles.gameDescText}>수박게임 스타일! 방울을 합쳐 대왕 무지개 거품 완성!</Text>
+                    <Text style={styles.gameDescText}>같은 버블을 합쳐 9단계 왕관 무지개몽에 도전하세요!</Text>
                     <Text style={[styles.gamePointsText, { color: canEarnReward ? '#16A34A' : '#78716C' }]}>
-                      {canEarnReward ? '+15 ~ +50 EXP 획득 🌱' : '자유 연습 모드 🎯 (EXP 완료)'}
+                      {canEarnReward ? '+15 ~ +50 EXP 획득 · 주간 랭킹 도전' : '자유 연습 모드 · 주간 랭킹 갱신 가능'}
+                    </Text>
+                  </View>
+                  <Text style={styles.gameChevron}>›</Text>
+                </TouchableOpacity>
+
+                {/* 펫게임 2: 과일 슬라이스 */}
+                <TouchableOpacity
+                  style={styles.gameActionCard}
+                  onPress={() => setIsSnackGameVisible(true)}
+                  activeOpacity={0.85}
+                >
+                  <View style={[styles.gameLargeIconBox, { backgroundColor: '#FFEDD5' }]}>
+                    <Flame size={24} color="#EA580C" />
+                  </View>
+                  <View style={styles.gameInfoCol}>
+                    <View style={styles.gameTitleRow}>
+                      <Text style={styles.gameTitleText}>과일 슬라이스</Text>
+                      <View style={[styles.gameBadgePill, { backgroundColor: '#FFEDD5' }]}>
+                        <Text style={[styles.gameBadgePillText, { color: '#C2410C' }]}>콤보 액션</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.gameDescText}>솟구치는 과일을 연속 슬라이스해 피버 콤보를 노려보세요!</Text>
+                    <Text style={[styles.gamePointsText, { color: canEarnReward ? '#16A34A' : '#78716C' }]}>
+                      {canEarnReward ? '+15 ~ +50 EXP 획득 · 주간 랭킹 도전' : '자유 연습 모드 · 주간 랭킹 갱신 가능'}
                     </Text>
                   </View>
                   <Text style={styles.gameChevron}>›</Text>
@@ -1023,37 +1122,37 @@ function SmallTalkScreen({
       {/* ========================================================= */}
       {/* 반려몽 4대 체류형 액션 미니게임 모달                        */}
       {/* ========================================================= */}
-      {/* 1. 와구와구 간식 캐치 */}
+      {/* 1. 과일 슬라이스 */}
       <SnackCatchGame
         visible={isSnackGameVisible}
         character={petCharacter}
         transparentUrl={cleanPetmongUri || petCharacter?.image_url}
         canEarnReward={canEarnReward}
         remainingRewards={remainingRewards}
-        onClose={() => setIsSnackGameVisible(false)}
-        onGameComplete={(result) => handleCompletePetmongGame('후르츠 닌자', result)}
+        onClose={() => {
+          setIsSnackGameVisible(false);
+          refreshWeeklyLeaderboards();
+        }}
+        onGameComplete={(result) => handleCompletePetmongGame('과일 슬라이스', result)}
       />
 
-      {/* 2. 반려몽 카드 짝맞추기 */}
-      <CardMatchGame
-        visible={isCardMatchGameVisible}
-        character={petCharacter}
-        transparentUrl={cleanPetmongUri || petCharacter?.image_url}
-        canEarnReward={canEarnReward}
-        remainingRewards={remainingRewards}
-        onClose={() => setIsCardMatchGameVisible(false)}
-        onGameComplete={(result) => handleCompletePetmongGame('카드 짝맞추기', result)}
-      />
-
-      {/* 3. 뽀득뽀득 버블 팝 */}
+      {/* 2. 버블 머지 (수박게임식) */}
       <BubblePopGame
         visible={isBubbleGameVisible}
         character={petCharacter}
         transparentUrl={cleanPetmongUri || petCharacter?.image_url}
+        familyId={currentUserProfile?.family_id}
+        currentUserProfile={currentUserProfile}
         canEarnReward={canEarnReward}
         remainingRewards={remainingRewards}
-        onClose={() => setIsBubbleGameVisible(false)}
-        onGameComplete={(result) => handleCompletePetmongGame('비누방울 머지', result)}
+        onClose={() => {
+          setIsBubbleGameVisible(false);
+          refreshWeeklyLeaderboards();
+        }}
+        onGameComplete={(result) => handleCompletePetmongGame('버블 머지', result)}
+        onShareRecordToChat={(msg) => {
+          if (onSendOrderNotice) onSendOrderNotice(msg);
+        }}
       />
     </View>
   );

@@ -196,6 +196,52 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
           return;
         }
 
+        let preVerifiedFamilyId: string | null = null;
+        let finalFamilyCode = '';
+
+        // [C-8] 기존 가족 참여 시 Auth 계정 생성(signUp)보다 먼저 가족 코드 유효성 및 10명 정원 검증 (고아 계정 원천 차단)
+        if (familyOption === 'join') {
+          const cleanCode = familyCode.trim().toUpperCase();
+          const { data: rpcRows, error: rpcError } = await supabase.rpc('check_family_code_for_join', {
+            p_family_code: cleanCode,
+          });
+
+          if (!rpcError && Array.isArray(rpcRows)) {
+            const matched = rpcRows[0];
+            if (!matched || !matched.family_id) {
+              throw new Error('일치하는 가족 코드가 없습니다. 코드를 확인해 주세요.');
+            }
+            if (matched.is_full || Number(matched.member_count) >= 10) {
+              throw new Error('해당 가족은 최대 정원(10명)이 모두 찼습니다. 더 이상 참여할 수 없습니다.');
+            }
+            preVerifiedFamilyId = matched.family_id;
+            finalFamilyCode = matched.family_code || cleanCode;
+          } else {
+            // RPC 미배포 구버전 DB 폴백 검증
+            const { data: existingFamily, error: findFamilyError } = await supabase
+              .from('families')
+              .select('id, family_code')
+              .eq('family_code', cleanCode)
+              .single();
+
+            if (findFamilyError || !existingFamily) {
+              throw new Error('일치하는 가족 코드가 없습니다. 코드를 확인해 주세요.');
+            }
+
+            const { count: memberCount } = await supabase
+              .from('profiles')
+              .select('*', { count: 'exact', head: true })
+              .eq('family_id', existingFamily.id);
+
+            if (memberCount !== null && memberCount >= 10) {
+              throw new Error('해당 가족은 최대 정원(10명)이 모두 찼습니다. 더 이상 참여할 수 없습니다.');
+            }
+
+            preVerifiedFamilyId = existingFamily.id;
+            finalFamilyCode = cleanCode;
+          }
+        }
+
         // 1. Supabase Sign Up
         const { data, error } = await supabase.auth.signUp({
           email: authEmail,
@@ -213,63 +259,43 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
         }
         if (!data.user) throw new Error('회원가입 결과를 받아오지 못했습니다.');
 
-        let targetFamilyId = null;
-        let finalFamilyCode = '';
+        let targetFamilyId: string | null = preVerifiedFamilyId;
 
-        if (familyOption === 'create') {
-          // Create Family Code
-          const newCode = `FAM-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-          const { data: newFamily, error: familyError } = await supabase
-            .from('families')
-            .insert({ family_code: newCode })
-            .select()
-            .single();
-          
-          if (familyError) throw familyError;
-          targetFamilyId = newFamily.id;
-          finalFamilyCode = newCode;
-        } else {
-          // Join Family Code
-          const cleanCode = familyCode.trim().toUpperCase();
-          const { data: existingFamily, error: findFamilyError } = await supabase
-            .from('families')
-            .select('*')
-            .eq('family_code', cleanCode)
-            .single();
+        try {
+          if (familyOption === 'create') {
+            // Create Family Code
+            const newCode = `FAM-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+            const { data: newFamily, error: familyError } = await supabase
+              .from('families')
+              .insert({ family_code: newCode })
+              .select()
+              .single();
 
-          if (findFamilyError || !existingFamily) {
-            throw new Error('일치하는 가족 코드가 없습니다. 코드를 확인해 주세요.');
+            if (familyError) throw familyError;
+            targetFamilyId = newFamily.id;
+            finalFamilyCode = newCode;
           }
 
-          // Enforce 10-member family limit
-          const { count: memberCount, error: countError } = await supabase
+          // 2. Create Profile row
+          const newProfile = {
+            id: data.user.id,
+            family_id: targetFamilyId,
+            name: name.trim(),
+            avatar: selectedAvatar,
+            color: selectedColor,
+            role: roleName.trim(),
+          };
+
+          const { error: profileCreateError } = await supabase
             .from('profiles')
-            .select('*', { count: 'exact', head: true })
-            .eq('family_id', existingFamily.id);
+            .insert(newProfile);
 
-          if (memberCount !== null && memberCount >= 10) {
-            throw new Error('해당 가족은 최대 정원(10명)이 모두 찼습니다. 더 이상 참여할 수 없습니다.');
-          }
-
-          targetFamilyId = existingFamily.id;
-          finalFamilyCode = cleanCode;
+          if (profileCreateError) throw profileCreateError;
+        } catch (postSignUpErr) {
+          // 프로필/가족 생성 실패 시 반쪽짜리 로그인 세션 잔류 방지
+          await supabase.auth.signOut().catch(() => {});
+          throw postSignUpErr;
         }
-
-        // 2. Create Profile row
-        const newProfile = {
-          id: data.user.id,
-          family_id: targetFamilyId,
-          name: name.trim(),
-          avatar: selectedAvatar,
-          color: selectedColor,
-          role: roleName.trim(),
-        };
-
-        const { error: profileCreateError } = await supabase
-          .from('profiles')
-          .insert(newProfile);
-
-        if (profileCreateError) throw profileCreateError;
 
         Alert.alert('가입 완료 🎉', '회원가입이 완료되었습니다. 로그인을 시도해주세요!');
         setIsLogin(true);

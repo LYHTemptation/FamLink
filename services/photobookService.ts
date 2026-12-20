@@ -415,3 +415,47 @@ export async function createPhotobookOrderInDB(
     return null;
   }
 }
+
+export interface PhotobookOrderSummary {
+  id: string;
+  order_number: string;
+  volume_id?: string | null;
+  book_title: string;
+  cover_type?: string | null;
+  page_count?: number | null;
+  recipient_name: string;
+  recipient_phone?: string | null;
+  postal_code?: string | null;
+  shipping_address: string;
+  points_deducted?: number | null;
+  status: string;
+  courier?: string | null;
+  tracking_number?: string | null;
+  created_at: string;
+}
+
+/**
+ * 특정 가족의 포토북 주문 내역 및 배송 현황 전체 조회 (최신순)
+ */
+export async function fetchFamilyPhotobookOrders(
+  familyId: string
+): Promise<PhotobookOrderSummary[]> {
+  if (!familyId || familyId === 'default-family') return [];
+  try {
+    const { data, error } = await supabase
+      .from('photobook_orders')
+      .select(
+        'id, order_number, volume_id, book_title, cover_type, page_count, recipient_name, recipient_phone, postal_code, shipping_address, points_deducted, status, courier, tracking_number, created_at'
+      )
+      .eq('family_id', familyId)
+      .order('created_at', { ascending: false })
+      .limit(30);
+
+    if (!error && Array.isArray(data)) {
+      return data as PhotobookOrderSummary[];
+    }
+  } catch (err) {
+    console.warn('[photobookService] fetchFamilyPhotobookOrders error:', err);
+  }
+  return [];
+}

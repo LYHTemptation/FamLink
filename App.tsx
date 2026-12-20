@@ -882,11 +882,11 @@ export default function App() {
       .from('messages')
       .select('*, profiles(name, avatar, color, role)')
       .eq('family_id', familyId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(200);
 
     if (data) {
-      const formatted = data.map(formatSupabaseMessageRow);
+      const formatted = [...data].reverse().map((row) => formatSupabaseMessageRow(row));
       setMessages(prev => {
         // Retain any pending optimistic messages that haven't landed in DB yet
         const pending = prev.filter(m => m.isSending);

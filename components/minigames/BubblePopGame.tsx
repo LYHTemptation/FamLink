@@ -4,600 +4,324 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Animated,
-  Dimensions,
   Platform,
   Modal,
   Alert,
+  SafeAreaView,
+  ScrollView,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
-import { useTransparentImage } from '../../lib/imageTransparencyService';
 import { colors } from '../../theme';
-import Svg, { Circle, Path, Defs, RadialGradient, Stop, Line } from 'react-native-svg';
 import {
   Trophy,
   Sparkles,
-  Heart,
   X,
-  Flame,
   RotateCcw,
   Check,
-  Clock,
   Play,
   Gamepad2,
   Droplets,
-  Zap,
-  ArrowDown,
+  Volume2,
+  VolumeX,
+  Share2,
+  Wand2,
+  Flame,
+  Timer,
+  Infinity as InfinityIcon,
+  ShieldAlert,
 } from 'lucide-react-native';
+import BubbleTierArtwork from './BubbleTierArtwork';
+import {
+  BUBBLE_TIERS,
+  BubbleTier,
+  BubbleGameStats,
+  BubbleBridgeEvent,
+  BubbleBridgeCommand,
+  INITIAL_BUBBLE_STATS,
+  calculateBubbleRewardExp,
+  getBubbleGrade,
+  formatElapsedTime,
+} from './bubbleMergeConfig';
+import { buildBubbleMergeHtml } from './bubbleMergeEngineHtml';
+import {
+  triggerGameHaptic,
+  loadGameSoundMuted,
+  setGameSoundMuted,
+} from '../../utils/gameFeedback';
+import {
+  submitMinigameScore,
+  SubmitScoreResult,
+} from '../../services/minigameService';
 
-const { width: INITIAL_WIDTH, height: INITIAL_HEIGHT } = Dimensions.get('window');
-
-// -----------------------------------------------------------------
-// 9-Tier Bubble Evolution Hierarchy (Suika / Watermelon Style)
-// -----------------------------------------------------------------
-export interface BubbleTier {
-  level: number;
-  name: string;
-  radius: number;
-  color: string;
-  stroke: string;
-  points: number;
-  emoji: string;
-}
-
-export interface BubbleItem {
-  id: string;
-  level: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  tier: BubbleTier;
-}
+// Re-export for compatibility with any external imports
+export { BUBBLE_TIERS };
+export type { BubbleTier };
 
 export interface BubblePopGameProps {
   visible: boolean;
   character?: any;
   transparentUrl?: string | null;
+  familyId?: string | null;
+  currentUserProfile?: any;
   onClose: () => void;
   onGameComplete?: (result: any) => void;
+  onShareRecordToChat?: (messageText: string) => void;
   canEarnReward?: boolean;
   remainingRewards?: number;
 }
 
-export const BUBBLE_TIERS: BubbleTier[] = [
-  { level: 1, name: '미니 방울', radius: 18, color: '#38BDF8', stroke: '#0284C7', points: 4, emoji: '💧' },
-  { level: 2, name: '아기 거품', radius: 24, color: '#A7F3D0', stroke: '#059669', points: 8, emoji: '🫧' },
-  { level: 3, name: '향기 비누', radius: 30, color: '#FDE047', stroke: '#D97706', points: 16, emoji: '🧼' },
-  { level: 4, name: '꽃잎 스파', radius: 37, color: '#F472B6', stroke: '#DB2777', points: 32, emoji: '🌸' },
-  { level: 5, name: '레몬 버블', radius: 45, color: '#FBBF24', stroke: '#B45309', points: 64, emoji: '🍋' },
-  { level: 6, name: '라벤더 팝', radius: 54, color: '#C084FC', stroke: '#7E22CE', points: 128, emoji: '🍇' },
-  { level: 7, name: '골든 크라운', radius: 64, color: '#F59E0B', stroke: '#B45309', points: 256, emoji: '👑' },
-  { level: 8, name: '크리스탈 젬', radius: 75, color: '#2DD4BF', stroke: '#0F766E', points: 512, emoji: '💎' },
-  { level: 9, name: '대왕 무지개', radius: 88, color: '#EC4899', stroke: '#BE185D', points: 1000, emoji: '🌈' },
-];
-
-function BubbleSphere({ tier, radius, scaleAnim = null }: { tier: BubbleTier; radius?: number; scaleAnim?: any }) {
-  const r = radius || tier.radius;
-  const size = r * 2;
-
-  return (
-    <Animated.View
-      style={{
-        width: size,
-        height: size,
-        alignItems: 'center',
-        justifyContent: 'center',
-        transform: scaleAnim ? [{ scale: scaleAnim }] : undefined,
-      }}
-    >
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Defs>
-          <RadialGradient id={`bubble_grad_${tier.level}`} cx="32%" cy="30%" r="68%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-            <Stop offset="45%" stopColor={tier.color} stopOpacity="0.5" />
-            <Stop offset="100%" stopColor={tier.stroke} stopOpacity="0.9" />
-          </RadialGradient>
-        </Defs>
-
-        {/* Outer Glowing Bubble Sphere */}
-        <Circle
-          cx={r}
-          cy={r}
-          r={r - 2}
-          fill={`url(#bubble_grad_${tier.level})`}
-          stroke={tier.stroke}
-          strokeWidth="2.5"
-        />
-
-        {/* 3D Glass Crescent Specular Highlight */}
-        <Path
-          d={`M ${r * 0.45} ${r * 0.3} A ${r * 0.65} ${r * 0.65} 0 0 1 ${r * 1.5} ${r * 0.65}`}
-          stroke="#FFFFFF"
-          strokeWidth={Math.max(2, r * 0.1)}
-          strokeLinecap="round"
-          fill="none"
-          opacity="0.85"
-        />
-
-        {/* Small Specular Highlight Dot */}
-        <Circle cx={r * 0.42} cy={r * 0.42} r={Math.max(1.8, r * 0.08)} fill="#FFFFFF" opacity="0.9" />
-      </Svg>
-
-      {/* Center Fruit / Emoji Icon */}
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-        <Text style={{ fontSize: Math.max(13, r * 0.68) }}>{tier.emoji}</Text>
-      </View>
-    </Animated.View>
-  );
-}
-
-// -----------------------------------------------------------------
-// Physics Constants
-// -----------------------------------------------------------------
-const GRAVITY = 0.45;
-const RESTITUTION = 0.28; // Bounciness
-const DAMPING = 0.985; // Air friction
-const GAME_DURATION = 60; // 60 seconds
+// Native-only lazy load so Web bundler never chokes on react-native-webview
+const NativeWebView: any =
+  Platform.OS !== 'web' ? require('react-native-webview').WebView : null;
 
 export default function BubblePopGame({
   visible,
   character,
-  transparentUrl,
+  familyId,
+  currentUserProfile,
   onClose,
   onGameComplete,
+  onShareRecordToChat,
   canEarnReward = true,
   remainingRewards = 1,
 }: BubblePopGameProps) {
-  const [dimensions, setDimensions] = useState(Dimensions.get('window'));
-  const screenWidth = dimensions.width;
-  const screenHeight = dimensions.height;
+  const [gameState, setGameState] = useState<'ready' | 'playing' | 'gameover'>('ready');
+  const [stats, setStats] = useState<BubbleGameStats>(INITIAL_BUBBLE_STATS);
+  const [isMuted, setIsMuted] = useState(false);
+  const [rankResult, setRankResult] = useState<SubmitScoreResult | null>(null);
+  const [hasSharedRecord, setHasSharedRecord] = useState(false);
+  const [engineReady, setEngineReady] = useState(false);
 
-  const cleanPetUrl = useTransparentImage(transparentUrl || character?.image_url);
+  const webViewRef = useRef<any>(null);
+  const iframeRef = useRef<any>(null);
+  const pendingStartRef = useRef<boolean>(false);
+  const isMutedRef = useRef<boolean>(false);
+  const hasClaimedRef = useRef<boolean>(false);
+  const gameSessionIdRef = useRef<number>(0);
+  isMutedRef.current = isMuted;
 
+  // Build HTML once per modal open session (initial mute synced dynamically via command)
+  const engineHtml = useMemo(() => buildBubbleMergeHtml(false), []);
+
+  const sendCommandToEngine = useCallback((cmd: BubbleBridgeCommand) => {
+    try {
+      const payloadStr = JSON.stringify(cmd);
+      if (Platform.OS === 'web') {
+        iframeRef.current?.contentWindow?.postMessage(payloadStr, '*');
+      } else if (webViewRef.current) {
+        webViewRef.current.injectJavaScript(
+          `window.__BUBBLE_CMD__ && window.__BUBBLE_CMD__(${payloadStr}); true;`
+        );
+      }
+    } catch (_) {}
+  }, []);
+
+  // Load persisted mute setting and sync to engine
   useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }) => {
-      setDimensions(window);
-    });
-    return () => sub?.remove?.();
-  }, []);
+    loadGameSoundMuted()
+      .then((muted) => {
+        setIsMuted(muted);
+        isMutedRef.current = muted;
+        sendCommandToEngine({ type: 'setMuted', muted });
+      })
+      .catch(() => {});
+  }, [sendCommandToEngine]);
 
-  // Game Lifecycle States: 'ready' | 'playing' | 'gameover'
-  const [gameState, setGameState] = useState('ready');
-  const [timeLeft, setTimeLeft] = useState(GAME_DURATION);
-  const [score, setScore] = useState(0);
-  const [mergeCount, setMergeCount] = useState(0);
-  const [highestLevel, setHighestLevel] = useState(1);
-  const [cleanliness, setCleanliness] = useState(0); // 0% ~ 100%
+  // Reset local modal UI state whenever modal closes
+  useEffect(() => {
+    if (!visible) {
+      gameSessionIdRef.current += 1;
+      hasClaimedRef.current = false;
+      setGameState('ready');
+      setStats(INITIAL_BUBBLE_STATS);
+      setRankResult(null);
+      setHasSharedRecord(false);
+      setEngineReady(false);
+      pendingStartRef.current = false;
+    }
+  }, [visible]);
 
-  // Current Dropping Bubble & Next Preview
-  const [currentTierIndex, setCurrentTierIndex] = useState(0);
-  const [nextTierIndex, setNextTierIndex] = useState(1);
-  const [dropperX, setDropperX] = useState(INITIAL_WIDTH / 2);
-  const [canDrop, setCanDrop] = useState(true);
+  const handleToggleMute = useCallback(() => {
+    const next = !isMutedRef.current;
+    setIsMuted(next);
+    isMutedRef.current = next;
+    setGameSoundMuted(next).catch(() => {});
+    sendCommandToEngine({ type: 'setMuted', muted: next });
+  }, [sendCommandToEngine]);
 
-  // Active Bubbles in Tub
-  const [bubbles, setBubbles] = useState<BubbleItem[]>([]);
-  const [particles, setParticles] = useState<any[]>([]);
-  const [toasts, setToasts] = useState<any[]>([]);
+  const startGame = useCallback(() => {
+    gameSessionIdRef.current += 1;
+    hasClaimedRef.current = false;
+    setStats(INITIAL_BUBBLE_STATS);
+    setRankResult(null);
+    setHasSharedRecord(false);
+    setGameState('playing');
 
-  // Bathtub Container Dimensions
-  const tubPadding = 24;
-  const tubTop = 130;
-  const tubBottom = screenHeight - (Platform.OS === 'ios' ? 120 : 90);
-  const tubLeft = tubPadding;
-  const tubRight = screenWidth - tubPadding;
-  const tubWidth = tubRight - tubLeft;
-  const dangerLineY = tubTop + 55;
+    if (engineReady) {
+      sendCommandToEngine({ type: 'start', muted: isMutedRef.current });
+      if (Platform.OS === 'web') {
+        try {
+          iframeRef.current?.contentWindow?.focus();
+        } catch (_) {}
+      }
+    } else {
+      pendingStartRef.current = true;
+    }
+  }, [engineReady, sendCommandToEngine]);
 
-  // Animation values
-  const petBounce = useRef(new Animated.Value(1)).current;
+  const handleUseRescue = useCallback(() => {
+    if (gameState !== 'playing' || stats.rescueUsed || stats.bubbleCount === 0) return;
+    sendCommandToEngine({ type: 'useRescue' });
+  }, [gameState, stats.rescueUsed, stats.bubbleCount, sendCommandToEngine]);
 
-  // Refs for 60fps Physics Loop
-  const gameStateRef = useRef(gameState);
-  gameStateRef.current = gameState;
+  const handleGameOverFromEngine = useCallback(
+    (finalStats: BubbleGameStats) => {
+      const sessionId = gameSessionIdRef.current;
+      hasClaimedRef.current = false;
+      setStats(finalStats);
+      setGameState('gameover');
+      setHasSharedRecord(false);
 
-  const bubblesRef = useRef<BubbleItem[]>([]);
-  const canDropRef = useRef(true);
-  canDropRef.current = canDrop;
+      if (finalStats.score > 0) {
+        submitMinigameScore({
+          familyId,
+          userId: currentUserProfile?.id,
+          userName: currentUserProfile?.name || currentUserProfile?.role || '가족',
+          userAvatar: currentUserProfile?.avatar || null,
+          gameType: 'bubble_merge',
+          score: finalStats.score,
+        })
+          .then((res) => {
+            if (gameSessionIdRef.current !== sessionId) return;
+            setRankResult(res);
+            if (res.isNewFamilyRecord) {
+              triggerGameHaptic('record');
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [familyId, currentUserProfile]
+  );
 
-  const dropperXRef = useRef(dropperX);
-  dropperXRef.current = dropperX;
+  const handleBridgeMessage = useCallback(
+    (rawData: string) => {
+      if (!rawData || typeof rawData !== 'string') return;
+      let msg: BubbleBridgeEvent;
+      try {
+        msg = JSON.parse(rawData);
+      } catch (_) {
+        return;
+      }
+      if (!msg || typeof msg.type !== 'string') return;
 
-  const currentTierIndexRef = useRef(currentTierIndex);
-  currentTierIndexRef.current = currentTierIndex;
+      switch (msg.type) {
+        case 'ready':
+          setEngineReady(true);
+          sendCommandToEngine({ type: 'setMuted', muted: isMutedRef.current });
+          if (pendingStartRef.current) {
+            pendingStartRef.current = false;
+            sendCommandToEngine({ type: 'start', muted: isMutedRef.current });
+          }
+          break;
+        case 'hud':
+          if (msg.payload) {
+            setStats(msg.payload);
+          }
+          break;
+        case 'haptic':
+          if (msg.event) {
+            triggerGameHaptic(msg.event);
+          }
+          break;
+        case 'rescueUsed':
+          // Visual + audio feedback already handled inside Canvas2D
+          break;
+        case 'gameOver':
+          if (msg.payload) {
+            handleGameOverFromEngine(msg.payload);
+          }
+          break;
+      }
+    },
+    [sendCommandToEngine, handleGameOverFromEngine]
+  );
 
-  const dangerTimerRef = useRef(0);
-  const animFrameRef = useRef<number | null>(null);
-  const gameTimerRef = useRef<any>(null);
-
-  // Trigger Score / Message Toast
-  const triggerToast = useCallback((text: string, color: string = '#38BDF8', x: number | null = null, y: number | null = null) => {
-    const id = `toast_${Date.now()}_${Math.random()}`;
-    const toastX = x !== null ? Math.max(20, Math.min(screenWidth - 140, x - 50)) : screenWidth / 2 - 60;
-    const toastY = y !== null ? Math.max(90, Math.min(screenHeight - 180, y - 30)) : screenHeight / 2;
-
-    setToasts(prev => [...prev.slice(-4), { id, text, color, x: toastX, y: toastY }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 850);
-  }, [screenWidth, screenHeight]);
-
-  // Clean Reset
-  const resetToReady = useCallback(() => {
-    if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-
-    bubblesRef.current = [];
-    setBubbles([]);
-    setParticles([]);
-    setToasts([]);
-    setCanDrop(true);
-    dangerTimerRef.current = 0;
-    setGameState('ready');
-  }, []);
+  // Web iframe message listener (strictly scoped to our game iframe)
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onMessage = (e: MessageEvent) => {
+      if (iframeRef.current?.contentWindow && e.source !== iframeRef.current.contentWindow) {
+        return;
+      }
+      if (typeof e.data === 'string') {
+        handleBridgeMessage(e.data);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [visible, handleBridgeMessage]);
 
   const handleExitPress = useCallback(() => {
     if (gameState === 'playing') {
+      sendCommandToEngine({ type: 'pause' });
       Alert.alert(
-        '게임 중단 🫧',
-        '비누방울 머지를 그만두시겠습니까?\n지금 나가면 보상이 저장되지 않습니다.',
+        '게임 중단',
+        '버블 머지 서바이벌을 그만두시겠습니까?\n지금 나가면 현재 기록과 보상이 저장되지 않습니다.',
         [
-          { text: '계속하기', style: 'cancel' },
+          {
+            text: '계속하기',
+            style: 'cancel',
+            onPress: () => sendCommandToEngine({ type: 'resume' }),
+          },
           {
             text: '나가기',
             style: 'destructive',
             onPress: () => {
-              resetToReady();
+              setGameState('ready');
               if (onClose) onClose();
             },
           },
         ]
       );
     } else {
-      resetToReady();
+      setGameState('ready');
       if (onClose) onClose();
     }
-  }, [gameState, resetToReady, onClose]);
+  }, [gameState, sendCommandToEngine, onClose]);
 
-  // Pick Random Tier for Dropper (Level 1~3, or rare Lv 4)
-  const getRandomDropTier = useCallback(() => {
-    const rand = Math.random();
-    if (rand < 0.45) return 0; // Lv 1
-    if (rand < 0.8) return 1; // Lv 2
-    if (rand > 0.94) return 3; // Lv 4 (rare)
-    return 2; // Lv 3
-  }, []);
+  const rewardExp = calculateBubbleRewardExp(
+    stats.score,
+    stats.highestLevel,
+    stats.maxCombo,
+    canEarnReward
+  );
 
-  // -----------------------------------------------------------------
-  // Drop Active Bubble into Tub
-  // -----------------------------------------------------------------
-  const dropBubble = useCallback(() => {
-    if (!canDropRef.current || gameStateRef.current !== 'playing') return;
-
-    setCanDrop(false);
-    canDropRef.current = false;
-
-    const tier = BUBBLE_TIERS[currentTierIndexRef.current];
-    const spawnX = Math.max(tubLeft + tier.radius, Math.min(tubRight - tier.radius, dropperXRef.current));
-    const spawnY = tubTop + 20;
-
-    const newBubble = {
-      id: `b_${Date.now()}_${Math.random()}`,
-      level: tier.level,
-      x: spawnX,
-      y: spawnY,
-      vx: (Math.random() - 0.5) * 0.4,
-      vy: 1.5,
-      radius: tier.radius,
-      tier,
-    };
-
-    bubblesRef.current.push(newBubble);
-    setBubbles([...bubblesRef.current]);
-
-    // Pet joyful bounce
-    Animated.sequence([
-      Animated.timing(petBounce, { toValue: 1.15, duration: 80, useNativeDriver: true }),
-      Animated.timing(petBounce, { toValue: 1.0, duration: 80, useNativeDriver: true }),
-    ]).start();
-
-    // Prepare Next Dropper Bubble after short delay
-    setTimeout(() => {
-      setCurrentTierIndex(nextTierIndex);
-      setNextTierIndex(getRandomDropTier());
-      setCanDrop(true);
-      canDropRef.current = true;
-    }, 450);
-  }, [tubLeft, tubRight, tubTop, nextTierIndex, getRandomDropTier, petBounce]);
-
-  // -----------------------------------------------------------------
-  // Merge Animation & Score Award
-  // -----------------------------------------------------------------
-  const handleMerge = useCallback((b1: BubbleItem, b2: BubbleItem, newLevel: number) => {
-    const midX = (b1.x + b2.x) / 2;
-    const midY = (b1.y + b2.y) / 2;
-    const nextTier = BUBBLE_TIERS[newLevel - 1];
-
-    // Splash Particles
-    const pId = `p_${Date.now()}_${Math.random()}`;
-    setParticles(prev => [
-      ...prev.slice(-6),
-      { id: pId, x: midX, y: midY, color: nextTier.color, size: nextTier.radius * 2 },
-    ]);
-    setTimeout(() => {
-      setParticles(prev => prev.filter(p => p.id !== pId));
-    }, 450);
-
-    // Score & Cleanliness Increase
-    setScore(s => s + nextTier.points);
-    setMergeCount(m => m + 1);
-    setHighestLevel(hl => Math.max(hl, newLevel));
-    setCleanliness(c => Math.min(100, c + Math.round(newLevel * 1.8)));
-
-    if (newLevel >= 7) {
-      triggerToast(`✨ 대박! [${nextTier.name}] 완성! +${nextTier.points}`, nextTier.stroke, midX, midY);
-    } else {
-      triggerToast(`+${nextTier.points}`, nextTier.stroke, midX, midY);
-    }
-
-    // Spawn merged bigger bubble
-    return {
-      id: `b_merged_${Date.now()}_${Math.random()}`,
-      level: newLevel,
-      x: midX,
-      y: midY,
-      vx: (b1.vx + b2.vx) * 0.4,
-      vy: (b1.vy + b2.vy) * 0.4 - 1.2, // Pop up slightly
-      radius: nextTier.radius,
-      tier: nextTier,
-    };
-  }, [triggerToast]);
-
-  // -----------------------------------------------------------------
-  // 60/120FPS Delta-Time Normalized Physics Engine (Area-Mass & Jitter-Free Solver)
-  // -----------------------------------------------------------------
-  useEffect(() => {
-    if (gameState !== 'playing') return;
-
-    let isRunning = true;
-    let lastFrameTime = Date.now();
-
-    const updatePhysics = () => {
-      if (!isRunning || gameStateRef.current !== 'playing') return;
-
-      const now = Date.now();
-      const dtScale = Math.min(2.0, Math.max(0.5, (now - lastFrameTime) / 16.667));
-      lastFrameTime = now;
-
-      const active = bubblesRef.current;
-      const len = active.length;
-
-      // 1. Apply Gravity & Velocity with frame-rate independent dtScale
-      for (let i = 0; i < len; i++) {
-        const b = active[i];
-        b.vy += GRAVITY * dtScale;
-        const frameDamping = Math.pow(DAMPING, dtScale);
-        b.vx *= frameDamping;
-        b.vy *= frameDamping;
-        b.x += b.vx * dtScale;
-        b.y += b.vy * dtScale;
-
-        // Tub Left & Right Wall Boundaries
-        if (b.x - b.radius < tubLeft) {
-          b.x = tubLeft + b.radius;
-          b.vx = Math.abs(b.vx) * RESTITUTION;
-        } else if (b.x + b.radius > tubRight) {
-          b.x = tubRight - b.radius;
-          b.vx = -Math.abs(b.vx) * RESTITUTION;
-        }
-
-        // Tub Bottom Boundary
-        if (b.y + b.radius > tubBottom) {
-          b.y = tubBottom - b.radius;
-          if (b.vy > 0) {
-            b.vy = -b.vy * RESTITUTION;
-            if (Math.abs(b.vy) < 0.35) b.vy = 0;
-          }
-          b.vx *= 0.88;
-        }
-      }
-
-      // 2. Circle-Circle Collision & Merge Check (Area-weighted mass + single-pass impulse)
-      const toRemove = new Set();
-      const toAdd = [];
-
-      for (let iter = 0; iter < 4; iter++) {
-        for (let i = 0; i < len; i++) {
-          if (toRemove.has(active[i].id)) continue;
-          for (let j = i + 1; j < len; j++) {
-            if (toRemove.has(active[j].id)) continue;
-
-            const b1 = active[i];
-            const b2 = active[j];
-
-            const dx = b2.x - b1.x;
-            const dy = b2.y - b1.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = b1.radius + b2.radius;
-
-            if (dist < minDist && dist > 0.0001) {
-              // Check Same Level Merge (If not already at max level 9)
-              if (b1.level === b2.level && b1.level < 9 && iter === 0) {
-                toRemove.add(b1.id);
-                toRemove.add(b2.id);
-                const merged = handleMerge(b1, b2, b1.level + 1);
-                toAdd.push(merged);
-                break;
-              }
-
-              // Area-proportional mass (m = r^2) so large bubbles feel heavy and stable
-              const m1 = b1.radius * b1.radius;
-              const m2 = b2.radius * b2.radius;
-              const totalMass = m1 + m2;
-              const ratio1 = m2 / totalMass;
-              const ratio2 = m1 / totalMass;
-
-              const overlap = (minDist - dist) * 0.82;
-              const nx = dx / dist;
-              const ny = dy / dist;
-
-              b1.x -= nx * overlap * ratio1;
-              b1.y -= ny * overlap * ratio1;
-              b2.x += nx * overlap * ratio2;
-              b2.y += ny * overlap * ratio2;
-
-              // Apply velocity impulse only on iter === 0 when approaching (prevents stack jitter)
-              if (iter === 0) {
-                const rvx = b2.vx - b1.vx;
-                const rvy = b2.vy - b1.vy;
-                const velAlongNormal = rvx * nx + rvy * ny;
-
-                if (velAlongNormal < 0) {
-                  const jImpulse = -(1 + RESTITUTION) * velAlongNormal;
-                  b1.vx -= jImpulse * ratio1 * nx;
-                  b1.vy -= jImpulse * ratio1 * ny;
-                  b2.vx += jImpulse * ratio2 * nx;
-                  b2.vy += jImpulse * ratio2 * ny;
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // Filter merged bubbles
-      if (toRemove.size > 0 || toAdd.length > 0) {
-        bubblesRef.current = [
-          ...active.filter(b => !toRemove.has(b.id)),
-          ...toAdd,
-        ];
-      }
-
-      setBubbles([...bubblesRef.current]);
-
-      // 3. Danger Overflow Check (Bubbles resting above danger line)
-      let isOverflowing = false;
-      for (let i = 0; i < bubblesRef.current.length; i++) {
-        const b = bubblesRef.current[i];
-        if (b.y - b.radius < dangerLineY && Math.abs(b.vy) < 0.8) {
-          isOverflowing = true;
-          break;
-        }
-      }
-
-      if (isOverflowing) {
-        dangerTimerRef.current += 1;
-        if (dangerTimerRef.current > 180) { // Overflown for ~3 seconds
-          finishGame();
-          return;
-        }
-      } else {
-        dangerTimerRef.current = Math.max(0, dangerTimerRef.current - 1);
-      }
-
-      animFrameRef.current = requestAnimationFrame(updatePhysics);
-    };
-
-    animFrameRef.current = requestAnimationFrame(updatePhysics);
-
-    return () => {
-      isRunning = false;
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    };
-  }, [gameState, tubLeft, tubRight, tubBottom, dangerLineY, handleMerge]);
-
-  // -----------------------------------------------------------------
-  // Countdown Timer
-  // -----------------------------------------------------------------
-  const finishGame = useCallback(() => {
-    setGameState('gameover');
-    if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-  }, []);
-
-  const startGame = useCallback(() => {
-    setScore(0);
-    setMergeCount(0);
-    setHighestLevel(1);
-    setCleanliness(0);
-    setTimeLeft(GAME_DURATION);
-    bubblesRef.current = [];
-    setBubbles([]);
-    setParticles([]);
-    setToasts([]);
-    setCurrentTierIndex(0);
-    setNextTierIndex(1);
-    setCanDrop(true);
-    canDropRef.current = true;
-    dangerTimerRef.current = 0;
-
-    setGameState('playing');
-  }, []);
-
-  useEffect(() => {
-    if (gameState !== 'playing') return;
-
-    gameTimerRef.current = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          finishGame();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    };
-  }, [gameState, finishGame]);
-
-  // Handle Touch/Mouse Drag to aim dropper
-  const handleAimMove = (pageX: number) => {
-    if (gameStateRef.current !== 'playing') return;
-    const currentTier = BUBBLE_TIERS[currentTierIndex];
-    const clamped = Math.max(tubLeft + currentTier.radius, Math.min(tubRight - currentTier.radius, pageX));
-    setDropperX(clamped);
-  };
-
-  // Evaluation Grade
-  const getGameGrade = (finalScore: number, finalCleanliness: number) => {
-    if (finalCleanliness >= 80 || finalScore >= 800) {
-      return { grade: 'S', color: '#FAAD14', title: '무지개 버블 마스터! 👑' };
-    }
-    if (finalCleanliness >= 55 || finalScore >= 500) {
-      return { grade: 'A', color: '#10B981', title: '향기 가득 목욕 스파 🫧' };
-    }
-    if (finalCleanliness >= 35 || finalScore >= 250) {
-      return { grade: 'B', color: '#0284C7', title: '개운한 비누 거품 🧼' };
-    }
-    return { grade: 'C', color: '#94A3B8', title: '비누방울 입문자 🌱' };
-  };
-
-  const handleClaimAndClose = () => {
-    const baseExp = Math.round(score / 15) + Math.round(cleanliness / 8);
-    const finalExp = canEarnReward ? Math.max(15, Math.min(50, Math.round(baseExp * 1.3))) : 0;
-
+  const handleClaimAndClose = useCallback(() => {
+    if (hasClaimedRef.current) return;
+    hasClaimedRef.current = true;
     if (onGameComplete) {
       onGameComplete({
-        score,
-        mergeCount,
-        cleanliness,
-        exp: finalExp,
+        score: stats.score,
+        mergeCount: stats.mergeCount,
+        cleanliness: stats.cleanliness,
+        highestLevel: stats.highestLevel,
+        maxCombo: stats.maxCombo,
+        survivedSec: stats.survivedSec,
+        exp: rewardExp,
         isPractice: !canEarnReward,
-        difficulty: 'normal',
+        difficulty: 'survival',
       });
     }
     if (onClose) onClose();
-  };
+  }, [stats, rewardExp, canEarnReward, onGameComplete, onClose]);
 
   if (!visible) return null;
 
-  const currentGrade = getGameGrade(score, cleanliness);
-  const currentDropperTier = BUBBLE_TIERS[currentTierIndex];
-  const nextPreviewTier = BUBBLE_TIERS[nextTierIndex];
+  const nextTier = BUBBLE_TIERS[Math.max(0, Math.min(BUBBLE_TIERS.length - 1, stats.nextLevel - 1))];
+  const highestTier = BUBBLE_TIERS[Math.max(0, Math.min(BUBBLE_TIERS.length - 1, stats.highestLevel - 1))];
+  const gradeInfo = getBubbleGrade(stats.score, stats.highestLevel);
+  const isDangerNow = stats.dangerRatio > 0.1;
+  const rescueDisabled = gameState !== 'playing' || stats.rescueUsed || stats.bubbleCount === 0;
 
   return (
     <Modal
@@ -607,259 +331,221 @@ export default function BubblePopGame({
       statusBarTranslucent={true}
       onRequestClose={handleExitPress}
     >
-      <View
-        style={[styles.gameContainer, { width: screenWidth, height: screenHeight }]}
-        onTouchMove={(e: any) => handleAimMove(e.nativeEvent.pageX)}
-        onTouchEnd={() => dropBubble()}
-        {...({
-          onMouseMove: (e: any) => {
-            const x = e.nativeEvent?.pageX || e.clientX || 0;
-            handleAimMove(x);
-          },
-          onMouseUp: () => dropBubble(),
-        } as any)}
-      >
-        {/* Soft Cozy Bathroom Atmosphere Background */}
-        <View style={styles.bathBackgroundLayer} pointerEvents="none">
-          <View style={styles.foamSudsWave} />
-        </View>
-
+      <SafeAreaView style={styles.container}>
         {/* --------------------------------------------------------- */}
-        {/* TOP STATUS HUD BAR */}
+        {/* TOP HUD BAR (Warm Cozy Living) */}
         {/* --------------------------------------------------------- */}
-        <View style={styles.topHudBar} pointerEvents="box-none">
-          {/* Time Counter */}
-          <View style={[styles.hudPill, timeLeft <= 10 && styles.hudPillUrgent]}>
-            <Clock size={16} color={timeLeft <= 10 ? '#EF4444' : '#0284C7'} />
-            <Text style={[styles.hudPillText, timeLeft <= 10 && { color: '#EF4444' }]}>
-              {timeLeft}초
-            </Text>
+        <View style={styles.topHud}>
+          {/* Score Pill */}
+          <View style={styles.scorePill}>
+            <Trophy size={15} color={colors.pointDark} />
+            <Text style={styles.scoreText}>{stats.score.toLocaleString()}</Text>
           </View>
 
-          {/* Cleanliness Progress Pill */}
-          <View style={styles.cleanlinessPill}>
-            <Droplets size={16} color="#06B6D4" style={{ marginRight: 4 }} />
-            <Text style={styles.cleanlinessText}>청결도 {cleanliness}%</Text>
-            <View style={styles.cleanlinessBarBg}>
-              <View style={[styles.cleanlinessBarFill, { width: `${cleanliness}%` }]} />
+          {/* Survival Time or Active Combo Pill */}
+          {stats.currentCombo >= 2 ? (
+            <View style={styles.comboPill}>
+              <Flame size={14} color={colors.text.inverse} />
+              <Text style={styles.comboPillText}>{stats.currentCombo} COMBO</Text>
             </View>
-          </View>
+          ) : (
+            <View style={styles.timePill}>
+              <Timer size={14} color={colors.text.secondary} />
+              <Text style={styles.timePillText}>{formatElapsedTime(stats.survivedSec)}</Text>
+            </View>
+          )}
 
-          {/* Score Counter */}
-          <View style={[styles.hudPill, styles.hudPillScore]}>
-            <Trophy size={16} color="#D48806" />
-            <Text style={styles.scoreText}>{score}점</Text>
-          </View>
-
-          {/* Close Game Button */}
-          <TouchableOpacity onPress={handleExitPress} style={styles.closeBtn} activeOpacity={0.8}>
-            <X size={18} color="#475569" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Next Bubble Preview Badge */}
-        <View style={styles.nextPreviewRow} pointerEvents="none">
-          <View style={styles.nextPreviewBadge}>
-            <Text style={styles.nextPreviewLabel}>다음 버블</Text>
-            <Text style={{ fontSize: 16 }}>{nextPreviewTier.emoji}</Text>
-          </View>
-        </View>
-
-        {/* --------------------------------------------------------- */}
-        {/* BATHTUB CONTAINER CONTAINER (SUIKA BOX) */}
-        {/* --------------------------------------------------------- */}
-        <View
-          style={[
-            styles.bathtubBox,
-            {
-              left: tubLeft,
-              top: tubTop,
-              width: tubWidth,
-              height: tubBottom - tubTop,
-            },
-          ]}
-          pointerEvents="none"
-        >
-          {/* Glass Bath Back Wall */}
-          <View style={styles.bathtubGlassBack} />
-
-          {/* Danger Line (Top overflow warning) */}
-          <View style={[styles.dangerLine, { top: dangerLineY - tubTop }]}>
-            <Text style={styles.dangerLineText}>⚠️ 넘침 주의 (DANGER)</Text>
-          </View>
-
-          {/* Bottom Water Foam Layer */}
-          <View style={styles.tubFloorWater}>
-            <Text style={styles.tubWaterLabel}>따뜻한 아로마 입욕제 🫧</Text>
-          </View>
-        </View>
-
-        {/* --------------------------------------------------------- */}
-        {/* DROPPER AIM & CURRENT BUBBLE */}
-        {/* --------------------------------------------------------- */}
-        {gameState === 'playing' && canDrop && (
-          <View
-            style={[
-              styles.dropperContainer,
-              { left: dropperX - currentDropperTier.radius, top: tubTop - currentDropperTier.radius - 8 },
-            ]}
-            pointerEvents="none"
-          >
-            {/* Vertical Laser Aim Line */}
-            <View
-              style={[
-                styles.aimGuideLine,
-                {
-                  left: currentDropperTier.radius - 1,
-                  height: tubBottom - tubTop + 20,
-                },
-              ]}
+          {/* Next Bubble Preview */}
+          <View style={styles.nextPill}>
+            <Text style={styles.nextLabel}>NEXT</Text>
+            <BubbleTierArtwork
+              level={nextTier.level}
+              radius={11}
+              color={nextTier.color}
+              stroke={nextTier.stroke}
             />
-            {/* Dropper Bubble */}
-            <BubbleSphere tier={currentDropperTier} radius={currentDropperTier.radius} />
-            <ArrowDown size={14} color="#0284C7" style={styles.dropIndicatorArrow} />
           </View>
-        )}
+
+          {/* Right Controls: Mute & Exit */}
+          <View style={styles.hudActions}>
+            <TouchableOpacity
+              onPress={handleToggleMute}
+              style={styles.iconBtn}
+              activeOpacity={0.8}
+              accessibilityLabel={isMuted ? '소리 켜기' : '음소거'}
+            >
+              {isMuted ? (
+                <VolumeX size={17} color={colors.text.muted} />
+              ) : (
+                <Volume2 size={17} color={colors.primary} />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleExitPress}
+              style={styles.iconBtn}
+              activeOpacity={0.8}
+              accessibilityLabel="게임 닫기"
+            >
+              <X size={18} color={colors.text.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* --------------------------------------------------------- */}
-        {/* ACTIVE PHYSICS BUBBLES IN BATHTUB */}
+        {/* 60FPS CANVAS2D PHYSICS ENGINE STAGE */}
         {/* --------------------------------------------------------- */}
-        <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-          {bubbles.map(b => (
-            <View
-              key={b.id}
+        <View style={styles.canvasStage}>
+          {Platform.OS === 'web' ? (
+            React.createElement('iframe', {
+              ref: iframeRef,
+              title: 'FamLink Bubble Merge 60fps Canvas',
+              srcDoc: engineHtml,
+              style: {
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+                backgroundColor: colors.background,
+              },
+            })
+          ) : NativeWebView ? (
+            <NativeWebView
+              ref={webViewRef}
+              originWhitelist={['*']}
+              source={{ html: engineHtml, baseUrl: 'https://localhost' }}
+              onMessage={(e: any) => handleBridgeMessage(e?.nativeEvent?.data)}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              scrollEnabled={false}
+              bounces={false}
+              overScrollMode="never"
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              allowsInlineMediaPlayback={true}
+              mediaPlaybackRequiresUserAction={false}
+              style={styles.webView}
+            />
+          ) : null}
+        </View>
+
+        {/* --------------------------------------------------------- */}
+        {/* BOTTOM ACTION BAR: 1x PER-GAME RESCUE ITEM */}
+        {/* --------------------------------------------------------- */}
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={[
+              styles.rescueBtn,
+              isDangerNow && !stats.rescueUsed && styles.rescueBtnDanger,
+              rescueDisabled && styles.rescueBtnDisabled,
+            ]}
+            onPress={handleUseRescue}
+            disabled={rescueDisabled}
+            activeOpacity={0.85}
+          >
+            {isDangerNow && !stats.rescueUsed ? (
+              <ShieldAlert size={16} color={colors.text.inverse} />
+            ) : (
+              <Wand2
+                size={16}
+                color={rescueDisabled ? colors.text.muted : colors.text.inverse}
+              />
+            )}
+            <Text
               style={[
-                styles.physicsBubbleWrapper,
-                {
-                  left: b.x - b.radius,
-                  top: b.y - b.radius,
-                },
+                styles.rescueBtnText,
+                rescueDisabled && styles.rescueBtnTextDisabled,
               ]}
             >
-              <BubbleSphere tier={b.tier} radius={b.radius} />
-            </View>
-          ))}
-        </View>
-
-        {/* --------------------------------------------------------- */}
-        {/* MERGE SPLASH PARTICLES */}
-        {/* --------------------------------------------------------- */}
-        {particles.map(p => (
-          <View
-            key={p.id}
-            style={[
-              styles.particleSplash,
-              { left: p.x - p.size / 2, top: p.y - p.size / 2, width: p.size, height: p.size },
-            ]}
-            pointerEvents="none"
-          >
-            <Sparkles size={Math.max(24, p.size * 0.45)} color="#FFF" />
-          </View>
-        ))}
-
-        {/* --------------------------------------------------------- */}
-        {/* PETMONG REACTION IN BATH (BOTTOM RIGHT) */}
-        {/* --------------------------------------------------------- */}
-        <View style={styles.bottomPetStage} pointerEvents="none">
-          <Animated.View style={[styles.petBox, { transform: [{ scale: petBounce }] }]}>
-            {character?.image_url ? (
-              <ExpoImage
-                source={{ uri: cleanPetUrl || character.image_url }}
-                style={styles.petImageSprite}
-                contentFit="contain"
-              />
-            ) : (
-              <Text style={styles.petEmojiSprite}>{character?.emoji || '🐶'}</Text>
-            )}
-            <View style={styles.petSoapHat}>
-              <Text style={{ fontSize: 16 }}>🫧</Text>
-            </View>
-          </Animated.View>
-        </View>
-
-        {/* Floating Score Toasts */}
-        {toasts.map(toast => (
-          <View
-            key={toast.id}
-            style={[styles.floatingToast, { left: toast.x, top: toast.y }]}
-            pointerEvents="none"
-          >
-            <Text style={[styles.floatingToastText, { color: toast.color }]}>
-              {toast.text}
+              {stats.rescueUsed
+                ? '매직 팝 사용 완료 (0/1)'
+                : isDangerNow
+                ? '위기 탈출! 매직 팝 발동 (1/1)'
+                : '매직 팝 — 소형 버블 정리 (1/1)'}
             </Text>
-          </View>
-        ))}
+          </TouchableOpacity>
+        </View>
 
         {/* --------------------------------------------------------- */}
         {/* 1. READY OVERLAY */}
         {/* --------------------------------------------------------- */}
         {gameState === 'ready' && (
-          <View style={[styles.overlayCenter, { width: screenWidth, height: screenHeight }]}>
-            <View style={styles.readyCard}>
+          <View style={styles.overlayBackdrop}>
+            <View style={styles.modalCard}>
               <TouchableOpacity
                 onPress={handleExitPress}
-                style={styles.readyCloseBtn}
+                style={styles.modalCloseBtn}
                 activeOpacity={0.7}
               >
-                <X size={18} color="#78716C" />
+                <X size={18} color={colors.text.secondary} />
               </TouchableOpacity>
 
-              <View style={styles.readyBadgeRow}>
-                <View style={styles.gameNoBadge}>
-                  <Text style={styles.gameNoBadgeText}>제3탄 미니게임</Text>
+              <View style={styles.badgeRow}>
+                <View style={styles.survivalBadge}>
+                  <InfinityIcon size={13} color={colors.primary} />
+                  <Text style={styles.survivalBadgeText}>무제한 서바이벌</Text>
                 </View>
-                <View style={styles.categoryBadge}>
-                  <Droplets size={14} color="#0D9488" fill="#0D9488" style={{ marginRight: 3 }} />
-                  <Text style={styles.categoryBadgeText}>목욕하기</Text>
+                <View style={styles.engineBadge}>
+                  <Droplets size={13} color={colors.secondary} />
+                  <Text style={styles.engineBadgeText}>60fps 젤리 물리</Text>
                 </View>
               </View>
 
-              <Text style={styles.readyTitle}>🫧 비누방울 머지 (Bubble Merge)</Text>
+              <Text style={styles.readyTitle}>버블 머지 스파</Text>
               <Text style={styles.readySubtitle}>
-                수박게임 스타일! 같은 비누방울을 떨어뜨려 합치면 더 큰 무지개 거품으로 퐁퐁 진화해요!
+                시간 제한 없이 버블을 합쳐 대왕 무지개까지 진화시켜 보세요!
               </Text>
 
-              {/* Evolution Tree Preview */}
-              <View style={styles.evolutionPreviewBox}>
-                <Text style={styles.evolutionTitle}>✨ 버블 진화 트리 (Evolution)</Text>
+              {/* Evolution Preview */}
+              <View style={styles.evolutionBox}>
+                <Text style={styles.evolutionTitle}>9단계 버블 진화 트리</Text>
                 <View style={styles.evolutionRow}>
-                  {BUBBLE_TIERS.slice(0, 5).map((t, i) => (
+                  {BUBBLE_TIERS.slice(0, 5).map((t, idx) => (
                     <React.Fragment key={t.level}>
                       <View style={styles.evoNode}>
-                        <BubbleSphere tier={t} radius={14} />
+                        <BubbleTierArtwork
+                          level={t.level}
+                          radius={13}
+                          color={t.color}
+                          stroke={t.stroke}
+                        />
                         <Text style={styles.evoLabel}>Lv.{t.level}</Text>
                       </View>
-                      {i < 4 && <Text style={styles.evoArrow}>→</Text>}
+                      {idx < 4 && <Text style={styles.evoArrow}>→</Text>}
                     </React.Fragment>
                   ))}
-                  <Text style={styles.evoEllipsis}>… 🌈</Text>
+                  <Text style={styles.evoArrow}>… Lv.9</Text>
                 </View>
               </View>
 
-              {/* Instructions */}
-              <View style={styles.instructionsList}>
-                <View style={styles.instructionItem}>
-                  <ArrowDown size={16} color="#0284C7" style={{ marginRight: 8 }} />
-                  <Text style={styles.instructionText}>
-                    화면을 좌우로 드래그해 조준하고 손을 떼면 비누방울이 톡! 떨어집니다.
+              {/* Feature Highlights */}
+              <View style={styles.guideList}>
+                <View style={styles.guideItem}>
+                  <Sparkles size={15} color={colors.primary} />
+                  <Text style={styles.guideText}>
+                    좌우로 드래그해 착지 가이드를 맞추고 손을 떼면 톡! 떨어집니다.
                   </Text>
                 </View>
-                <View style={styles.instructionItem}>
-                  <Sparkles size={16} color="#F59E0B" style={{ marginRight: 8 }} />
-                  <Text style={styles.instructionText}>
-                    같은 레벨 버블이 부딪히면 합체! 대왕 무지개 거품을 완성해보세요.
+                <View style={styles.guideItem}>
+                  <Flame size={15} color={colors.pointDark} />
+                  <Text style={styles.guideText}>
+                    연쇄 합체 시 콤보 보너스 점수와 화려한 파티클이 터져요!
+                  </Text>
+                </View>
+                <View style={styles.guideItem}>
+                  <Wand2 size={15} color={colors.secondary} />
+                  <Text style={styles.guideText}>
+                    판당 1회 [매직 팝]으로 소형 버블을 한 번에 정리해 위기를 탈출하세요.
                   </Text>
                 </View>
               </View>
 
-              {/* Start Button */}
               <TouchableOpacity
-                style={styles.startButton}
+                style={styles.primaryBtn}
                 onPress={startGame}
-                activeOpacity={0.85}
+                activeOpacity={0.88}
               >
-                <Play size={18} color="#FFF" fill="#FFF" style={{ marginRight: 6 }} />
-                <Text style={styles.startButtonText}>스파 시작하기 (START)</Text>
+                <Play size={18} color={colors.text.inverse} fill={colors.text.inverse} />
+                <Text style={styles.primaryBtnText}>서바이벌 시작하기</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -869,584 +555,647 @@ export default function BubblePopGame({
         {/* 2. GAME OVER / RESULT OVERLAY */}
         {/* --------------------------------------------------------- */}
         {gameState === 'gameover' && (
-          <View style={[styles.overlayCenter, { width: screenWidth, height: screenHeight }]}>
-            <View style={styles.resultCard}>
-              <View style={[styles.gradeCircle, { borderColor: currentGrade.color }]}>
-                <Text style={[styles.gradeText, { color: currentGrade.color }]}>
-                  {currentGrade.grade}
-                </Text>
-              </View>
-
-              <Text style={styles.resultTitle}>{currentGrade.title}</Text>
-              <Text style={styles.resultSubtitle}>
-                {character?.name || '반려몽'}의 온몸이 향기로운 비누 거품으로 뽀송해졌어요!
-              </Text>
-
-              {/* Stats */}
-              <View style={styles.resultStatsRow}>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>최종 점수</Text>
-                  <Text style={styles.resultStatValue}>{score}점</Text>
-                </View>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>합친 횟수</Text>
-                  <Text style={styles.resultStatValue}>{mergeCount}회</Text>
-                </View>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>최고 레벨</Text>
-                  <Text style={[styles.resultStatValue, { color: '#0284C7' }]}>
-                    Lv.{highestLevel} {BUBBLE_TIERS[highestLevel - 1]?.emoji}
+          <View style={styles.overlayBackdrop}>
+            <ScrollView
+              contentContainerStyle={styles.resultScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.modalCard}>
+                <View style={[styles.gradeCircle, { borderColor: gradeInfo.color }]}>
+                  <Text style={[styles.gradeText, { color: gradeInfo.color }]}>
+                    {gradeInfo.grade}
                   </Text>
                 </View>
-              </View>
 
-              {/* Rewards Box */}
-              <View style={styles.rewardBox}>
-                <Text style={styles.rewardBoxTitle}>
-                  {canEarnReward ? '🎉 미니게임 완료 보상' : '🎯 자유 연습 모드 기록'}
+                <Text style={styles.resultTitle}>{gradeInfo.title}</Text>
+                <Text style={styles.resultSubtitle}>
+                  {character?.name || '반려몽'}과(와) {formatElapsedTime(stats.survivedSec)} 동안 함께 즐겼어요!
                 </Text>
-                <View style={styles.rewardRow}>
+
+                {/* Stats Grid */}
+                <View style={styles.statsRow}>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>최종 점수</Text>
+                    <Text style={styles.statValue}>{stats.score.toLocaleString()}</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>최대 콤보</Text>
+                    <Text style={[styles.statValue, { color: colors.primary }]}>
+                      {stats.maxCombo}연쇄
+                    </Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>최고 버블</Text>
+                    <Text style={[styles.statValue, { color: colors.secondary }]}>
+                      Lv.{highestTier.level}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Petmong Reward Box */}
+                <View style={styles.rewardBox}>
+                  <Text style={styles.rewardTitle}>
+                    {canEarnReward ? '반려몽 성장 보상' : '자유 연습 모드 기록'}
+                  </Text>
                   {canEarnReward ? (
                     <View style={styles.rewardPill}>
-                      <Trophy size={16} color="#D48806" style={{ marginRight: 6 }} />
-                      <View>
-                        <Text style={[styles.rewardPillText, { fontWeight: '800', color: '#B45309' }]}>
-                          성장 경험치 +{Math.max(15, Math.min(50, Math.round((Math.round(score / 15) + Math.round(cleanliness / 8)) * 1.3)))} EXP 획득! 🌱
+                      <Trophy size={16} color={colors.pointDark} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rewardMainText}>
+                          성장 경험치 +{rewardExp} EXP 획득!
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#92400E', marginTop: 2, fontWeight: '600' }}>
+                        <Text style={styles.rewardSubText}>
                           오늘 내 남은 성장 보상: {remainingRewards}회
                         </Text>
                       </View>
                     </View>
                   ) : (
-                    <View style={[styles.rewardPill, { backgroundColor: '#F5F0E8' }]}>
-                      <Gamepad2 size={16} color="#78716C" style={{ marginRight: 6 }} />
-                      <View>
-                        <Text style={[styles.rewardPillText, { fontWeight: '800', color: '#44403C' }]}>
-                          자유 연습 모드 완료! (EXP +0)
+                    <View style={[styles.rewardPill, styles.rewardPillPractice]}>
+                      <Gamepad2 size={16} color={colors.text.secondary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.rewardMainText, { color: colors.text.primary }]}>
+                          자유 연습 모드 완료 (EXP +0)
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#78716C', marginTop: 2, fontWeight: '600' }}>
-                          오늘의 성장 보상 한도를 달성했습니다.
+                        <Text style={[styles.rewardSubText, { color: colors.text.secondary }]}>
+                          오늘의 성장 보상 한도를 모두 달성했습니다.
                         </Text>
                       </View>
                     </View>
                   )}
                 </View>
-              </View>
 
-              {/* Buttons */}
-              <View style={styles.resultBtnRow}>
-                <TouchableOpacity
-                  style={styles.retryBtn}
-                  onPress={startGame}
-                  activeOpacity={0.85}
-                >
-                  <RotateCcw size={16} color="#475569" />
-                  <Text style={styles.retryBtnText}>다시하기</Text>
-                </TouchableOpacity>
+                {/* Weekly Family Leaderboard */}
+                {rankResult && rankResult.leaderboard.length > 0 && (
+                  <View style={styles.rankBox}>
+                    <View style={styles.rankHeader}>
+                      <View style={styles.rankTitleRow}>
+                        <Trophy size={14} color={colors.primary} />
+                        <Text style={styles.rankTitle}>이번 주 우리 가족 TOP 3</Text>
+                      </View>
+                      {rankResult.isNewFamilyRecord && (
+                        <View style={styles.newRecordBadge}>
+                          <Text style={styles.newRecordText}>가족 신기록!</Text>
+                        </View>
+                      )}
+                    </View>
 
-                <TouchableOpacity
-                  style={styles.claimBtn}
-                  onPress={handleClaimAndClose}
-                  activeOpacity={0.85}
-                >
-                  <Check size={16} color="#FFF" />
-                  <Text style={styles.claimBtnText}>확인</Text>
-                </TouchableOpacity>
+                    {rankResult.leaderboard.slice(0, 3).map((entry) => (
+                      <View key={entry.userId} style={styles.rankRow}>
+                        <Text style={styles.rankMedal}>{entry.rank}위</Text>
+                        <Text style={styles.rankName} numberOfLines={1}>
+                          {entry.userName}
+                        </Text>
+                        <Text style={styles.rankScore}>
+                          {entry.bestScore.toLocaleString()}점
+                        </Text>
+                      </View>
+                    ))}
+
+                    {onShareRecordToChat && stats.score > 0 && (
+                      <TouchableOpacity
+                        style={[
+                          styles.shareBtn,
+                          hasSharedRecord && styles.shareBtnDone,
+                        ]}
+                        disabled={hasSharedRecord}
+                        onPress={() => {
+                          const myName =
+                            currentUserProfile?.name || currentUserProfile?.role || '가족';
+                          const badgeText = rankResult.isNewFamilyRecord
+                            ? `🏆 [버블 머지 가족 신기록!] ${myName}님이 ${stats.score.toLocaleString()}점(Lv.${highestTier.level}, ${stats.maxCombo}콤보)으로 이번 주 가족 1등에 올랐어요!`
+                            : `🫧 [버블 머지 기록 공유] ${myName}님이 ${stats.score.toLocaleString()}점(이번 주 ${rankResult.myRank}위)을 달성했어요!`;
+                          onShareRecordToChat(badgeText);
+                          setHasSharedRecord(true);
+                          Alert.alert(
+                            '단톡방 공유 완료',
+                            '가족 대화방에 기록 축하 메시지를 보냈어요!'
+                          );
+                        }}
+                        activeOpacity={0.85}
+                      >
+                        <Share2
+                          size={13}
+                          color={hasSharedRecord ? colors.text.secondary : colors.primary}
+                        />
+                        <Text
+                          style={[
+                            styles.shareBtnText,
+                            hasSharedRecord && { color: colors.text.secondary },
+                          ]}
+                        >
+                          {hasSharedRecord
+                            ? '단톡방에 자랑 완료 ✓'
+                            : '단톡방에 기록 자랑하기'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
+                {/* Action Buttons */}
+                <View style={styles.resultBtnRow}>
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={startGame}
+                    activeOpacity={0.85}
+                  >
+                    <RotateCcw size={16} color={colors.text.primary} />
+                    <Text style={styles.retryBtnText}>다시하기</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleClaimAndClose}
+                    activeOpacity={0.88}
+                  >
+                    <Check size={16} color={colors.text.inverse} />
+                    <Text style={styles.confirmBtnText}>보상 받고 확인</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
+            </ScrollView>
           </View>
         )}
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
-// -----------------------------------------------------------------
-// Styles
-// -----------------------------------------------------------------
 const styles = StyleSheet.create({
-  gameContainer: {
+  container: {
     flex: 1,
-    backgroundColor: '#0F172A',
-    overflow: 'hidden',
+    backgroundColor: colors.background,
   },
-  bathBackgroundLayer: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#0284C7',
-  },
-  foamSudsWave: {
-    position: 'absolute',
-    bottom: -60,
-    left: -40,
-    right: -40,
-    height: 180,
-    backgroundColor: '#38BDF8',
-    borderTopLeftRadius: 200,
-    borderTopRightRadius: 200,
-    opacity: 0.3,
-  },
-  topHudBar: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 54 : 36,
-    left: 16,
-    right: 16,
+  topHud: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 30,
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === 'android' ? 32 : 8,
+    paddingBottom: 8,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 6,
+    zIndex: 10,
   },
-  hudPill: {
+  scorePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-    gap: 6,
-  },
-  hudPillUrgent: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1.5,
-    borderColor: '#EF4444',
-  },
-  hudPillText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0284C7',
-  },
-  hudPillScore: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: colors.pointLight,
+    borderWidth: 1,
+    borderColor: colors.pointBorder,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 5,
   },
   scoreText: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#B45309',
+    color: colors.pointDark,
   },
-  cleanlinessPill: {
+  timePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 20,
-    gap: 6,
-  },
-  cleanlinessText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#0891B2',
-  },
-  cleanlinessBarBg: {
-    width: 55,
-    height: 8,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  cleanlinessBarFill: {
-    height: '100%',
-    backgroundColor: '#06B6D4',
-    borderRadius: 4,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
+    paddingVertical: 6,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
   },
-  nextPreviewRow: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 104 : 88,
-    right: 20,
-    zIndex: 25,
+  timePillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.secondary,
   },
-  nextPreviewBadge: {
+  comboPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
+  },
+  comboPillText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: colors.text.inverse,
+  },
+  nextPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 18,
+    gap: 5,
+  },
+  nextLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.text.muted,
+    letterSpacing: 0.4,
+  },
+  hudActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  nextPreviewLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  bathtubBox: {
-    position: 'absolute',
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+  canvasStage: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: colors.background,
     overflow: 'hidden',
-    zIndex: 5,
   },
-  bathtubGlassBack: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  webView: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
-  dangerLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 2,
-    borderStyle: 'dashed',
-    borderWidth: 1,
-    borderColor: '#EF4444',
+  bottomBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingBottom: Platform.OS === 'ios' ? 12 : 14,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  rescueBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.secondary,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    gap: 8,
+    shadowColor: colors.secondary,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    elevation: 3,
   },
-  dangerLineText: {
-    position: 'absolute',
-    top: -16,
-    fontSize: 10,
+  rescueBtnDanger: {
+    backgroundColor: colors.danger,
+    shadowColor: colors.danger,
+  },
+  rescueBtnDisabled: {
+    backgroundColor: colors.border,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  rescueBtnText: {
+    fontSize: 14,
     fontWeight: '800',
-    color: '#FCA5A5',
+    color: colors.text.inverse,
   },
-  tubFloorWater: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 32,
-    backgroundColor: 'rgba(14, 165, 233, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  rescueBtnTextDisabled: {
+    color: colors.text.muted,
   },
-  tubWaterLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.85)',
-  },
-  dropperContainer: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-  },
-  aimGuideLine: {
-    position: 'absolute',
-    top: 30,
-    width: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
-  },
-  dropIndicatorArrow: {
-    position: 'absolute',
-    bottom: -16,
-  },
-  physicsBubbleWrapper: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 15,
-  },
-  particleSplash: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 22,
-  },
-  bottomPetStage: {
-    position: 'absolute',
-    bottom: 12,
-    left: 16,
-    zIndex: 10,
-  },
-  petBox: {
-    alignItems: 'center',
-  },
-  petImageSprite: {
-    width: 60,
-    height: 60,
-  },
-  petEmojiSprite: {
-    fontSize: 45,
-  },
-  petSoapHat: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-  },
-  floatingToast: {
-    position: 'absolute',
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    zIndex: 35,
-  },
-  floatingToastText: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  overlayCenter: {
+  overlayBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: colors.overlayDark,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 18,
     zIndex: 50,
   },
-  readyCard: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
+  resultScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
+    width: '100%',
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#1C1917',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.16,
     shadowRadius: 20,
     elevation: 8,
+    alignItems: 'center',
   },
-  readyCloseBtn: {
+  modalCloseBtn: {
     position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F5F5F4',
+    top: 14,
+    right: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
   },
-  readyBadgeRow: {
+  badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  gameNoBadge: {
-    backgroundColor: '#E0F2FE',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  gameNoBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#0284C7',
-  },
-  categoryBadge: {
+  survivalBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDFA',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 12,
+    gap: 4,
   },
-  categoryBadgeText: {
-    fontSize: 12,
+  survivalBadgeText: {
+    fontSize: 11,
     fontWeight: '800',
-    color: '#0D9488',
+    color: colors.primary,
+  },
+  engineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.secondaryLight,
+    borderWidth: 1,
+    borderColor: colors.secondaryBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  engineBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.secondary,
   },
   readyTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '900',
-    color: '#0F172A',
+    color: colors.text.primary,
     marginBottom: 6,
-    textAlign: 'center',
   },
   readySubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 16,
   },
-  evolutionPreviewBox: {
+  evolutionBox: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.background,
     borderRadius: 16,
     padding: 12,
-    alignItems: 'center',
-    marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
+    marginBottom: 14,
+    alignItems: 'center',
   },
   evolutionTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#475569',
-    marginBottom: 8,
+    color: colors.text.secondary,
+    marginBottom: 10,
   },
   evolutionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    flexWrap: 'wrap',
   },
   evoNode: {
     alignItems: 'center',
+    gap: 3,
   },
   evoLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
-    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.text.muted,
   },
   evoArrow: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#CBD5E1',
+    color: colors.text.muted,
+    marginHorizontal: 1,
   },
-  evoEllipsis: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#94A3B8',
-    marginLeft: 4,
-  },
-  instructionsList: {
+  guideList: {
     width: '100%',
-    backgroundColor: '#F0FDF4',
-    borderRadius: 14,
-    padding: 12,
-    gap: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
+    gap: 9,
+    marginBottom: 18,
   },
-  instructionItem: {
+  guideItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  instructionText: {
+  guideText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#166534',
-    lineHeight: 16,
+    fontSize: 12.5,
+    color: colors.text.primary,
+    lineHeight: 17,
   },
-  startButton: {
+  primaryBtn: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0284C7',
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     borderRadius: 16,
-    shadowColor: '#0284C7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 5,
+    gap: 8,
   },
-  startButtonText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFF',
-  },
-  resultCard: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
+  primaryBtnText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: colors.text.inverse,
   },
   gradeCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 4,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 3.5,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    backgroundColor: '#FAFAFA',
+    marginBottom: 10,
   },
   gradeText: {
-    fontSize: 38,
+    fontSize: 28,
     fontWeight: '900',
   },
   resultTitle: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#1E293B',
+    color: colors.text.primary,
     marginBottom: 4,
   },
   resultSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.text.secondary,
     textAlign: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
-  resultStatsRow: {
+  statsRow: {
     width: '100%',
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
   },
-  resultStatBox: {
+  statBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.background,
     borderRadius: 14,
-    padding: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
-  resultStatLabel: {
+  statLabel: {
     fontSize: 11,
-    color: '#64748B',
-    marginBottom: 4,
+    fontWeight: '700',
+    color: colors.text.muted,
+    marginBottom: 3,
   },
-  resultStatValue: {
-    fontSize: 17,
+  statValue: {
+    fontSize: 15,
     fontWeight: '900',
-    color: '#0F172A',
+    color: colors.text.primary,
   },
   rewardBox: {
     width: '100%',
-    backgroundColor: '#F0FDFA',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    marginBottom: 20,
+    marginBottom: 12,
   },
-  rewardBoxTitle: {
-    fontSize: 13,
+  rewardTitle: {
+    fontSize: 12,
     fontWeight: '800',
-    color: '#0F766E',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  rewardRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
+    color: colors.text.secondary,
+    marginBottom: 6,
   },
   rewardPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.pointLight,
+    borderWidth: 1,
+    borderColor: colors.pointBorder,
+    borderRadius: 14,
+    padding: 11,
+    gap: 9,
   },
-  rewardPillText: {
+  rewardPillPractice: {
+    backgroundColor: colors.background,
+    borderColor: colors.borderDark,
+  },
+  rewardMainText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.pointDark,
+  },
+  rewardSubText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.pointDark,
+    marginTop: 2,
+  },
+  rankBox: {
+    width: '100%',
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 14,
+  },
+  rankHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  rankTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  rankTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text.primary,
+  },
+  newRecordBadge: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  newRecordText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    gap: 8,
+  },
+  rankMedal: {
+    width: 28,
     fontSize: 12,
+    fontWeight: '900',
+    color: colors.primary,
+  },
+  rankName: {
+    flex: 1,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#115E59',
+    color: colors.text.primary,
+  },
+  rankScore: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text.secondary,
+  },
+  shareBtn: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    paddingVertical: 9,
+    borderRadius: 12,
+    gap: 6,
+  },
+  shareBtnDone: {
+    backgroundColor: colors.border,
+    borderColor: colors.borderDark,
+  },
+  shareBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.primary,
   },
   resultBtnRow: {
     width: '100%',
@@ -1458,29 +1207,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
     paddingVertical: 13,
     borderRadius: 14,
     gap: 6,
   },
   retryBtnText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#475569',
+    fontWeight: '800',
+    color: colors.text.primary,
   },
-  claimBtn: {
-    flex: 1.5,
+  confirmBtn: {
+    flex: 1.4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0284C7',
+    backgroundColor: colors.primary,
     paddingVertical: 13,
     borderRadius: 14,
     gap: 6,
   },
-  claimBtnText: {
+  confirmBtnText: {
     fontSize: 14,
-    fontWeight: '800',
-    color: '#FFF',
+    fontWeight: '900',
+    color: colors.text.inverse,
   },
 });

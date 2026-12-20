@@ -150,14 +150,10 @@ BEGIN
 END $$;
 
 -- 13. Supabase Storage 사진 업로드용 버킷 (family-photos) 생성
+-- (Storage RLS 정책은 하단 21번 섹션의 get_my_family_id / is_admin 함수 정의 이후에 적용됩니다)
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('family-photos', 'family-photos', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
-
-DROP POLICY IF EXISTS "Allow Public Storage Access" ON storage.objects;
-CREATE POLICY "Allow Public Storage Access" ON storage.objects
-  FOR ALL USING (bucket_id = 'family-photos')
-  WITH CHECK (bucket_id = 'family-photos');
 
 -- 14~15. 구형 가구 배치/평면도 레거시 테이블 정리 (반려몽 감성 거실 테마로 일원화됨)
 DROP TABLE IF EXISTS public.placed_furniture CASCADE;
@@ -354,51 +350,93 @@ ALTER TABLE public.petmong_whispers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.photobook_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.family_photobooks ENABLE ROW LEVEL SECURITY;
 
--- (1) families: 초대 코드 조회 및 신규 가족 생성 허용, 수정/삭제는 소속 가족 구성원 또는 관리자 허용
+-- (1) families: 소속 가족만 조회·수정 허용, 삭제는 관리자 전용, 신규 가족 생성은 로그인 유저만 허용
 DROP POLICY IF EXISTS "families_select_policy" ON public.families;
 CREATE POLICY "families_select_policy" ON public.families
-  FOR SELECT USING (true);
+  FOR SELECT USING (id = public.get_my_family_id() OR public.is_admin());
 
 DROP POLICY IF EXISTS "families_insert_policy" ON public.families;
 CREATE POLICY "families_insert_policy" ON public.families
-  FOR INSERT WITH CHECK (true);
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
 
 DROP POLICY IF EXISTS "families_update_policy" ON public.families;
 CREATE POLICY "families_update_policy" ON public.families
-  FOR UPDATE USING (id = public.get_my_family_id() OR auth.uid() IS NOT NULL OR public.is_admin());
+  FOR UPDATE
+  USING (id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (id = public.get_my_family_id() OR public.is_admin());
 
 DROP POLICY IF EXISTS "families_delete_policy" ON public.families;
 CREATE POLICY "families_delete_policy" ON public.families
-  FOR DELETE USING (public.is_admin() OR id = public.get_my_family_id());
+  FOR DELETE USING (public.is_admin());
 
--- (2) profiles: 같은 가족 구성원 조회 및 본인 프로필 생성/수정/삭제 허용 (+ 관리자 전체 허용)
+-- (1-b) 회원가입 전 가족 코드 유효성 및 10명 정원 검증 전용 SECURITY DEFINER RPC (anon/authenticated 허용)
+CREATE OR REPLACE FUNCTION public.check_family_code_for_join(p_family_code TEXT)
+RETURNS TABLE (
+  family_id UUID,
+  family_code TEXT,
+  member_count BIGINT,
+  is_full BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_family_id UUID;
+  v_family_code TEXT;
+  v_count BIGINT;
+BEGIN
+  SELECT f.id, f.family_code
+  INTO v_family_id, v_family_code
+  FROM public.families f
+  WHERE upper(trim(f.family_code)) = upper(trim(p_family_code))
+  LIMIT 1;
+
+  IF v_family_id IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT COUNT(*) INTO v_count
+  FROM public.profiles p
+  WHERE p.family_id = v_family_id;
+
+  RETURN QUERY SELECT v_family_id, v_family_code, v_count, (v_count >= 10);
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.check_family_code_for_join(TEXT) TO anon, authenticated;
+
+-- (2) profiles: 같은 가족 구성원만 조회 허용, 본인 프로필만 생성·수정·삭제 허용 (+ family_id 임의 변경 차단)
 DROP POLICY IF EXISTS "profiles_select_family" ON public.profiles;
 CREATE POLICY "profiles_select_family" ON public.profiles
   FOR SELECT USING (
     id = auth.uid()
     OR family_id = public.get_my_family_id()
-    OR auth.uid() IS NOT NULL
     OR public.is_admin()
   );
 
 DROP POLICY IF EXISTS "profiles_insert_self" ON public.profiles;
 CREATE POLICY "profiles_insert_self" ON public.profiles
-  FOR INSERT WITH CHECK (id = auth.uid() OR auth.uid() IS NOT NULL OR public.is_admin());
+  FOR INSERT WITH CHECK (id = auth.uid() OR public.is_admin());
 
 DROP POLICY IF EXISTS "profiles_update_self_or_family" ON public.profiles;
 CREATE POLICY "profiles_update_self_or_family" ON public.profiles
-  FOR UPDATE USING (id = auth.uid() OR family_id = public.get_my_family_id() OR public.is_admin());
+  FOR UPDATE
+  USING (id = auth.uid() OR public.is_admin())
+  WITH CHECK (
+    (id = auth.uid() AND family_id IS NOT DISTINCT FROM public.get_my_family_id())
+    OR public.is_admin()
+  );
 
 DROP POLICY IF EXISTS "profiles_delete_self" ON public.profiles;
 CREATE POLICY "profiles_delete_self" ON public.profiles
   FOR DELETE USING (id = auth.uid() OR public.is_admin());
 
--- (3) family_points: 소속 가족 포인트 조회 및 적립/차감 허용 (+ 관리자 전체 허용)
+-- (3) family_points: 소속 가족 포인트만 조회·적립·차감 허용 (+ 관리자 전체 허용)
 DROP POLICY IF EXISTS "family_points_isolation" ON public.family_points;
 CREATE POLICY "family_points_isolation" ON public.family_points
   FOR ALL
-  USING (family_id = public.get_my_family_id() OR auth.uid() IS NOT NULL OR public.is_admin())
-  WITH CHECK (family_id = public.get_my_family_id() OR auth.uid() IS NOT NULL OR public.is_admin());
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
 
 -- (4) messages: 소속 가족 대화방 메시지만 접근 허용 (+ 관리자 전체 허용)
 DROP POLICY IF EXISTS "messages_family_isolation" ON public.messages;
@@ -414,12 +452,26 @@ CREATE POLICY "events_family_isolation" ON public.events
   USING (family_id = public.get_my_family_id() OR public.is_admin())
   WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
 
--- (6) small_talk_topics: 공용 질문(family_id IS NULL) 또는 소속 가족 질문 접근 허용 (+ 관리자 전체 허용)
+-- (6) small_talk_topics: 공용 질문(family_id IS NULL)은 조회만 허용, 쓰기·삭제는 소속 가족 질문 또는 관리자만 허용
 DROP POLICY IF EXISTS "small_talk_topics_family_isolation" ON public.small_talk_topics;
-CREATE POLICY "small_talk_topics_family_isolation" ON public.small_talk_topics
-  FOR ALL
-  USING (family_id IS NULL OR family_id = public.get_my_family_id() OR public.is_admin())
-  WITH CHECK (family_id IS NULL OR family_id = public.get_my_family_id() OR public.is_admin());
+DROP POLICY IF EXISTS "small_talk_topics_select_policy" ON public.small_talk_topics;
+DROP POLICY IF EXISTS "small_talk_topics_write_policy" ON public.small_talk_topics;
+DROP POLICY IF EXISTS "small_talk_topics_update_policy" ON public.small_talk_topics;
+DROP POLICY IF EXISTS "small_talk_topics_delete_policy" ON public.small_talk_topics;
+
+CREATE POLICY "small_talk_topics_select_policy" ON public.small_talk_topics
+  FOR SELECT USING (family_id IS NULL OR family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "small_talk_topics_write_policy" ON public.small_talk_topics
+  FOR INSERT WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "small_talk_topics_update_policy" ON public.small_talk_topics
+  FOR UPDATE
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "small_talk_topics_delete_policy" ON public.small_talk_topics
+  FOR DELETE USING (family_id = public.get_my_family_id() OR public.is_admin());
 
 -- (7) small_talk_responses: 소속 가족 스몰톡 답변만 접근 허용 (+ 관리자 전체 허용)
 DROP POLICY IF EXISTS "small_talk_responses_family_isolation" ON public.small_talk_responses;
@@ -454,19 +506,90 @@ CREATE POLICY "petmong_whispers_family_isolation" ON public.petmong_whispers
   USING (family_id = public.get_my_family_id() OR public.is_admin())
   WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
 
--- (10) photobook_orders & family_photobooks: 소속 가족만 접근 허용 (+ 관리자 전체 허용)
+-- (10) photobook_orders & family_photobooks: 소속 가족만 조회·생성 허용, 주문 상태 변경·삭제는 관리자 전용
 DROP POLICY IF EXISTS "photobook_orders_family_isolation" ON public.photobook_orders;
-CREATE POLICY "photobook_orders_family_isolation" ON public.photobook_orders
-  FOR ALL
-  USING (family_id IS NULL OR family_id = public.get_my_family_id() OR public.is_admin())
-  WITH CHECK (family_id IS NULL OR family_id = public.get_my_family_id() OR public.is_admin());
+DROP POLICY IF EXISTS "photobook_orders_select_policy" ON public.photobook_orders;
+DROP POLICY IF EXISTS "photobook_orders_insert_policy" ON public.photobook_orders;
+DROP POLICY IF EXISTS "photobook_orders_admin_modify" ON public.photobook_orders;
+DROP POLICY IF EXISTS "photobook_orders_admin_delete" ON public.photobook_orders;
+
+CREATE POLICY "photobook_orders_select_policy" ON public.photobook_orders
+  FOR SELECT USING (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "photobook_orders_insert_policy" ON public.photobook_orders
+  FOR INSERT WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "photobook_orders_admin_modify" ON public.photobook_orders
+  FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+CREATE POLICY "photobook_orders_admin_delete" ON public.photobook_orders
+  FOR DELETE USING (public.is_admin());
 
 DROP POLICY IF EXISTS "Allow all access to family_photobooks" ON public.family_photobooks;
 DROP POLICY IF EXISTS "family_photobooks_family_isolation" ON public.family_photobooks;
 CREATE POLICY "family_photobooks_family_isolation" ON public.family_photobooks
   FOR ALL
-  USING (family_id = public.get_my_family_id() OR auth.uid() IS NOT NULL OR public.is_admin())
-  WITH CHECK (family_id = public.get_my_family_id() OR auth.uid() IS NOT NULL OR public.is_admin());
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+-- (11) Storage 버킷(family-photos) 보안 강화: 비인증(anon) 목록 조회·쓰기·삭제 차단 및 소속 가족 경로 격리
+DROP POLICY IF EXISTS "Allow Public Storage Access" ON storage.objects;
+DROP POLICY IF EXISTS "family_photos_authenticated_select" ON storage.objects;
+DROP POLICY IF EXISTS "family_photos_authenticated_insert" ON storage.objects;
+DROP POLICY IF EXISTS "family_photos_authenticated_update" ON storage.objects;
+DROP POLICY IF EXISTS "family_photos_authenticated_delete" ON storage.objects;
+
+CREATE POLICY "family_photos_authenticated_select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'family-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = public.get_my_family_id()::text
+      OR (storage.foldername(name))[1] IN ('petmong_stages', 'photobook', 'photobooks')
+    )
+  );
+
+CREATE POLICY "family_photos_authenticated_insert" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'family-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = public.get_my_family_id()::text
+      OR (storage.foldername(name))[1] IN ('petmong_stages', 'photobook', 'photobooks')
+    )
+  );
+
+CREATE POLICY "family_photos_authenticated_update" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (
+    bucket_id = 'family-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = public.get_my_family_id()::text
+      OR (storage.foldername(name))[1] IN ('petmong_stages', 'photobook', 'photobooks')
+    )
+  )
+  WITH CHECK (
+    bucket_id = 'family-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = public.get_my_family_id()::text
+      OR (storage.foldername(name))[1] IN ('petmong_stages', 'photobook', 'photobooks')
+    )
+  );
+
+CREATE POLICY "family_photos_authenticated_delete" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'family-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = public.get_my_family_id()::text
+      OR (storage.foldername(name))[1] = 'petmong_stages'
+    )
+  );
 
 -- ==========================================
 -- 22. 회원 탈퇴 시 auth.users 및 프로필 완전 삭제 RPC (Apple Guideline 5.1.1(v) 대응 & 관리자 강제 탈퇴 지원)
@@ -577,10 +700,23 @@ CREATE INDEX IF NOT EXISTS idx_point_transactions_type_created ON public.point_t
 ALTER TABLE public.point_transactions ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "point_transactions_family_or_admin" ON public.point_transactions;
-CREATE POLICY "point_transactions_family_or_admin" ON public.point_transactions
-  FOR ALL
-  USING (family_id = public.get_my_family_id() OR public.is_admin())
-  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+DROP POLICY IF EXISTS "point_transactions_select_policy" ON public.point_transactions;
+DROP POLICY IF EXISTS "point_transactions_insert_policy" ON public.point_transactions;
+DROP POLICY IF EXISTS "point_transactions_admin_modify" ON public.point_transactions;
+DROP POLICY IF EXISTS "point_transactions_admin_delete" ON public.point_transactions;
+
+-- 포인트 원장 위변조 방지: 일반 가족 구성원은 조회·추가만 허용, 수정·삭제는 관리자 전용
+CREATE POLICY "point_transactions_select_policy" ON public.point_transactions
+  FOR SELECT USING (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "point_transactions_insert_policy" ON public.point_transactions
+  FOR INSERT WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+CREATE POLICY "point_transactions_admin_modify" ON public.point_transactions
+  FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+CREATE POLICY "point_transactions_admin_delete" ON public.point_transactions
+  FOR DELETE USING (public.is_admin());
 
 DO $$
 BEGIN
@@ -839,6 +975,42 @@ DO $$
 BEGIN
   BEGIN alter publication supabase_realtime add table public.chat_rooms; EXCEPTION WHEN OTHERS THEN NULL; END;
 END $$;
+
+-- ==========================================
+-- 31. 패밀리 미니게임 주간 랭킹 보드 테이블 (minigame_scores)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.minigame_scores (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  family_id UUID REFERENCES public.families(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  user_name TEXT NOT NULL,
+  user_avatar TEXT,
+  game_type TEXT NOT NULL, -- 'bubble_merge' | 'fruit_slice'
+  score INTEGER NOT NULL DEFAULT 0,
+  week_key TEXT NOT NULL,  -- ISO 주간 키 (예: '2026-W51')
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_minigame_scores_family_week_game
+  ON public.minigame_scores (family_id, week_key, game_type, score DESC);
+
+ALTER TABLE public.minigame_scores ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "minigame_scores_select_family" ON public.minigame_scores;
+CREATE POLICY "minigame_scores_select_family" ON public.minigame_scores
+  FOR SELECT USING (family_id = public.get_my_family_id() OR public.is_admin());
+
+DROP POLICY IF EXISTS "minigame_scores_insert_self" ON public.minigame_scores;
+CREATE POLICY "minigame_scores_insert_self" ON public.minigame_scores
+  FOR INSERT WITH CHECK (
+    (family_id = public.get_my_family_id() AND user_id = auth.uid())
+    OR public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "minigame_scores_admin_delete" ON public.minigame_scores;
+CREATE POLICY "minigame_scores_admin_delete" ON public.minigame_scores
+  FOR DELETE USING (public.is_admin());
+
 
 
 

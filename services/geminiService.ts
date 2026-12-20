@@ -22,9 +22,9 @@ import {
 import { PetmongStylePreset } from '../types/domain';
 import { detectArchetype, PetmongArchetype } from '../lib/petmongEvolution';
 
-export const GEMINI_TEXT_MODEL = 'gemini-3.8-flash';
+export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
 export const GEMINI_TEXT_FALLBACK_MODELS = [
-  'gemini-3.8-flash',
+  'gemini-2.5-flash',
 ] as const;
 export const GEMINI_IMAGE_MODELS = [
   'gemini-2.5-flash-image',
@@ -313,13 +313,34 @@ export async function generatePhotobookEssay(params: {
   type: 'prologue' | 'epilogue' | string;
   memberNames: string;
   topicSnippets: string[];
+  style?: 'essay' | 'storybook';
 }): Promise<string> {
-  const { type, memberNames, topicSnippets } = params;
+  const { type, memberNames, topicSnippets, style = 'essay' } = params;
   const isPrologue = type === 'prologue';
+  const isStorybook = style === 'storybook';
 
   if (isGeminiConfigured()) {
     try {
-      const userPrompt = isPrologue
+      const userPrompt = isStorybook
+        ? isPrologue
+          ? `[레트로 그림책(배움책) 스타일 프롤로그 집필 요청]
+가족 구성원: ${memberNames}
+가족들의 실제 스몰톡 기록:
+${topicSnippets.join('\n')}
+
+1960년대 클래식 어린이 배움책/그림책처럼 아주 담백하고 다정한 존댓말("~합니다.", "~말해요.")로 이 책의 여는 글(프롤로그)을 써주세요.
+- 분량: 짧은 3~4문장 (약 80~130자 내외, 줄바꿈으로 여백 있게 구성)
+- 예시 어조: "우리 가족은 오늘도 함께 이야기를 나눕니다. 엄마가 웃고, 아빠가 고개를 끄덕입니다. 사소한 하루가 모여 한 권의 책이 됩니다."
+- 제목이나 인사말 없이 본문만 출력하세요.`
+          : `[레트로 그림책(배움책) 스타일 에필로그 집필 요청]
+가족 구성원: ${memberNames}
+가족들의 실제 스몰톡 기록:
+${topicSnippets.join('\n')}
+
+1960년대 클래식 어린이 배움책/그림책처럼 담백하고 따뜻한 존댓말("~합니다.", "~기다립니다.")로 이 책의 맺음말(에필로그)을 써주세요.
+- 분량: 짧은 3~4문장 (약 80~130자 내외, 줄바꿈으로 여백 있게 구성)
+- 제목이나 인사말 없이 본문만 출력하세요.`
+        : isPrologue
         ? `[가족 도서 첫 페이지 '프롤로그(여는 글)' 집필 요청]
 가족 구성원: ${memberNames}
 가족들이 지난 6개월간 책에 실어둔 스몰톡 문답 기록:
@@ -356,6 +377,12 @@ ${topicSnippets.join('\n')}
   }
 
   // Fallback 프리셋 에세이
+  if (isStorybook) {
+    if (isPrologue) {
+      return `${memberNames} 가족이 함께 모여 이야기를 나눕니다.\n작은 웃음과 다정한 안부가 차곡차곡 쌓입니다.\n오늘의 평범한 하루가\n우리 가족의 소중한 그림책이 됩니다.`;
+    }
+    return `함께 걸어온 계절의 페이지가 모두 채워졌습니다.\n${memberNames} 서로의 곁을 지켜준 모든 날에 감사합니다.\n우리 가족은 다음 권의 첫 장을\n설레는 마음으로 다시 엽니다.`;
+  }
   if (isPrologue) {
     return `가장 눈부신 순간은 언제나 멀리 있지 않았습니다. 함께 밥을 먹고, 사소한 농담을 주고받고, 문득 전해진 다정한 안부 속에 ${memberNames} 우리 가족의 가장 따뜻한 계절이 깃들어 있었습니다.\n\n지난 6개월간 매일 주고받은 스몰톡 문답과 카메라에 담긴 온기를 엮어, 우리들의 찬란했던 시간들을 이 한 권의 책에 고이 남깁니다.`;
   }

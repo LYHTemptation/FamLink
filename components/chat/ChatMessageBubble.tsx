@@ -275,12 +275,14 @@ function ChatMessageBubbleComponent({
         {!isMe &&
           (groupingMeta.showSenderHeader ? (
             <UserAvatar
-              source={senderInfo.avatar}
+              avatar={senderInfo.avatar}
               size={30}
-              backgroundColor={senderInfo.color + '25'}
               borderColor={senderInfo.color}
-              borderWidth={1.5}
-              style={{ marginRight: 10 }}
+              style={{
+                marginRight: 10,
+                backgroundColor: senderInfo.color + '25',
+                borderWidth: 1.5,
+              }}
             />
           ) : (
             <View style={styles.groupedAvatarSpacer} />

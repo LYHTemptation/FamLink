@@ -35,13 +35,70 @@ export interface InterviewTopicPreset {
   answers: Record<string, string>;
 }
 
-// 4대 프리미엄 양장 하드커버 텍스처 테마
+// 5대 프리미엄 양장 하드커버 텍스처 테마 (레트로 그림책 기본)
 export const STUDIO_THEMES: StudioTheme[] = [
+  { id: 'storybook', name: '레트로 그림책', bg: '#F6F1E4', text: '#24221F', accent: '#1C1917', border: '#E2D9C5' },
   { id: 'linen', name: '내추럴 린넨', bg: '#FAF6F0', text: '#2D2926', accent: '#8C7355', border: '#E6DCB8' },
   { id: 'coral', name: '포근한 코랄', bg: '#FFF5F2', text: '#1C1917', accent: '#FF6B47', border: '#FFE8E0' },
   { id: 'navy', name: '클래식 네이비', bg: '#0F172A', text: '#F8FAFC', accent: '#60A5FA', border: '#1E293B' },
   { id: 'olive', name: '빈티지 올리브', bg: '#F4F6F0', text: '#1C1917', accent: '#5B7052', border: '#DCE4D6' },
 ];
+
+/**
+ * 권차 ID('vol-1', 'vol-2', ...)를 표지 배지용 순차 숫자('1', '2', '3', ...)로 변환
+ */
+export const getVolumeSequenceNumber = (volumeId?: string): string => {
+  if (!volumeId) return '1';
+  const match = String(volumeId).match(/(\d+)/);
+  return match ? match[1] : '1';
+};
+
+const WORD_INDEX_STOPWORDS = new Set([
+  '오늘', '내일', '어제', '우리', '가족', '정말', '너무', '진짜', '그냥', '조금',
+  '많이', '같이', '함께', '항상', '지금', '여기', '저기', '이거', '저거', '그거',
+  '무엇', '어디', '언제', '어떻게', '왜요', '있어요', '없어요', '해요', '합니다',
+  '좋아요', '고마워요', '사랑해요', '사진', '삭제된', '메시지입니다', '위치공유',
+]);
+
+/**
+ * 레트로 그림책 15P '우리 가족 낱말 사전'용 주요 단어 자동 추출 (Top 16)
+ */
+export const extractFamilyWordIndex = (
+  messages: Array<{ text?: string }> = [],
+  smallTalkTexts: string[] = []
+): string[] => {
+  const freq = new Map<string, number>();
+  const sources: string[] = [
+    ...messages.slice(-200).map((m) => (typeof m?.text === 'string' ? m.text : '')),
+    ...smallTalkTexts,
+  ];
+
+  for (const raw of sources) {
+    if (!raw || raw.startsWith('[') || raw.startsWith('http')) continue;
+    const tokens = raw.match(/[가-힣]{2,6}/g);
+    if (!tokens) continue;
+    for (const token of tokens) {
+      if (WORD_INDEX_STOPWORDS.has(token)) continue;
+      freq.set(token, (freq.get(token) || 0) + 1);
+    }
+  }
+
+  const ranked = Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([word]) => word)
+    .slice(0, 16);
+
+  const fallbackDefaults = [
+    '엄마', '아빠', '식탁', '집밥', '주말', '산책', '웃음', '여행',
+    '응원', '약속', '사진', '기념일', '간식', '이야기', '온기', '집',
+  ];
+
+  for (const word of fallbackDefaults) {
+    if (ranked.length >= 16) break;
+    if (!ranked.includes(word)) ranked.push(word);
+  }
+  return ranked.slice(0, 16);
+};
 
 // 볼륨 선택 옵션 (가족 연대기)
 export const VOLUME_OPTIONS: VolumeOption[] = [
@@ -134,5 +191,11 @@ export const CAPTION_PRESETS_POOL: Record<string, string[]> = {
     '지나간 날들의 흔적이 아름다운 것은, 그 모든 순간을 우리가 함께 건너왔기 때문입니다.',
     '언젠가 꺼내볼 이 책의 갈피마다 오늘 우리가 나눈 숨결과 온기가 깃들어 있기를.',
     '계절이 바뀌어도 변치 않을 단 하나의 풍경, 그것은 바로 우리 가족의 미소입니다.',
+  ],
+  storybook: [
+    '엄마가 웃으며 말합니다.\n"오늘 하루도 참 고생 많았어요."\n우리 가족은 나란히 식탁에 앉습니다.',
+    '아빠가 창밖을 보며 말합니다.\n"날씨가 참 좋구나. 다 같이 나가자."\n온 가족의 발걸음이 가볍습니다.',
+    '사진 속 우리가 환하게 웃고 있습니다.\n별일 없는 하루도 함께 있으면\n가장 오래 기억되는 날이 됩니다.',
+    '서로의 이름을 부르면 마음이 놓입니다.\n우리 가족은 오늘도 같은 집에서\n따뜻한 이야기를 한 줄 더 적습니다.',
   ],
 };
