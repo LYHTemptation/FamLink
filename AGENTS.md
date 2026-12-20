@@ -62,7 +62,7 @@ FamLink/
     ├── photobook/                          # photobookConstants.ts, PhotobookHudModals.tsx, PhotobookStyles.ts
     ├── chat/                               # chatHelpers.ts, ChatAttachmentModals.tsx, ChatStyles.ts
     ├── smalltalk/                          # smallTalkHelpers.ts, SmallTalkModals.tsx, SmallTalkStyles.ts
-    ├── minigames/                          # SnackCatchGame.tsx, CardMatchGame.tsx, BubblePopGame.tsx, DreamConstellationGame.tsx
+    ├── minigames/                          # BubblePopGame.tsx(Canvas2D), bubbleMergeEngineHtml.ts, SnackCatchGame.tsx
     ├── icons/                              # 커스텀 SVG 아이콘 팩 (MoodIcons.tsx, TabBarIcons.tsx 등)
     ├── HomeScreen.tsx                      # 통합 홈 대시보드
     ├── ChatScreen.tsx                      # 실시간 가족 메신저 메인 뷰
@@ -105,7 +105,7 @@ FamLink/
   - 가족 단톡방 대화량과 데일리 스몰톡 참여율로 **가족 대화 온기(0~100%)**가 차오르고, **온기 열매 수확(+25 EXP, +30P)**과 **5대 자율 일상 루틴(독서, 앨범 감상, 창밖 구경, 낮잠, 미소)**, **비밀 귓속말 편지 배달(`petmong_whispers`)**로 교감합니다.
 - **체류형 미니게임 (`components/minigames/`)**:
   - `함께` 탭(`SmallTalkScreen.js`) 내 서브탭에서 **1인당 일일 3회까지 반려몽 성장 EXP(+15~+50 EXP)**를 획득할 수 있으며, 3회 초과 시 **자유 연습 모드(EXP +0)**로 동작합니다.
-  - 구성: `SnackCatchGame.js`(간식 캐치/슬라이스), `CardMatchGame.js`(3×6 카드 짝맞추기), `BubblePopGame.js`(비누방울 머지/팝), `DreamConstellationGame.js`(야간 별자리 잇기 이스터에그).
+  - 구성: `BubblePopGame.tsx`(60fps Canvas2D 서바이벌 버블 머지), `SnackCatchGame.tsx`(과일 슬라이스) + 야간 별자리 이스터에그(`components/petmong/PetmongConstellationCanvas.tsx`).
 
 ---
 

@@ -4,16 +4,13 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Animated,
-  Dimensions,
   Platform,
   Modal,
   Alert,
+  SafeAreaView,
+  ScrollView,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
-import { useTransparentImage } from '../../lib/imageTransparencyService';
 import { colors } from '../../theme';
-import Svg, { Circle, Path, Defs, RadialGradient, Stop, Polyline, G, Rect } from 'react-native-svg';
 import {
   Trophy,
   Sparkles,
@@ -22,838 +19,293 @@ import {
   Flame,
   RotateCcw,
   Check,
-  Clock,
   Play,
   Gamepad2,
   Sword,
-  Zap,
-  Bomb as BombLucide,
+  Snowflake,
+  Bomb,
+  Volume2,
+  VolumeX,
+  Share2,
+  Timer,
 } from 'lucide-react-native';
-
-const { width: INITIAL_WIDTH, height: INITIAL_HEIGHT } = Dimensions.get('window');
-
-// -----------------------------------------------------------------
-// Beautiful Vector Fruit Icons (Whole & Sliced Halves)
-// -----------------------------------------------------------------
-
-// 1. Watermelon
-function WatermelonWhole({ size = 58 }) {
-  const r = size / 2;
-  return (
-    <Svg width={size} height={size} viewBox="0 0 60 60">
-      <Circle cx="30" cy="30" r="27" fill="#15803D" stroke="#14532D" strokeWidth="2.5" />
-      {/* Dark Green Stripes */}
-      <Path d="M12 12 Q 30 25 18 48" stroke="#14532D" strokeWidth="3" fill="none" />
-      <Path d="M26 6 Q 30 30 32 54" stroke="#14532D" strokeWidth="3.5" fill="none" />
-      <Path d="M42 10 Q 32 30 46 48" stroke="#14532D" strokeWidth="3" fill="none" />
-      {/* Specular Highlight */}
-      <Circle cx="20" cy="18" r="4" fill="#86EFAC" opacity="0.6" />
-    </Svg>
-  );
-}
-
-function WatermelonHalf({ size = 58, isLeft = true }) {
-  return (
-    <Svg width={size * 0.65} height={size} viewBox="0 0 35 60">
-      {isLeft ? (
-        <G>
-          <Path d="M32 5 A 26 26 0 0 0 32 55 Z" fill="#15803D" stroke="#14532D" strokeWidth="2" />
-          <Path d="M30 8 A 22 22 0 0 0 30 52 Z" fill="#EF4444" />
-          {/* Seeds */}
-          <Circle cx="22" cy="22" r="2" fill="#1E293B" />
-          <Circle cx="18" cy="30" r="2" fill="#1E293B" />
-          <Circle cx="22" cy="38" r="2" fill="#1E293B" />
-        </G>
-      ) : (
-        <G>
-          <Path d="M3 5 A 26 26 0 0 1 3 55 Z" fill="#15803D" stroke="#14532D" strokeWidth="2" />
-          <Path d="M5 8 A 22 22 0 0 1 5 52 Z" fill="#EF4444" />
-          {/* Seeds */}
-          <Circle cx="13" cy="22" r="2" fill="#1E293B" />
-          <Circle cx="17" cy="30" r="2" fill="#1E293B" />
-          <Circle cx="13" cy="38" r="2" fill="#1E293B" />
-        </G>
-      )}
-    </Svg>
-  );
-}
-
-// 2. Apple
-function AppleWhole({ size = 52 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 54 54">
-      {/* Stem & Leaf */}
-      <Path d="M27 6 Q 28 14 27 16" stroke="#78350F" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <Path d="M28 10 Q 36 6 38 12 Q 32 14 28 10" fill="#22C55E" />
-      {/* Apple Body */}
-      <Path
-        d="M27 16 C 18 13 8 20 10 32 C 12 44 24 50 27 48 C 30 50 42 44 44 32 C 46 20 36 13 27 16 Z"
-        fill="#DC2626"
-        stroke="#991B1B"
-        strokeWidth="2"
-      />
-      {/* Highlight */}
-      <Circle cx="18" cy="24" r="3.5" fill="#FCA5A5" opacity="0.8" />
-    </Svg>
-  );
-}
-
-function AppleHalf({ size = 52, isLeft = true }) {
-  return (
-    <Svg width={size * 0.6} height={size} viewBox="0 0 30 54">
-      {isLeft ? (
-        <G>
-          <Path d="M28 16 C 16 13 8 22 10 34 C 12 46 24 49 28 48 Z" fill="#DC2626" stroke="#991B1B" strokeWidth="1.5" />
-          <Path d="M26 18 C 16 16 12 24 13 34 C 14 44 23 46 26 45 Z" fill="#FEF08A" />
-          <Circle cx="22" cy="32" r="2" fill="#78350F" />
-        </G>
-      ) : (
-        <G>
-          <Path d="M2 16 C 14 13 22 22 20 34 C 18 46 6 49 2 48 Z" fill="#DC2626" stroke="#991B1B" strokeWidth="1.5" />
-          <Path d="M4 18 C 14 16 18 24 17 34 C 16 44 7 46 4 45 Z" fill="#FEF08A" />
-          <Circle cx="8" cy="32" r="2" fill="#78350F" />
-        </G>
-      )}
-    </Svg>
-  );
-}
-
-// 3. Banana
-function BananaWhole({ size = 54 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 56 56">
-      <Path
-        d="M10 42 C 16 48 38 48 48 24 C 49 20 45 16 42 18 C 34 36 18 36 10 42 Z"
-        fill="#FACC15"
-        stroke="#CA8A04"
-        strokeWidth="2"
-      />
-      {/* Banana Tip */}
-      <Circle cx="47" cy="20" r="2.5" fill="#713F12" />
-      <Circle cx="11" cy="41" r="2" fill="#854D0E" />
-    </Svg>
-  );
-}
-
-function BananaHalf({ size = 54, isLeft = true }) {
-  return (
-    <Svg width={size * 0.55} height={size} viewBox="0 0 30 56">
-      <Path
-        d={isLeft ? "M8 42 C 14 46 26 44 28 32 L 28 30 C 18 36 12 38 8 42 Z" : "M2 30 C 12 36 22 34 26 18 C 24 16 20 20 2 30 Z"}
-        fill="#FACC15"
-        stroke="#CA8A04"
-        strokeWidth="1.5"
-      />
-    </Svg>
-  );
-}
-
-// 4. Strawberry
-function StrawberryWhole({ size = 50 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 50 50">
-      <Path d="M25 8 Q 20 2 16 8 Q 25 11 25 8" fill="#16A34A" />
-      <Path d="M25 8 Q 30 2 34 8 Q 25 11 25 8" fill="#16A34A" />
-      <Path
-        d="M14 14 C 10 24 16 40 25 44 C 34 40 40 24 36 14 C 30 10 20 10 14 14 Z"
-        fill="#E11D48"
-        stroke="#9F1239"
-        strokeWidth="1.5"
-      />
-      {/* Seeds */}
-      <Circle cx="20" cy="22" r="1.5" fill="#FEF08A" />
-      <Circle cx="28" cy="20" r="1.5" fill="#FEF08A" />
-      <Circle cx="24" cy="30" r="1.5" fill="#FEF08A" />
-      <Circle cx="18" cy="32" r="1.5" fill="#FEF08A" />
-      <Circle cx="30" cy="32" r="1.5" fill="#FEF08A" />
-    </Svg>
-  );
-}
-
-// 5. Golden Pineapple
-function PineappleWhole({ size = 58 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 60 60">
-      {/* Crown Leaves */}
-      <Path d="M30 4 L 26 18 L 30 14 L 34 18 Z" fill="#15803D" />
-      <Path d="M22 8 L 24 18 L 28 15 Z" fill="#16A34A" />
-      <Path d="M38 8 L 32 15 L 36 18 Z" fill="#16A34A" />
-      {/* Pineapple Oval */}
-      <Path
-        d="M20 20 C 14 28 14 44 22 52 C 30 56 38 54 42 46 C 46 38 44 24 38 18 C 30 14 24 16 20 20 Z"
-        fill="#F59E0B"
-        stroke="#B45309"
-        strokeWidth="2"
-      />
-      {/* Diamond Texture */}
-      <Path d="M20 30 L 40 38" stroke="#D97706" strokeWidth="2" />
-      <Path d="M18 42 L 38 24" stroke="#D97706" strokeWidth="2" />
-      <Circle cx="30" cy="34" r="3" fill="#FDE68A" opacity="0.8" />
-    </Svg>
-  );
-}
-
-// 6. Ticking Bomb
-function TickingBombIcon({ size = 56 }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 60 60">
-      {/* Spark Fuse */}
-      <Path d="M38 12 Q 44 8 46 4" stroke="#92400E" strokeWidth="3" fill="none" strokeLinecap="round" />
-      {/* Burning Spark */}
-      <Circle cx="48" cy="4" r="4" fill="#F59E0B" />
-      <Circle cx="48" cy="4" r="2" fill="#EF4444" />
-      {/* Bomb Cap */}
-      <Rect x="26" y="10" width="12" height="6" rx="2" fill="#475569" transform="rotate(-15 32 13)" />
-      {/* Bomb Shell */}
-      <Circle cx="28" cy="34" r="22" fill="#0F172A" stroke="#334155" strokeWidth="2.5" />
-      {/* Highlight */}
-      <Circle cx="20" cy="24" r="4.5" fill="#64748B" opacity="0.7" />
-    </Svg>
-  );
-}
-
-function FruitWholeRenderer({ type, size = 56 }: { type: string; size?: number }) {
-  switch (type) {
-    case 'watermelon': return <WatermelonWhole size={size} />;
-    case 'apple': return <AppleWhole size={size} />;
-    case 'banana': return <BananaWhole size={size} />;
-    case 'strawberry': return <StrawberryWhole size={size} />;
-    case 'pineapple': return <PineappleWhole size={size} />;
-    case 'bomb': return <TickingBombIcon size={size} />;
-    default: return <AppleWhole size={size} />;
-  }
-}
-
-function FruitHalfRenderer({ type, size = 56, isLeft = true }: { type: string; size?: number; isLeft?: boolean }) {
-  switch (type) {
-    case 'watermelon': return <WatermelonHalf size={size} isLeft={isLeft} />;
-    case 'apple': return <AppleHalf size={size} isLeft={isLeft} />;
-    case 'banana': return <BananaHalf size={size} isLeft={isLeft} />;
-    default: return <AppleHalf size={size} isLeft={isLeft} />;
-  }
-}
-
-// -----------------------------------------------------------------
-// Game Configuration
-// -----------------------------------------------------------------
-const GAME_DURATION = 30; // 30 seconds
-const GRAVITY = 0.36; // Physics gravity (smooth and floaty high arc)
-
-const FRUIT_TABLE = [
-  { type: 'watermelon', name: '수박', points: 30, size: 64, color: '#EF4444', splashColor: '#DC2626' },
-  { type: 'apple', name: '사과', points: 15, size: 54, color: '#EF4444', splashColor: '#B91C1C' },
-  { type: 'banana', name: '바나나', points: 20, size: 56, color: '#FACC15', splashColor: '#F59E0B' },
-  { type: 'strawberry', name: '딸기', points: 25, size: 48, color: '#E11D48', splashColor: '#BE123C' },
-  { type: 'pineapple', name: '황금 파인애플', points: 50, size: 62, color: '#F59E0B', splashColor: '#D97706', isRare: true },
-];
-
-const GAME_CONFIG = {
-  tossInterval: 1100,
-  batchSize: [2, 3],
-  bombChance: 0.18, // 18% chance of bombs
-  apexRatioMin: 0.18,
-  apexRatioMax: 0.36,
-};
-
-// Distance from point to line segment
-function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  const projX = x1 + t * dx;
-  const projY = y1 + t * dy;
-  return Math.hypot(px - projX, py - projY);
-}
-
-export interface FruitItem {
-  id: string;
-  type: string;
-  name: string;
-  points: number;
-  size: number;
-  color: string;
-  splashColor?: string;
-  isRare?: boolean;
-  isBomb?: boolean;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rotation: number;
-  rotationSpeed?: number;
-  rotSpeed?: number;
-}
-
-export interface HalfItem {
-  id: string;
-  type: string;
-  size: number;
-  isLeft: boolean;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rotation: number;
-  rotSpeed: number;
-  opacity?: number;
-}
-
-export interface SplashItem {
-  id: string;
-  x: number;
-  y: number;
-  color: string;
-  size?: number;
-  opacity?: number;
-}
-
-export interface ToastItem {
-  id: string;
-  text: string;
-  color: string;
-  x: number;
-  y: number;
-}
-
-export interface SlashPoint {
-  x: number;
-  y: number;
-  time: number;
-}
+import {
+  FruitSliceStats,
+  FruitSliceBridgeEvent,
+  FruitSliceBridgeCommand,
+  INITIAL_FRUIT_SLICE_STATS,
+  calculateFruitSliceRewardExp,
+  getFruitSliceGrade,
+  formatSliceTime,
+} from './fruitSliceConfig';
+import { buildFruitSliceHtml } from './fruitSliceEngineHtml';
+import {
+  triggerGameHaptic,
+  loadGameSoundMuted,
+  setGameSoundMuted,
+} from '../../utils/gameFeedback';
+import {
+  submitMinigameScore,
+  SubmitScoreResult,
+} from '../../services/minigameService';
 
 export interface SnackCatchGameProps {
   visible: boolean;
   character?: any;
   transparentUrl?: string | null;
+  familyId?: string | null;
+  currentUserProfile?: any;
   onClose: () => void;
   onGameComplete?: (result: any) => void;
+  onShareRecordToChat?: (messageText: string) => void;
   canEarnReward?: boolean;
   remainingRewards?: number;
 }
 
+// Native-only lazy load so Web bundler never chokes on react-native-webview
+const NativeWebView: any =
+  Platform.OS !== 'web' ? require('react-native-webview').WebView : null;
+
 export default function SnackCatchGame({
   visible,
   character,
-  transparentUrl,
+  familyId,
+  currentUserProfile,
   onClose,
   onGameComplete,
+  onShareRecordToChat,
   canEarnReward = true,
   remainingRewards = 1,
 }: SnackCatchGameProps) {
-  const [dimensions, setDimensions] = useState(Dimensions.get('window'));
-  const screenWidth = dimensions.width;
-  const screenHeight = dimensions.height;
+  const [gameState, setGameState] = useState<'ready' | 'playing' | 'gameover'>('ready');
+  const [stats, setStats] = useState<FruitSliceStats>(INITIAL_FRUIT_SLICE_STATS);
+  const [isMuted, setIsMuted] = useState(false);
+  const [rankResult, setRankResult] = useState<SubmitScoreResult | null>(null);
+  const [hasSharedRecord, setHasSharedRecord] = useState(false);
+  const [engineReady, setEngineReady] = useState(false);
 
-  const cleanPetUrl = useTransparentImage(transparentUrl || character?.image_url);
+  const webViewRef = useRef<any>(null);
+  const iframeRef = useRef<any>(null);
+  const pendingStartRef = useRef<boolean>(false);
+  const isMutedRef = useRef<boolean>(false);
+  const hasClaimedRef = useRef<boolean>(false);
+  const gameSessionIdRef = useRef<number>(0);
+  isMutedRef.current = isMuted;
 
+  // Build HTML once (mute state synced dynamically via command)
+  const engineHtml = useMemo(() => buildFruitSliceHtml(false), []);
+
+  const sendCommandToEngine = useCallback((cmd: FruitSliceBridgeCommand) => {
+    try {
+      const payloadStr = JSON.stringify(cmd);
+      if (Platform.OS === 'web') {
+        iframeRef.current?.contentWindow?.postMessage(payloadStr, '*');
+      } else if (webViewRef.current) {
+        webViewRef.current.injectJavaScript(
+          `window.__FRUIT_SLICE_CMD__ && window.__FRUIT_SLICE_CMD__(${payloadStr}); true;`
+        );
+      }
+    } catch (_) {}
+  }, []);
+
+  // Load persisted mute setting whenever modal opens and sync to engine
   useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }) => {
-      setDimensions(window);
-    });
-    return () => sub?.remove?.();
-  }, []);
+    if (!visible) return;
+    loadGameSoundMuted()
+      .then((muted) => {
+        setIsMuted(muted);
+        isMutedRef.current = muted;
+        sendCommandToEngine({ type: 'setMuted', muted });
+      })
+      .catch(() => {});
+  }, [visible, sendCommandToEngine]);
 
-  // Game Lifecycle States: 'ready' | 'playing' | 'gameover'
-  const [gameState, setGameState] = useState('ready');
-  const [timeLeft, setTimeLeft] = useState(GAME_DURATION);
-  const [score, setScore] = useState(0);
-  const [slicedCount, setSlicedCount] = useState(0);
-  const [combo, setCombo] = useState(0);
-  const [maxCombo, setMaxCombo] = useState(0);
-  const [lives, setLives] = useState(3);
-  const [fullness, setFullness] = useState(0); // 0% ~ 100%
+  // Reset modal state whenever modal closes
+  useEffect(() => {
+    if (!visible) {
+      gameSessionIdRef.current += 1;
+      hasClaimedRef.current = false;
+      setGameState('ready');
+      setStats(INITIAL_FRUIT_SLICE_STATS);
+      setRankResult(null);
+      setHasSharedRecord(false);
+      setEngineReady(false);
+      pendingStartRef.current = false;
+    }
+  }, [visible]);
 
-  // Active Flying Fruits & Sliced Halves
-  const [fruits, setFruits] = useState<FruitItem[]>([]);
-  const [halves, setHalves] = useState<HalfItem[]>([]);
-  const [splashes, setSplashes] = useState<SplashItem[]>([]);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const handleToggleMute = useCallback(() => {
+    const next = !isMutedRef.current;
+    setIsMuted(next);
+    isMutedRef.current = next;
+    setGameSoundMuted(next).catch(() => {});
+    sendCommandToEngine({ type: 'setMuted', muted: next });
+  }, [sendCommandToEngine]);
 
-  // Blade Slash Trail
-  const [slashPoints, setSlashPoints] = useState<SlashPoint[]>([]);
-  const lastTouchPosRef = useRef<{ x: number; y: number } | null>(null);
+  const startGame = useCallback(() => {
+    gameSessionIdRef.current += 1;
+    hasClaimedRef.current = false;
+    setStats(INITIAL_FRUIT_SLICE_STATS);
+    setRankResult(null);
+    setHasSharedRecord(false);
+    setGameState('playing');
 
-  // Animations
-  const petBounce = useRef(new Animated.Value(1)).current;
-  const screenShake = useRef(new Animated.Value(0)).current;
+    if (engineReady) {
+      sendCommandToEngine({ type: 'start', muted: isMutedRef.current });
+      if (Platform.OS === 'web') {
+        try {
+          iframeRef.current?.contentWindow?.focus();
+        } catch (_) {}
+      }
+    } else {
+      pendingStartRef.current = true;
+    }
+  }, [engineReady, sendCommandToEngine]);
 
-  // State Refs for 60fps loop
-  const gameStateRef = useRef(gameState);
-  gameStateRef.current = gameState;
+  const handleGameOverFromEngine = useCallback(
+    (finalStats: FruitSliceStats) => {
+      const sessionId = gameSessionIdRef.current;
+      hasClaimedRef.current = false;
+      setStats(finalStats);
+      setGameState('gameover');
+      setHasSharedRecord(false);
 
-  const screenWidthRef = useRef(screenWidth);
-  screenWidthRef.current = screenWidth;
+      if (finalStats.score > 0) {
+        submitMinigameScore({
+          familyId,
+          userId: currentUserProfile?.id,
+          userName: currentUserProfile?.name || currentUserProfile?.role || '가족',
+          userAvatar: currentUserProfile?.avatar || null,
+          gameType: 'fruit_slice',
+          score: finalStats.score,
+        })
+          .then((res) => {
+            if (gameSessionIdRef.current !== sessionId) return;
+            setRankResult(res);
+            if (res.isNewFamilyRecord) {
+              triggerGameHaptic('record');
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [familyId, currentUserProfile]
+  );
 
-  const screenHeightRef = useRef(screenHeight);
-  screenHeightRef.current = screenHeight;
+  const handleBridgeMessage = useCallback(
+    (rawData: string) => {
+      if (!rawData || typeof rawData !== 'string') return;
+      let msg: FruitSliceBridgeEvent;
+      try {
+        msg = JSON.parse(rawData);
+      } catch (_) {
+        return;
+      }
+      if (!msg || typeof msg.type !== 'string') return;
 
-  const fruitsRef = useRef<FruitItem[]>([]);
-  const halvesRef = useRef<HalfItem[]>([]);
-  const comboRef = useRef(0);
-  const lastSliceTimeRef = useRef(0);
+      switch (msg.type) {
+        case 'ready':
+          setEngineReady(true);
+          sendCommandToEngine({ type: 'setMuted', muted: isMutedRef.current });
+          if (pendingStartRef.current) {
+            pendingStartRef.current = false;
+            sendCommandToEngine({ type: 'start', muted: isMutedRef.current });
+          }
+          break;
+        case 'hud':
+          if (msg.payload) {
+            setStats(msg.payload);
+          }
+          break;
+        case 'haptic':
+          if (msg.event) {
+            triggerGameHaptic(msg.event);
+          }
+          break;
+        case 'gameOver':
+          if (msg.payload) {
+            handleGameOverFromEngine(msg.payload);
+          }
+          break;
+      }
+    },
+    [sendCommandToEngine, handleGameOverFromEngine]
+  );
 
-  // Timers
-  const gameTimerRef = useRef<any>(null);
-  const tossTimerRef = useRef<any>(null);
-  const animFrameRef = useRef<number | null>(null);
-  const slashClearTimerRef = useRef<any>(null);
-
-  // Trigger Score / Message Toast
-  const triggerToast = useCallback((text: string, color = '#F59E0B', x: number | null = null, y: number | null = null) => {
-    const id = `toast_${Date.now()}_${Math.random()}`;
-    const toastX = x !== null ? Math.max(20, Math.min(screenWidthRef.current - 140, x - 50)) : screenWidthRef.current / 2 - 60;
-    const toastY = y !== null ? Math.max(90, Math.min(screenHeightRef.current - 180, y - 30)) : screenHeightRef.current / 2;
-
-    setToasts(prev => [...prev.slice(-4), { id, text, color, x: toastX, y: toastY }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 850);
-  }, []);
-
-  // Screen Shake (on bomb hit)
-  const triggerShake = useCallback(() => {
-    Animated.sequence([
-      Animated.timing(screenShake, { toValue: 12, duration: 40, useNativeDriver: true }),
-      Animated.timing(screenShake, { toValue: -12, duration: 40, useNativeDriver: true }),
-      Animated.timing(screenShake, { toValue: 8, duration: 40, useNativeDriver: true }),
-      Animated.timing(screenShake, { toValue: -8, duration: 40, useNativeDriver: true }),
-      Animated.timing(screenShake, { toValue: 0, duration: 40, useNativeDriver: true }),
-    ]).start();
-  }, [screenShake]);
-
-  // Reset to Ready
-  const resetToReady = useCallback(() => {
-    if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    if (tossTimerRef.current) clearInterval(tossTimerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    if (slashClearTimerRef.current) clearTimeout(slashClearTimerRef.current);
-
-    fruitsRef.current = [];
-    halvesRef.current = [];
-    setFruits([]);
-    setHalves([]);
-    setSplashes([]);
-    setToasts([]);
-    setSlashPoints([]);
-    lastTouchPosRef.current = null;
-    setGameState('ready');
-  }, []);
+  // Web iframe message listener (strictly scoped to our game iframe)
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onMessage = (e: MessageEvent) => {
+      if (iframeRef.current?.contentWindow && e.source !== iframeRef.current.contentWindow) {
+        return;
+      }
+      if (typeof e.data === 'string') {
+        handleBridgeMessage(e.data);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [visible, handleBridgeMessage]);
 
   const handleExitPress = useCallback(() => {
     if (gameState === 'playing') {
+      sendCommandToEngine({ type: 'pause' });
       Alert.alert(
-        '게임 중단 🍉',
-        '후르츠 닌자를 그만두시겠습니까?\n지금 나가면 보상이 저장되지 않습니다.',
+        '게임 중단',
+        '과일 슬라이스 서바이벌을 그만두시겠습니까?\n지금 나가면 현재 기록과 보상이 저장되지 않습니다.',
         [
-          { text: '계속하기', style: 'cancel' },
+          {
+            text: '계속하기',
+            style: 'cancel',
+            onPress: () => sendCommandToEngine({ type: 'resume' }),
+          },
           {
             text: '나가기',
             style: 'destructive',
             onPress: () => {
-              resetToReady();
+              setGameState('ready');
               if (onClose) onClose();
             },
           },
         ]
       );
     } else {
-      resetToReady();
+      setGameState('ready');
       if (onClose) onClose();
     }
-  }, [gameState, resetToReady, onClose]);
+  }, [gameState, sendCommandToEngine, onClose]);
 
-  // -----------------------------------------------------------------
-  // Toss Fruit Wave (Arc Projectile Physics)
-  // -----------------------------------------------------------------
-  const tossWave = useCallback(() => {
-    if (gameStateRef.current !== 'playing') return;
-    const stageWidth = screenWidthRef.current;
-    const stageHeight = screenHeightRef.current;
-    const cfg = GAME_CONFIG;
+  const rewardExp = calculateFruitSliceRewardExp(
+    stats.score,
+    stats.maxCombo,
+    stats.slicedCount,
+    canEarnReward
+  );
 
-    const count = Math.floor(Math.random() * (cfg.batchSize[1] - cfg.batchSize[0] + 1)) + cfg.batchSize[0];
-
-    for (let i = 0; i < count; i++) {
-      const isBomb = Math.random() < cfg.bombChance;
-
-      let fruitData;
-      if (isBomb) {
-        fruitData = { type: 'bomb', name: '시한폭탄', points: -50, size: 56, color: '#0F172A', isBomb: true };
-      } else {
-        const randIndex = Math.floor(Math.random() * FRUIT_TABLE.length);
-        fruitData = FRUIT_TABLE[randIndex];
-      }
-
-      // Starting X position: somewhere across the bottom width
-      const startX = 40 + Math.random() * (stageWidth - 80 - fruitData.size);
-      const startY = stageHeight + 10; // below screen
-
-      // Calculate vertical launch velocity so the fruit reaches high up into the screen
-      // Target apex Y is between apexRatioMin and apexRatioMax of screen height (e.g. 18% ~ 35% from the top)
-      const targetRatio = cfg.apexRatioMin + Math.random() * (cfg.apexRatioMax - cfg.apexRatioMin);
-      const targetApexY = stageHeight * targetRatio;
-      const targetRise = Math.max(250, startY - targetApexY);
-      const speedY = Math.sqrt(2 * GRAVITY * targetRise);
-
-      // Horizontal velocity: curve inward toward screen center
-      const centerX = stageWidth / 2;
-      const dirX = (centerX - startX) / (stageWidth / 2);
-      const speedX = dirX * (2.2 + Math.random() * 2.6);
-
-      const rotationSpeed = (Math.random() - 0.5) * 8.0;
-
-      const newFruit: FruitItem = {
-        id: `fruit_${Date.now()}_${Math.random()}`,
-        x: startX,
-        y: startY,
-        vx: speedX,
-        vy: -speedY,
-        rotation: Math.random() * 360,
-        rotationSpeed,
-        rotSpeed: rotationSpeed,
-        ...fruitData,
-      };
-
-      fruitsRef.current.push(newFruit);
-    }
-
-    setFruits([...fruitsRef.current]);
-  }, []);
-
-  // -----------------------------------------------------------------
-  // Slice Single Fruit
-  // -----------------------------------------------------------------
-  const sliceFruit = useCallback((fruit: FruitItem, sliceX: number, sliceY: number, sliceAngle: number) => {
-    // 1. Bomb Explosion
-    if (fruit.isBomb) {
-      triggerShake();
-      triggerToast('💥 콰광! 폭탄 폭발!', '#EF4444', sliceX, sliceY);
-      setScore(s => Math.max(0, s - 50));
-      comboRef.current = 0;
-      setCombo(0);
-      setLives(l => {
-        const next = l - 1;
-        if (next <= 0) {
-          finishGame();
-        }
-        return Math.max(0, next);
-      });
-      return;
-    }
-
-    // 2. Pet Joy React & Eat
-    Animated.sequence([
-      Animated.timing(petBounce, { toValue: 1.25, duration: 60, useNativeDriver: false }),
-      Animated.timing(petBounce, { toValue: 0.95, duration: 70, useNativeDriver: false }),
-      Animated.timing(petBounce, { toValue: 1.0, duration: 60, useNativeDriver: false }),
-    ]).start();
-
-    // 3. Juice Splatter on Background
-    const splashId = `splash_${Date.now()}_${Math.random()}`;
-    setSplashes(prev => [
-      ...prev.slice(-6),
-      {
-        id: splashId,
-        x: sliceX,
-        y: sliceY,
-        color: fruit.splashColor || '#EF4444',
-      },
-    ]);
-    setTimeout(() => {
-      setSplashes(prev => prev.filter(s => s.id !== splashId));
-    }, 1200);
-
-    // 4. Create Sliced Halves flying apart
-    const halfLeftId = `half_L_${Date.now()}_${Math.random()}`;
-    const halfRightId = `half_R_${Date.now()}_${Math.random()}`;
-
-    const halfLeft: HalfItem = {
-      id: halfLeftId,
-      type: fruit.type,
-      size: fruit.size,
-      isLeft: true,
-      x: sliceX - fruit.size / 2,
-      y: sliceY - fruit.size / 2,
-      vx: -3.5 - Math.random() * 2.5,
-      vy: -2.5 - Math.random() * 2,
-      rotation: sliceAngle,
-      rotSpeed: -14,
-    };
-
-    const halfRight: HalfItem = {
-      id: halfRightId,
-      type: fruit.type,
-      size: fruit.size,
-      isLeft: false,
-      x: sliceX,
-      y: sliceY - fruit.size / 2,
-      vx: 3.5 + Math.random() * 2.5,
-      vy: -2.5 - Math.random() * 2,
-      rotation: sliceAngle,
-      rotSpeed: 14,
-    };
-
-    halvesRef.current.push(halfLeft, halfRight);
-    setHalves([...halvesRef.current]);
-
-    // 5. Score & Stats
-    setScore(s => s + fruit.points);
-    setSlicedCount(c => c + 1);
-    setFullness(f => Math.min(100, f + 4));
-  }, [petBounce, triggerShake, triggerToast]);
-
-  // -----------------------------------------------------------------
-  // Process Continuous Blade Slash
-  // -----------------------------------------------------------------
-  const processBladeSlash = useCallback((currentX: number, currentY: number) => {
-    if (gameStateRef.current !== 'playing') return;
-    if (typeof currentX !== 'number' || typeof currentY !== 'number') return;
-
-    // Track Blade Line Points
-    const newPoint: SlashPoint = { x: currentX, y: currentY, time: Date.now() };
-    setSlashPoints(prev => [...prev.slice(-8), newPoint]);
-
-    if (slashClearTimerRef.current) clearTimeout(slashClearTimerRef.current);
-    slashClearTimerRef.current = setTimeout(() => {
-      setSlashPoints([]);
-      lastTouchPosRef.current = null;
-    }, 160);
-
-    const prevPos = lastTouchPosRef.current;
-    lastTouchPosRef.current = { x: currentX, y: currentY };
-
-    if (!prevPos) return;
-
-    const dx = currentX - prevPos.x;
-    const dy = currentY - prevPos.y;
-    const moveDist = Math.hypot(dx, dy);
-    if (moveDist < 6) return;
-
-    const sliceAngle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-    // Collision Detection against active flying fruits
-    const activeList = fruitsRef.current;
-    const sliced: FruitItem[] = [];
-    const remaining: FruitItem[] = [];
-
-    for (let i = 0; i < activeList.length; i++) {
-      const f = activeList[i];
-      const cx = f.x + f.size / 2;
-      const cy = f.y + f.size / 2;
-      const dist = distToSegment(cx, cy, prevPos.x, prevPos.y, currentX, currentY);
-
-      if (dist <= f.size * 0.6) {
-        sliced.push(f);
-      } else {
-        remaining.push(f);
-      }
-    }
-
-    if (sliced.length > 0) {
-      fruitsRef.current = remaining;
-      setFruits([...remaining]);
-
-      // Combo Tracking
-      const now = Date.now();
-      const isQuick = now - lastSliceTimeRef.current < 900;
-      lastSliceTimeRef.current = now;
-
-      const nextCombo = isQuick ? comboRef.current + sliced.length : sliced.length;
-      comboRef.current = nextCombo;
-      setCombo(nextCombo);
-      setMaxCombo(mc => Math.max(mc, nextCombo));
-
-      // 8-Combo Fever Mode (2x Bonus Score) & Multi-Slice Feedback
-      const isFever = nextCombo >= 8;
-      if (isFever) {
-        const feverBonus = sliced.reduce((acc, f) => acc + (f.points > 0 ? f.points : 0), 0);
-        if (feverBonus > 0) {
-          setScore(s => s + feverBonus);
-          triggerToast(`🔥 FEVER ${nextCombo}콤보! 2배 점수 +${feverBonus}`, '#F59E0B', currentX, currentY);
-        }
-      } else if (sliced.length >= 3) {
-        triggerToast(`🔥 COMBO x${sliced.length}! +50점`, '#EC4899', currentX, currentY);
-        setScore(s => s + 50);
-      } else if (sliced.length === 2) {
-        triggerToast('⚡ DOUBLE SLICE! +20점', '#8B5CF6', currentX, currentY);
-        setScore(s => s + 20);
-      }
-
-      // Slice each fruit
-      sliced.forEach(f => {
-        sliceFruit(f, f.x + f.size / 2, f.y + f.size / 2, sliceAngle);
-      });
-    }
-  }, [sliceFruit, triggerToast]);
-
-  // -----------------------------------------------------------------
-  // Start / Finish Game
-  // -----------------------------------------------------------------
-  const finishGame = useCallback(() => {
-    setGameState('gameover');
-    if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    if (tossTimerRef.current) clearInterval(tossTimerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-  }, []);
-
-  const startGame = useCallback(() => {
-    setScore(0);
-    setSlicedCount(0);
-    setCombo(0);
-    setMaxCombo(0);
-    setLives(3);
-    setFullness(0);
-    comboRef.current = 0;
-    setTimeLeft(GAME_DURATION);
-    setFruits([]);
-    setHalves([]);
-    setSplashes([]);
-    setToasts([]);
-    setSlashPoints([]);
-    fruitsRef.current = [];
-    halvesRef.current = [];
-    lastSliceTimeRef.current = 0;
-    lastTouchPosRef.current = null;
-
-    setGameState('playing');
-  }, []);
-
-  // -----------------------------------------------------------------
-  // 60/120FPS Delta-Time Normalized Arc Physics Loop
-  // -----------------------------------------------------------------
-  useEffect(() => {
-    if (gameState !== 'playing') return;
-
-    let isRunning = true;
-    let lastFrameTime = Date.now();
-
-    const updatePhysics = () => {
-      if (!isRunning || gameStateRef.current !== 'playing') return;
-
-      const now = Date.now();
-      const dtScale = Math.min(2.0, Math.max(0.5, (now - lastFrameTime) / 16.667));
-      lastFrameTime = now;
-
-      const stageHeight = screenHeightRef.current;
-
-      // 1. Update whole fruits (delta-time gravity + arc + rotation)
-      const currentFruits = fruitsRef.current;
-      const remainingFruits: FruitItem[] = [];
-
-      for (let i = 0; i < currentFruits.length; i++) {
-        const f = currentFruits[i];
-        f.x += f.vx * dtScale;
-        f.y += f.vy * dtScale;
-        f.vy += GRAVITY * dtScale;
-        f.rotation += (f.rotSpeed || 0) * dtScale;
-
-        // Keep until falls below screen bottom
-        if (f.y < stageHeight + 60) {
-          remainingFruits.push(f);
-        }
-      }
-
-      fruitsRef.current = remainingFruits;
-      setFruits([...remainingFruits]);
-
-      // 2. Update sliced halves (flying apart + spinning)
-      const currentHalves = halvesRef.current;
-      const remainingHalves: HalfItem[] = [];
-
-      for (let i = 0; i < currentHalves.length; i++) {
-        const h = currentHalves[i];
-        h.x += h.vx * dtScale;
-        h.y += h.vy * dtScale;
-        h.vy += GRAVITY * 1.1 * dtScale;
-        h.rotation += h.rotSpeed * dtScale;
-
-        if (h.y < stageHeight + 60) {
-          remainingHalves.push(h);
-        }
-      }
-
-      halvesRef.current = remainingHalves;
-      setHalves([...remainingHalves]);
-
-      animFrameRef.current = requestAnimationFrame(updatePhysics);
-    };
-
-    animFrameRef.current = requestAnimationFrame(updatePhysics);
-
-    return () => {
-      isRunning = false;
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    };
-  }, [gameState]);
-
-  // -----------------------------------------------------------------
-  // Toss Waves & Countdown Timer
-  // -----------------------------------------------------------------
-  useEffect(() => {
-    if (gameState !== 'playing') return;
-
-    const cfg = GAME_CONFIG;
-
-    // Toss fruit waves periodically
-    tossWave(); // Immediate first wave
-    tossTimerRef.current = setInterval(() => {
-      tossWave();
-    }, cfg.tossInterval);
-
-    // 1-second countdown
-    gameTimerRef.current = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          finishGame();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (tossTimerRef.current) clearInterval(tossTimerRef.current);
-      if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-    };
-  }, [gameState, tossWave, finishGame]);
-
-  // Evaluation Grade
-  const getGameGrade = (finalScore: number, finalFullness: number) => {
-    if (finalFullness >= 90 || finalScore >= 550) {
-      return { grade: 'S', color: '#FAAD14', title: '전설의 후르츠 닌자 마스터! 👑' };
-    }
-    if (finalFullness >= 70 || finalScore >= 380) {
-      return { grade: 'A', color: '#10B981', title: '배부른 과일 파티 🍉' };
-    }
-    if (finalFullness >= 45 || finalScore >= 220) {
-      return { grade: 'B', color: '#0284C7', title: '달콤한 과일 간식 🍎' };
-    }
-    return { grade: 'C', color: '#94A3B8', title: '과일 썰기 입문자 🌱' };
-  };
-
-  const handleClaimAndClose = () => {
-    const baseExp = Math.round(score / 12) + Math.round(fullness / 10);
-    const finalExp = canEarnReward ? Math.max(15, Math.min(50, Math.round(baseExp * 1.3))) : 0;
-
+  const handleClaimAndClose = useCallback(() => {
+    if (hasClaimedRef.current) return;
+    hasClaimedRef.current = true;
     if (onGameComplete) {
       onGameComplete({
-        score,
-        slicedCount,
-        fullness,
-        exp: finalExp,
+        score: stats.score,
+        slicedCount: stats.slicedCount,
+        maxCombo: stats.maxCombo,
+        survivedSec: stats.survivedSec,
+        goldenCount: stats.goldenCount,
+        iceCount: stats.iceCount,
+        exp: rewardExp,
         isPractice: !canEarnReward,
-        difficulty: 'normal',
+        difficulty: 'survival',
       });
     }
     if (onClose) onClose();
-  };
+  }, [stats, rewardExp, canEarnReward, onGameComplete, onClose]);
 
   if (!visible) return null;
 
-  const currentGrade = getGameGrade(score, fullness);
-  const slashPolylinePoints = slashPoints.map(p => `${p.x},${p.y}`).join(' ');
+  const gradeInfo = getFruitSliceGrade(stats.score, stats.maxCombo);
+  const isFever = stats.feverRemaining > 0;
+  const isFreeze = stats.freezeRemaining > 0;
 
   return (
     <Modal
@@ -863,298 +315,217 @@ export default function SnackCatchGame({
       statusBarTranslucent={true}
       onRequestClose={handleExitPress}
     >
-      <Animated.View
-        style={[
-          styles.gameContainer,
-          { width: screenWidth, height: screenHeight },
-          { transform: [{ translateX: screenShake }] },
-        ]}
-        // Mobile Touch Handlers
-        onTouchStart={
-          gameState === 'playing' ? (e) => processBladeSlash(e.nativeEvent.pageX, e.nativeEvent.pageY) : undefined
-        }
-        onTouchMove={
-          gameState === 'playing' ? (e) => processBladeSlash(e.nativeEvent.pageX, e.nativeEvent.pageY) : undefined
-        }
-        onTouchEnd={() => {
-          lastTouchPosRef.current = null;
-          setSlashPoints([]);
-        }}
-        // Web Mouse Drag Handlers
-        {...({
-          onMouseDown: gameState === 'playing'
-            ? (e: any) => {
-                const targetX = e.nativeEvent?.pageX || e.clientX || 0;
-                const targetY = e.nativeEvent?.pageY || e.clientY || 0;
-                processBladeSlash(targetX, targetY);
-              }
-            : undefined,
-          onMouseMove: gameState === 'playing'
-            ? (e: any) => {
-                if (e.buttons === 1 || e.nativeEvent?.which === 1) {
-                  const targetX = e.nativeEvent?.pageX || e.clientX || 0;
-                  const targetY = e.nativeEvent?.pageY || e.clientY || 0;
-                  processBladeSlash(targetX, targetY);
-                }
-              }
-            : undefined,
-          onMouseUp: () => {
-            lastTouchPosRef.current = null;
-            setSlashPoints([]);
-          },
-        } as any)}
-      >
-        {/* Japanese Dojo / Wooden Cutting Board Theme Background */}
-        <View style={styles.dojoBackgroundLayer} pointerEvents="none">
-          <View style={styles.woodTextureBoard} />
-        </View>
-
-        {/* Juice Splatters on Cutting Board */}
-        {splashes.map(sp => (
-          <View
-            key={sp.id}
-            style={[styles.juiceSplatter, { left: sp.x - 35, top: sp.y - 35 }]}
-            pointerEvents="none"
-          >
-            <Svg width="70" height="70" viewBox="0 0 70 70">
-              <Circle cx="35" cy="35" r="22" fill={sp.color} opacity="0.35" />
-              <Circle cx="20" cy="24" r="8" fill={sp.color} opacity="0.4" />
-              <Circle cx="50" cy="40" r="10" fill={sp.color} opacity="0.38" />
-              <Circle cx="44" cy="20" r="6" fill={sp.color} opacity="0.4" />
-            </Svg>
-          </View>
-        ))}
-
+      <SafeAreaView style={styles.container}>
         {/* --------------------------------------------------------- */}
-        {/* TOP STATUS HUD BAR */}
+        {/* TOP HUD BAR (Warm Cozy Living) */}
         {/* --------------------------------------------------------- */}
-        <View style={styles.topHudBar} pointerEvents="box-none">
-          {/* Time Counter */}
-          <View style={[styles.hudPill, timeLeft <= 5 && styles.hudPillUrgent]}>
-            <Clock size={16} color={timeLeft <= 5 ? '#EF4444' : '#C2410C'} />
-            <Text style={[styles.hudPillText, timeLeft <= 5 && { color: '#EF4444' }]}>
-              {timeLeft}초
-            </Text>
+        <View style={styles.topHud}>
+          {/* Score Pill */}
+          <View style={styles.scorePill}>
+            <Trophy size={15} color={colors.pointDark} />
+            <Text style={styles.scoreText}>{stats.score.toLocaleString()}</Text>
           </View>
 
-          {/* Fullness Gauge */}
-          <View style={styles.fullnessPill}>
-            <Text style={styles.fullnessEmoji}>🍗</Text>
-            <Text style={styles.fullnessText}>포만감 {fullness}%</Text>
-            <View style={styles.fullnessBarBg}>
-              <View style={[styles.fullnessBarFill, { width: `${fullness}%` }]} />
+          {/* Dynamic Buff / Combo / Wave Pill */}
+          {isFever ? (
+            <View style={[styles.feverPill, { flexShrink: 1 }]}>
+              <Sparkles size={13} color={colors.text.inverse} />
+              <Text style={styles.buffPillText} numberOfLines={1}>
+                FEVER x2 · {stats.feverRemaining.toFixed(1)}s
+              </Text>
             </View>
-          </View>
-
-          {/* Score Counter */}
-          <View style={[styles.hudPill, styles.hudPillScore]}>
-            <Trophy size={16} color="#B45309" />
-            <Text style={styles.scoreText}>{score}점</Text>
-          </View>
-
-          {/* Close Game Button */}
-          <TouchableOpacity onPress={handleExitPress} style={styles.closeBtn} activeOpacity={0.8}>
-            <X size={18} color="#475569" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Combo Badge */}
-        <View style={styles.comboRow} pointerEvents="none">
-          {combo >= 2 && (
-            <View style={styles.comboBadge}>
-              <Flame size={16} color="#FFF" style={{ marginRight: 4 }} />
-              <Text style={styles.comboText}>COMBO x{combo}!</Text>
+          ) : isFreeze ? (
+            <View style={[styles.freezePill, { flexShrink: 1 }]}>
+              <Snowflake size={13} color={colors.text.inverse} />
+              <Text style={styles.buffPillText} numberOfLines={1}>
+                FREEZE · {stats.freezeRemaining.toFixed(1)}s
+              </Text>
+            </View>
+          ) : stats.currentCombo >= 3 ? (
+            <View style={[styles.comboPill, { flexShrink: 1 }]}>
+              <Flame size={13} color={colors.text.inverse} />
+              <Text style={styles.buffPillText} numberOfLines={1}>
+                {stats.currentCombo}x COMBO
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.timePill, { flexShrink: 1 }]}>
+              <Timer size={13} color={colors.text.secondary} />
+              <Text style={styles.timePillText} numberOfLines={1}>
+                W{stats.waveLevel} · {formatSliceTime(stats.survivedSec)}
+              </Text>
             </View>
           )}
-        </View>
 
-        {/* --------------------------------------------------------- */}
-        {/* ACTIVE FLYING WHOLE FRUITS */}
-        {/* --------------------------------------------------------- */}
-        <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-          {fruits.map(fruit => (
-            <View
-              key={fruit.id}
-              style={[
-                styles.fruitWrapper,
-                {
-                  left: fruit.x,
-                  top: fruit.y,
-                  width: fruit.size,
-                  height: fruit.size,
-                  transform: [{ rotate: `${fruit.rotation}deg` }],
-                },
-              ]}
-            >
-              <FruitWholeRenderer type={fruit.type} size={fruit.size} />
-            </View>
-          ))}
-        </View>
-
-        {/* --------------------------------------------------------- */}
-        {/* SLICED FRUIT HALVES (FLYING APART) */}
-        {/* --------------------------------------------------------- */}
-        <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-          {halves.map(half => (
-            <View
-              key={half.id}
-              style={[
-                styles.halfWrapper,
-                {
-                  left: half.x,
-                  top: half.y,
-                  transform: [{ rotate: `${half.rotation}deg` }],
-                },
-              ]}
-            >
-              <FruitHalfRenderer type={half.type} size={half.size} isLeft={half.isLeft} />
-            </View>
-          ))}
-        </View>
-
-        {/* --------------------------------------------------------- */}
-        {/* NEON BLADE SLASH TRAIL */}
-        {/* --------------------------------------------------------- */}
-        {slashPoints.length >= 2 && (
-          <Svg style={StyleSheet.absoluteFillObject} pointerEvents="none">
-            {/* Outer Laser Glow */}
-            <Polyline
-              points={slashPolylinePoints}
-              fill="none"
-              stroke="#F59E0B"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeOpacity="0.45"
-            />
-            {/* Inner White Core Blade */}
-            <Polyline
-              points={slashPolylinePoints}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeOpacity="0.95"
-            />
-          </Svg>
-        )}
-
-        {/* --------------------------------------------------------- */}
-        {/* BOTTOM PETMONG RECEIVER (EATING ANIMATION) */}
-        {/* --------------------------------------------------------- */}
-        <View style={styles.bottomPetStage} pointerEvents="none">
-          <Animated.View
-            style={[
-              styles.petBox,
-              { transform: [{ scale: petBounce }] },
-            ]}
-          >
-            {character?.image_url ? (
-              <ExpoImage
-                source={{ uri: cleanPetUrl || character.image_url }}
-                style={styles.petImageSprite}
-                contentFit="contain"
-              />
-            ) : (
-              <Text style={styles.petEmojiSprite}>{character?.emoji || '🐶'}</Text>
-            )}
-            <View style={styles.petBowlContainer}>
-              <Text style={styles.petBowlText}>와구와구 냠냠! 🍽️</Text>
-            </View>
-          </Animated.View>
-        </View>
-
-        {/* Floating Toasts */}
-        {toasts.map(toast => (
-          <View
-            key={toast.id}
-            style={[styles.floatingToast, { left: toast.x, top: toast.y }]}
-            pointerEvents="none"
-          >
-            <Text style={[styles.floatingToastText, { color: toast.color }]}>
-              {toast.text}
-            </Text>
+          {/* 3 Hearts Survival Indicator */}
+          <View style={styles.heartsPill}>
+            {Array.from({ length: stats.maxLives }).map((_, idx) => {
+              const alive = idx < stats.lives;
+              return (
+                <Heart
+                  key={idx}
+                  size={15}
+                  color={alive ? colors.danger : colors.text.light}
+                  fill={alive ? colors.danger : 'transparent'}
+                />
+              );
+            })}
           </View>
-        ))}
+
+          {/* Right Controls: Mute & Exit */}
+          <View style={styles.hudActions}>
+            <TouchableOpacity
+              onPress={handleToggleMute}
+              style={styles.iconBtn}
+              activeOpacity={0.8}
+              accessibilityLabel={isMuted ? '소리 켜기' : '음소거'}
+            >
+              {isMuted ? (
+                <VolumeX size={17} color={colors.text.muted} />
+              ) : (
+                <Volume2 size={17} color={colors.primary} />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleExitPress}
+              style={styles.iconBtn}
+              activeOpacity={0.8}
+              accessibilityLabel="게임 닫기"
+            >
+              <X size={18} color={colors.text.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* --------------------------------------------------------- */}
+        {/* 60FPS CANVAS2D FRUIT SLICE ENGINE STAGE */}
+        {/* --------------------------------------------------------- */}
+        <View style={styles.canvasStage}>
+          {Platform.OS === 'web' ? (
+            React.createElement('iframe', {
+              ref: iframeRef,
+              title: 'FamLink Fruit Slice 60fps Canvas',
+              srcDoc: engineHtml,
+              style: {
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+                backgroundColor: colors.background,
+              },
+            })
+          ) : NativeWebView ? (
+            <NativeWebView
+              ref={webViewRef}
+              originWhitelist={['*']}
+              source={{ html: engineHtml, baseUrl: 'https://localhost' }}
+              onMessage={(e: any) => handleBridgeMessage(e?.nativeEvent?.data)}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              scrollEnabled={false}
+              bounces={false}
+              overScrollMode="never"
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              allowsInlineMediaPlayback={true}
+              mediaPlaybackRequiresUserAction={false}
+              style={styles.webView}
+            />
+          ) : null}
+        </View>
+
+        {/* --------------------------------------------------------- */}
+        {/* BOTTOM STATUS BAR */}
+        {/* --------------------------------------------------------- */}
+        <View
+          style={[
+            styles.bottomBar,
+            isFever && styles.bottomBarFever,
+            !isFever && isFreeze && styles.bottomBarFreeze,
+          ]}
+        >
+          {isFever ? (
+            <>
+              <Sparkles size={15} color={colors.pointDark} />
+              <Text style={[styles.bottomBarText, { color: colors.pointDark }]}>
+                황금 피버 발동! 2배 점수 & 과일 폭포수!
+              </Text>
+            </>
+          ) : isFreeze ? (
+            <>
+              <Snowflake size={15} color="#0284C7" />
+              <Text style={[styles.bottomBarText, { color: '#0284C7' }]}>
+                얼음 슬로우모션! 한 번의 스와이프로 멀티 콤보를 노리세요!
+              </Text>
+            </>
+          ) : (
+            <>
+              <Sword size={15} color={colors.primary} />
+              <Text style={styles.bottomBarText}>
+                3개 이상 동시 슬라이스 시 MULTI COMBO 발동 · 폭탄 주의!
+              </Text>
+            </>
+          )}
+        </View>
 
         {/* --------------------------------------------------------- */}
         {/* 1. READY OVERLAY */}
         {/* --------------------------------------------------------- */}
         {gameState === 'ready' && (
-          <View style={[styles.overlayCenter, { width: screenWidth, height: screenHeight }]}>
-            <View style={styles.readyCard}>
+          <View style={styles.overlayBackdrop}>
+            <View style={styles.modalCard}>
               <TouchableOpacity
                 onPress={handleExitPress}
-                style={styles.readyCloseBtn}
+                style={styles.modalCloseBtn}
                 activeOpacity={0.7}
               >
-                <X size={18} color="#78716C" />
+                <X size={18} color={colors.text.secondary} />
               </TouchableOpacity>
 
-              <View style={styles.readyBadgeRow}>
-                <View style={styles.gameNoBadge}>
-                  <Text style={styles.gameNoBadgeText}>제1탄 미니게임</Text>
+              <View style={styles.badgeRow}>
+                <View style={styles.survivalBadge}>
+                  <Heart size={12} color={colors.primary} fill={colors.primary} />
+                  <Text style={styles.survivalBadgeText}>하트 3개 서바이벌</Text>
                 </View>
-                <View style={styles.categoryBadge}>
-                  <Sword size={14} color="#EA580C" style={{ marginRight: 3 }} />
-                  <Text style={styles.categoryBadgeText}>후르츠 닌자</Text>
+                <View style={styles.engineBadge}>
+                  <Sword size={12} color={colors.secondary} />
+                  <Text style={styles.engineBadgeText}>60fps 닌자 엔진</Text>
                 </View>
               </View>
 
-              <Text style={styles.readyTitle}>🍉 반려몽 후르츠 닌자</Text>
+              <Text style={styles.readyTitle}>과일 슬라이스</Text>
               <Text style={styles.readySubtitle}>
-                솟구쳐 오르는 수박과 과일을 샥- 썰어서 반려몽에게 배부르게 먹여주세요!
+                솟구치는 과일을 칼날 스와이프로 베어 멀티 콤보에 도전하세요!
               </Text>
 
-              {/* Fruit Previews */}
-              <View style={styles.readyPreviewBox}>
-                <View style={styles.readyFruitItem}>
-                  <WatermelonWhole size={36} />
-                  <Text style={styles.readyFruitLabel}>대왕 수박</Text>
-                  <Text style={styles.readyFruitPoints}>+30점</Text>
-                </View>
-                <View style={styles.readyFruitItem}>
-                  <AppleWhole size={32} />
-                  <Text style={styles.readyFruitLabel}>사과</Text>
-                  <Text style={styles.readyFruitPoints}>+15점</Text>
-                </View>
-                <View style={styles.readyFruitItem}>
-                  <PineappleWhole size={34} />
-                  <Text style={styles.readyFruitLabel}>황금 파인애플</Text>
-                  <Text style={[styles.readyFruitPoints, { color: '#D97706' }]}>+50점</Text>
-                </View>
-                <View style={styles.readyFruitItem}>
-                  <TickingBombIcon size={34} />
-                  <Text style={styles.readyFruitLabel}>시한폭탄</Text>
-                  <Text style={[styles.readyFruitPoints, { color: '#EF4444' }]}>회피! (-50)</Text>
-                </View>
-              </View>
-
-              {/* Instructions */}
-              <View style={styles.instructionsList}>
-                <View style={styles.instructionItem}>
-                  <Sword size={16} color="#EA580C" style={{ marginRight: 8 }} />
-                  <Text style={styles.instructionText}>
-                    손가락으로 화면을 긁어 솟구치는 과일을 단칼에 싹둑 썰어보세요!
+              <View style={styles.guideList}>
+                <View style={styles.guideItem}>
+                  <Flame size={15} color={colors.primary} />
+                  <Text style={styles.guideText}>
+                    한 번의 스와이프로 3개 이상 동시 베기 시 MULTI COMBO 슬로우모션!
                   </Text>
                 </View>
-                <View style={styles.instructionItem}>
-                  <Flame size={16} color="#EA580C" style={{ marginRight: 8 }} />
-                  <Text style={styles.instructionText}>
-                    한 번의 칼질에 여러 과일을 동시에 베면 콤보 보너스 획득!
+                <View style={styles.guideItem}>
+                  <Sparkles size={15} color={colors.pointDark} />
+                  <Text style={styles.guideText}>
+                    황금 과일은 5초 피버 폭포수(2배 점수), 얼음 과일은 4초 슬로우모션!
+                  </Text>
+                </View>
+                <View style={styles.guideItem}>
+                  <Bomb size={15} color={colors.danger} />
+                  <Text style={styles.guideText}>
+                    과일을 놓치거나 폭탄을 베면 하트 -1! 점수가 오를수록 웨이브가 빨라집니다.
                   </Text>
                 </View>
               </View>
 
-              {/* Start Button */}
               <TouchableOpacity
-                style={styles.startButton}
+                style={styles.primaryBtn}
                 onPress={startGame}
-                activeOpacity={0.85}
+                activeOpacity={0.88}
               >
-                <Play size={18} color="#FFF" fill="#FFF" style={{ marginRight: 6 }} />
-                <Text style={styles.startButtonText}>닌자 출격 (START)</Text>
+                <Play size={18} color={colors.text.inverse} fill={colors.text.inverse} />
+                <Text style={styles.primaryBtnText}>서바이벌 시작하기</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1164,519 +535,610 @@ export default function SnackCatchGame({
         {/* 2. GAME OVER / RESULT OVERLAY */}
         {/* --------------------------------------------------------- */}
         {gameState === 'gameover' && (
-          <View style={[styles.overlayCenter, { width: screenWidth, height: screenHeight }]}>
-            <View style={styles.resultCard}>
-              <View style={[styles.gradeCircle, { borderColor: currentGrade.color }]}>
-                <Text style={[styles.gradeText, { color: currentGrade.color }]}>
-                  {currentGrade.grade}
+          <View style={styles.overlayBackdrop}>
+            <ScrollView
+              contentContainerStyle={styles.resultScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.modalCard}>
+                <View style={[styles.gradeCircle, { borderColor: gradeInfo.color }]}>
+                  <Text style={[styles.gradeText, { color: gradeInfo.color }]}>
+                    {gradeInfo.grade}
+                  </Text>
+                </View>
+
+                <Text style={styles.resultTitle}>{gradeInfo.title}</Text>
+                <Text style={styles.resultSubtitle}>
+                  {character?.name || '반려몽'}과(와) {formatSliceTime(stats.survivedSec)} 동안 과일을 베었어요!
                 </Text>
-              </View>
 
-              <Text style={styles.resultTitle}>{currentGrade.title}</Text>
-              <Text style={styles.resultSubtitle}>
-                {character?.name || '반려몽'}이 맛있는 과일들을 배부르게 먹고 행복해해요!
-              </Text>
+                {/* Stats Grid */}
+                <View style={styles.statsRow}>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>최종 점수</Text>
+                    <Text style={styles.statValue}>{stats.score.toLocaleString()}</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>최대 콤보</Text>
+                    <Text style={[styles.statValue, { color: colors.primary }]}>
+                      {stats.maxCombo}연속
+                    </Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>벤 과일</Text>
+                    <Text style={[styles.statValue, { color: colors.secondary }]}>
+                      {stats.slicedCount}개
+                    </Text>
+                  </View>
+                </View>
 
-              {/* Stats */}
-              <View style={styles.resultStatsRow}>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>최종 점수</Text>
-                  <Text style={styles.resultStatValue}>{score}점</Text>
-                </View>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>썬 과일</Text>
-                  <Text style={styles.resultStatValue}>{slicedCount}개</Text>
-                </View>
-                <View style={styles.resultStatBox}>
-                  <Text style={styles.resultStatLabel}>최대 콤보</Text>
-                  <Text style={[styles.resultStatValue, { color: '#EA580C' }]}>{maxCombo}회</Text>
-                </View>
-              </View>
-
-              {/* Rewards Box */}
-              <View style={styles.rewardBox}>
-                <Text style={styles.rewardBoxTitle}>
-                  {canEarnReward ? '🎉 미니게임 완료 보상' : '🎯 자유 연습 모드 기록'}
-                </Text>
-                <View style={styles.rewardRow}>
+                {/* Petmong Reward Box */}
+                <View style={styles.rewardBox}>
+                  <Text style={styles.rewardTitle}>
+                    {canEarnReward ? '반려몽 성장 보상' : '자유 연습 모드 기록'}
+                  </Text>
                   {canEarnReward ? (
                     <View style={styles.rewardPill}>
-                      <Trophy size={16} color="#D48806" style={{ marginRight: 6 }} />
-                      <View>
-                        <Text style={[styles.rewardPillText, { fontWeight: '800', color: '#B45309' }]}>
-                          성장 경험치 +{Math.max(15, Math.min(50, Math.round((Math.round(score / 12) + Math.round(fullness / 10)) * 1.3)))} EXP 획득! 🌱
+                      <Trophy size={16} color={colors.pointDark} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rewardMainText}>
+                          성장 경험치 +{rewardExp} EXP 획득!
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#92400E', marginTop: 2, fontWeight: '600' }}>
+                        <Text style={styles.rewardSubText}>
                           오늘 내 남은 성장 보상: {remainingRewards}회
                         </Text>
                       </View>
                     </View>
                   ) : (
-                    <View style={[styles.rewardPill, { backgroundColor: '#F5F0E8' }]}>
-                      <Gamepad2 size={16} color="#78716C" style={{ marginRight: 6 }} />
-                      <View>
-                        <Text style={[styles.rewardPillText, { fontWeight: '800', color: '#44403C' }]}>
-                          자유 연습 모드 완료! (EXP +0)
+                    <View style={[styles.rewardPill, styles.rewardPillPractice]}>
+                      <Gamepad2 size={16} color={colors.text.secondary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.rewardMainText, { color: colors.text.primary }]}>
+                          자유 연습 모드 완료 (EXP +0)
                         </Text>
-                        <Text style={{ fontSize: 11, color: '#78716C', marginTop: 2, fontWeight: '600' }}>
-                          오늘의 성장 보상 한도를 달성했습니다.
+                        <Text style={[styles.rewardSubText, { color: colors.text.secondary }]}>
+                          오늘의 성장 보상 한도를 모두 달성했습니다.
                         </Text>
                       </View>
                     </View>
                   )}
                 </View>
-              </View>
 
-              {/* Buttons */}
-              <View style={styles.resultBtnRow}>
-                <TouchableOpacity
-                  style={styles.retryBtn}
-                  onPress={startGame}
-                  activeOpacity={0.85}
-                >
-                  <RotateCcw size={16} color="#475569" />
-                  <Text style={styles.retryBtnText}>다시하기</Text>
-                </TouchableOpacity>
+                {/* Weekly Family Leaderboard */}
+                {rankResult && rankResult.leaderboard.length > 0 && (
+                  <View style={styles.rankBox}>
+                    <View style={styles.rankHeader}>
+                      <View style={styles.rankTitleRow}>
+                        <Trophy size={14} color={colors.primary} />
+                        <Text style={styles.rankTitle}>이번 주 우리 가족 TOP 3</Text>
+                      </View>
+                      {rankResult.isNewFamilyRecord && (
+                        <View style={styles.newRecordBadge}>
+                          <Text style={styles.newRecordText}>가족 신기록!</Text>
+                        </View>
+                      )}
+                    </View>
 
-                <TouchableOpacity
-                  style={styles.claimBtn}
-                  onPress={handleClaimAndClose}
-                  activeOpacity={0.85}
-                >
-                  <Check size={16} color="#FFF" />
-                  <Text style={styles.claimBtnText}>확인</Text>
-                </TouchableOpacity>
+                    {rankResult.leaderboard.slice(0, 3).map((entry) => (
+                      <View key={entry.userId} style={styles.rankRow}>
+                        <Text style={styles.rankMedal}>{entry.rank}위</Text>
+                        <Text style={styles.rankName} numberOfLines={1}>
+                          {entry.userName}
+                        </Text>
+                        <Text style={styles.rankScore}>
+                          {entry.bestScore.toLocaleString()}점
+                        </Text>
+                      </View>
+                    ))}
+
+                    {onShareRecordToChat && stats.score > 0 && (
+                      <TouchableOpacity
+                        style={[
+                          styles.shareBtn,
+                          hasSharedRecord && styles.shareBtnDone,
+                        ]}
+                        disabled={hasSharedRecord}
+                        onPress={() => {
+                          const myName =
+                            currentUserProfile?.name || currentUserProfile?.role || '가족';
+                          const badgeText = rankResult.isNewFamilyRecord
+                            ? `🏆 [과일 슬라이스 가족 신기록!] ${myName}님이 ${stats.score.toLocaleString()}점(최대 ${stats.maxCombo}콤보, ${stats.slicedCount}개 슬라이스)으로 이번 주 가족 1등에 올랐어요!`
+                            : `🍉 [과일 슬라이스 기록 공유] ${myName}님이 ${stats.score.toLocaleString()}점(이번 주 ${rankResult.myRank}위)을 달성했어요!`;
+                          onShareRecordToChat(badgeText);
+                          setHasSharedRecord(true);
+                          Alert.alert(
+                            '단톡방 공유 완료',
+                            '가족 대화방에 기록 축하 메시지를 보냈어요!'
+                          );
+                        }}
+                        activeOpacity={0.85}
+                      >
+                        <Share2
+                          size={13}
+                          color={hasSharedRecord ? colors.text.secondary : colors.primary}
+                        />
+                        <Text
+                          style={[
+                            styles.shareBtnText,
+                            hasSharedRecord && { color: colors.text.secondary },
+                          ]}
+                        >
+                          {hasSharedRecord
+                            ? '단톡방에 자랑 완료 ✓'
+                            : '단톡방에 기록 자랑하기'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
+                {/* Action Buttons */}
+                <View style={styles.resultBtnRow}>
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={startGame}
+                    activeOpacity={0.85}
+                  >
+                    <RotateCcw size={16} color={colors.text.primary} />
+                    <Text style={styles.retryBtnText}>다시하기</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleClaimAndClose}
+                    activeOpacity={0.88}
+                  >
+                    <Check size={16} color={colors.text.inverse} />
+                    <Text style={styles.confirmBtnText}>보상 받고 확인</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
+            </ScrollView>
           </View>
         )}
-      </Animated.View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
-// -----------------------------------------------------------------
-// Styles
-// -----------------------------------------------------------------
 const styles = StyleSheet.create({
-  gameContainer: {
+  container: {
     flex: 1,
-    backgroundColor: '#1C1917',
-    overflow: 'hidden',
+    backgroundColor: colors.background,
   },
-  dojoBackgroundLayer: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#292524',
-  },
-  woodTextureBoard: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#44403C',
-    opacity: 0.15,
-  },
-  juiceSplatter: {
-    position: 'absolute',
-    width: 70,
-    height: 70,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topHudBar: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 54 : 36,
-    left: 16,
-    right: 16,
+  topHud: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    zIndex: 30,
-  },
-  hudPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    paddingTop: Platform.OS === 'android' ? 32 : 8,
+    paddingBottom: 8,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     gap: 6,
-  },
-  hudPillUrgent: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1.5,
-    borderColor: '#EF4444',
-  },
-  hudPillText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#C2410C',
-  },
-  hudPillScore: {
-    backgroundColor: '#FEF3C7',
-  },
-  scoreText: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#B45309',
-  },
-  fullnessPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 20,
-    gap: 6,
-  },
-  fullnessEmoji: {
-    fontSize: 14,
-  },
-  fullnessText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#B45309',
-  },
-  fullnessBarBg: {
-    width: 60,
-    height: 8,
-    backgroundColor: '#E7E5E4',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  fullnessBarFill: {
-    height: '100%',
-    backgroundColor: '#F59E0B',
-    borderRadius: 4,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  comboRow: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 108 : 90,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 25,
-  },
-  comboBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EA580C',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-    shadowColor: '#EA580C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  comboText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-  fruitWrapper: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  halfWrapper: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bottomPetStage: {
-    position: 'absolute',
-    bottom: 24,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
     zIndex: 10,
   },
-  petBox: {
+  scorePill: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  petImageSprite: {
-    width: 90,
-    height: 90,
-  },
-  petEmojiSprite: {
-    fontSize: 65,
-  },
-  petBowlContainer: {
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginTop: 4,
-  },
-  petBowlText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFF',
-  },
-  floatingToast: {
-    position: 'absolute',
-    backgroundColor: 'rgba(28, 25, 23, 0.9)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
+    backgroundColor: colors.pointLight,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    zIndex: 35,
+    borderColor: colors.pointBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
   },
-  floatingToastText: {
-    fontSize: 13,
-    fontWeight: '800',
+  scoreText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: colors.pointDark,
   },
-  overlayCenter: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+  timePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
+  },
+  timePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text.secondary,
+  },
+  feverPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.warning,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
+  },
+  freezePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0284C7',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
+  },
+  comboPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 4,
+  },
+  buffPillText: {
+    fontSize: 11.5,
+    fontWeight: '900',
+    color: colors.text.inverse,
+  },
+  heartsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 18,
+    gap: 3,
+  },
+  hudActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+  },
+  canvasStage: {
+    flex: 1,
+    backgroundColor: colors.background,
+    overflow: 'hidden',
+  },
+  webView: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: colors.cardWarm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: 6,
+  },
+  bottomBarFever: {
+    backgroundColor: colors.warningLight,
+    borderTopColor: colors.warningBorder,
+  },
+  bottomBarFreeze: {
+    backgroundColor: '#F0F9FF',
+    borderTopColor: '#BAE6FD',
+  },
+  bottomBarText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.text.secondary,
+  },
+  overlayBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
     zIndex: 50,
   },
-  readyCard: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
+  resultScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    paddingVertical: 16,
   },
-  readyCloseBtn: {
+  modalCard: {
+    width: '100%',
+    maxWidth: 370,
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    elevation: 10,
+    position: 'relative',
+  },
+  modalCloseBtn: {
     position: 'absolute',
-    top: 16,
-    right: 16,
+    top: 14,
+    right: 14,
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F5F5F4',
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
+    zIndex: 2,
   },
-  readyBadgeRow: {
+  badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    gap: 6,
+    marginBottom: 10,
   },
-  gameNoBadge: {
-    backgroundColor: '#FFEDD5',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  gameNoBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#C2410C',
-  },
-  categoryBadge: {
+  survivalBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF7ED',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  categoryBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#EA580C',
-  },
-  readyTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#1C1917',
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  readySubtitle: {
-    fontSize: 13,
-    color: '#78716C',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  readyPreviewBox: {
-    flexDirection: 'row',
-    width: '100%',
-    backgroundColor: '#FAFAF9',
-    borderRadius: 16,
-    padding: 12,
-    justifyContent: 'space-around',
-    marginBottom: 16,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: '#E7E5E4',
-  },
-  readyFruitItem: {
-    alignItems: 'center',
+    borderColor: colors.primaryBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
     gap: 4,
   },
-  readyFruitLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#57534E',
-  },
-  readyFruitPoints: {
+  survivalBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#EA580C',
+    color: colors.primary,
   },
-  instructionsList: {
-    width: '100%',
-    backgroundColor: '#FFF7ED',
-    borderRadius: 14,
-    padding: 12,
-    gap: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#FFEDD5',
-  },
-  instructionItem: {
+  engineBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.secondaryLight,
+    borderWidth: 1,
+    borderColor: colors.secondaryBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
   },
-  instructionText: {
+  engineBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.secondary,
+  },
+  readyTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: colors.text.primary,
+    marginBottom: 4,
+  },
+  readySubtitle: {
+    fontSize: 13.5,
+    color: colors.text.secondary,
+    lineHeight: 19,
+    marginBottom: 16,
+  },
+  guideList: {
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    padding: 13,
+    gap: 10,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  guideItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  guideText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
+    color: colors.text.primary,
+    lineHeight: 18,
     fontWeight: '600',
-    color: '#9A3412',
-    lineHeight: 16,
   },
-  startButton: {
-    width: '100%',
+  primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EA580C',
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     borderRadius: 16,
-    shadowColor: '#EA580C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 5,
+    gap: 8,
   },
-  startButtonText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFF',
-  },
-  resultCard: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
+  primaryBtnText: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: colors.text.inverse,
   },
   gradeCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    backgroundColor: '#FAFAFA',
+    alignSelf: 'center',
+    marginBottom: 10,
+    backgroundColor: colors.cardWarm,
   },
   gradeText: {
-    fontSize: 38,
+    fontSize: 30,
     fontWeight: '900',
   },
   resultTitle: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '900',
-    color: '#1C1917',
+    color: colors.text.primary,
+    textAlign: 'center',
     marginBottom: 4,
   },
   resultSubtitle: {
     fontSize: 13,
-    color: '#78716C',
+    color: colors.text.secondary,
     textAlign: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
-  resultStatsRow: {
-    width: '100%',
+  statsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  resultStatBox: {
+  statBox: {
     flex: 1,
-    backgroundColor: '#FAFAF9',
+    backgroundColor: colors.background,
     borderRadius: 14,
-    padding: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E7E5E4',
+    borderColor: colors.border,
   },
-  resultStatLabel: {
+  statLabel: {
     fontSize: 11,
-    color: '#78716C',
-    marginBottom: 4,
+    fontWeight: '700',
+    color: colors.text.secondary,
+    marginBottom: 3,
   },
-  resultStatValue: {
-    fontSize: 17,
+  statValue: {
+    fontSize: 15.5,
     fontWeight: '900',
-    color: '#1C1917',
+    color: colors.text.primary,
   },
   rewardBox: {
-    width: '100%',
-    backgroundColor: '#FFF7ED',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#FFEDD5',
-    marginBottom: 20,
+    marginBottom: 14,
   },
-  rewardBoxTitle: {
-    fontSize: 13,
+  rewardTitle: {
+    fontSize: 12,
     fontWeight: '800',
-    color: '#C2410C',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  rewardRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
+    color: colors.text.secondary,
+    marginBottom: 6,
   },
   rewardPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.pointLight,
+    borderWidth: 1,
+    borderColor: colors.pointBorder,
+    borderRadius: 14,
+    padding: 11,
+    gap: 10,
   },
-  rewardPillText: {
+  rewardPillPractice: {
+    backgroundColor: colors.background,
+    borderColor: colors.borderDark,
+  },
+  rewardMainText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: colors.pointDark,
+  },
+  rewardSubText: {
+    fontSize: 11.5,
+    color: colors.pointDark,
+    marginTop: 2,
+    opacity: 0.85,
+  },
+  rankBox: {
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rankHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  rankTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  rankTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text.primary,
+  },
+  newRecordBadge: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  newRecordText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: colors.primary,
+  },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  rankMedal: {
+    width: 30,
     fontSize: 12,
+    fontWeight: '900',
+    color: colors.primary,
+  },
+  rankName: {
+    flex: 1,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#9A3412',
+    color: colors.text.primary,
+  },
+  rankScore: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text.secondary,
+  },
+  shareBtn: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: 12,
+    paddingVertical: 9,
+    gap: 6,
+  },
+  shareBtnDone: {
+    backgroundColor: colors.card,
+    borderColor: colors.borderDark,
+  },
+  shareBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.primary,
   },
   resultBtnRow: {
-    width: '100%',
     flexDirection: 'row',
     gap: 10,
   },
@@ -1685,29 +1147,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F5F5F4',
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
     paddingVertical: 13,
     borderRadius: 14,
     gap: 6,
   },
   retryBtnText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#57534E',
+    fontWeight: '800',
+    color: colors.text.primary,
   },
-  claimBtn: {
-    flex: 1.5,
+  confirmBtn: {
+    flex: 1.35,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EA580C',
+    backgroundColor: colors.primary,
     paddingVertical: 13,
     borderRadius: 14,
     gap: 6,
   },
-  claimBtnText: {
+  confirmBtnText: {
     fontSize: 14,
-    fontWeight: '800',
-    color: '#FFF',
+    fontWeight: '900',
+    color: colors.text.inverse,
   },
 });

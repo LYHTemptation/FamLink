@@ -1127,6 +1127,8 @@ function SmallTalkScreen({
         visible={isSnackGameVisible}
         character={petCharacter}
         transparentUrl={cleanPetmongUri || petCharacter?.image_url}
+        familyId={currentUserProfile?.family_id}
+        currentUserProfile={currentUserProfile}
         canEarnReward={canEarnReward}
         remainingRewards={remainingRewards}
         onClose={() => {
@@ -1134,6 +1136,9 @@ function SmallTalkScreen({
           refreshWeeklyLeaderboards();
         }}
         onGameComplete={(result) => handleCompletePetmongGame('과일 슬라이스', result)}
+        onShareRecordToChat={(msg) => {
+          if (onSendOrderNotice) onSendOrderNotice(msg);
+        }}
       />
 
       {/* 2. 버블 머지 (수박게임식) */}
