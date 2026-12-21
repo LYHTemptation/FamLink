@@ -252,7 +252,9 @@ export async function makeBackgroundTransparentOnDevice(imageSource: string, thr
  * React Hook for rendering a transparent version of any image URI
  */
 export function useTransparentImage(imageUri?: string | null): string | null | undefined {
-  const [cleanUri, setCleanUri] = useState<string | null | undefined>(imageUri);
+  const [cleanUri, setCleanUri] = useState<string | null | undefined>(() =>
+    imageUri && transparentCache.has(imageUri) ? transparentCache.get(imageUri) : imageUri
+  );
 
   useEffect(() => {
     if (!imageUri) {
@@ -263,6 +265,13 @@ export function useTransparentImage(imageUri?: string | null): string | null | u
       setCleanUri(imageUri);
       return;
     }
+
+    // Immediately switch away from any previous character's image so stale images never linger
+    if (transparentCache.has(imageUri)) {
+      setCleanUri(transparentCache.get(imageUri));
+      return;
+    }
+    setCleanUri(imageUri);
 
     let isMounted = true;
     makeBackgroundTransparentOnDevice(imageUri).then((res) => {

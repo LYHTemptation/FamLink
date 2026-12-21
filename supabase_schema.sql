@@ -109,29 +109,26 @@ ALTER TABLE shopping_items ADD COLUMN IF NOT EXISTS repeat_type TEXT DEFAULT 'no
 
 -- 10. 트리거: 새 가족(families) 생성 시 포인트 행 자동 생성
 CREATE OR REPLACE FUNCTION public.handle_new_family()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 BEGIN
   INSERT INTO public.family_points (family_id, points)
   VALUES (new.id, 0)
   ON CONFLICT (family_id) DO NOTHING;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS on_family_created ON public.families;
 CREATE TRIGGER on_family_created
   AFTER INSERT ON public.families
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_family();
 
--- 11. 행 레벨 보안 (RLS) 초기 설정 (하단 21번 섹션에서 가족 단위 RLS 활성화)
-ALTER TABLE families DISABLE ROW LEVEL SECURITY;
-ALTER TABLE family_points DISABLE ROW LEVEL SECURITY;
-ALTER TABLE profiles DISABLE ROW LEVEL SECURITY;
-ALTER TABLE messages DISABLE ROW LEVEL SECURITY;
-ALTER TABLE events DISABLE ROW LEVEL SECURITY;
-ALTER TABLE small_talk_topics DISABLE ROW LEVEL SECURITY;
-ALTER TABLE small_talk_responses DISABLE ROW LEVEL SECURITY;
-ALTER TABLE shopping_items DISABLE ROW LEVEL SECURITY;
+-- 11. 행 레벨 보안 (RLS) 설정 (하단 21번 및 32번 섹션에서 전 테이블 가족 단위 RLS 활성화)
+-- (보안 감사 반영: 구형 DISABLE ROW LEVEL SECURITY 구문 제거 — 실행 중 RLS 무방비 구간 차단)
 
 -- 12. 실시간 기능(Realtime) 추가 테이블 등록
 DO $$
@@ -176,7 +173,7 @@ CREATE TABLE IF NOT EXISTS petmong_characters (
 ALTER TABLE petmong_characters ADD COLUMN IF NOT EXISTS vitals JSONB DEFAULT '{"hunger":80,"happiness":85,"cleanliness":90,"energy":95}'::jsonb;
 ALTER TABLE petmong_characters ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now());
 ALTER TABLE petmong_characters ADD COLUMN IF NOT EXISTS style_preset TEXT DEFAULT 'cozy_creature';
-ALTER TABLE petmong_characters DISABLE ROW LEVEL SECURITY;
+ALTER TABLE petmong_characters ENABLE ROW LEVEL SECURITY;
 
 -- 17. 반려몽 활동 및 상호작용 기록 (petmong_activities)
 CREATE TABLE IF NOT EXISTS petmong_activities (
@@ -187,7 +184,7 @@ CREATE TABLE IF NOT EXISTS petmong_activities (
   action_type TEXT NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
-ALTER TABLE petmong_activities DISABLE ROW LEVEL SECURITY;
+ALTER TABLE petmong_activities ENABLE ROW LEVEL SECURITY;
 
 -- 18. 반려몽 비밀 귓속말 & 감성 편지 배달부 (petmong_whispers)
 CREATE TABLE IF NOT EXISTS petmong_whispers (
@@ -199,7 +196,7 @@ CREATE TABLE IF NOT EXISTS petmong_whispers (
   is_read BOOLEAN DEFAULT false NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
-ALTER TABLE petmong_whispers DISABLE ROW LEVEL SECURITY;
+ALTER TABLE petmong_whispers ENABLE ROW LEVEL SECURITY;
 
 -- 19. 포토북 실물 주문 테이블 (photobook_orders)
 CREATE TABLE IF NOT EXISTS photobook_orders (
@@ -227,7 +224,7 @@ CREATE TABLE IF NOT EXISTS photobook_orders (
 ALTER TABLE photobook_orders ADD COLUMN IF NOT EXISTS volume_id TEXT DEFAULT 'vol-1';
 ALTER TABLE photobook_orders ADD COLUMN IF NOT EXISTS points_deducted INTEGER DEFAULT 0;
 ALTER TABLE photobook_orders ADD COLUMN IF NOT EXISTS book_snapshot JSONB;
-ALTER TABLE photobook_orders DISABLE ROW LEVEL SECURITY;
+ALTER TABLE photobook_orders ENABLE ROW LEVEL SECURITY;
 
 -- 20. 가족 공동 포토북 편집 상태 테이블 (family_photobooks)
 CREATE TABLE IF NOT EXISTS family_photobooks (
@@ -256,10 +253,8 @@ CREATE TABLE IF NOT EXISTS family_photobooks (
   UNIQUE(family_id, volume_id)
 );
 ALTER TABLE family_photobooks ADD COLUMN IF NOT EXISTS is_locked BOOLEAN DEFAULT false;
-ALTER TABLE family_photobooks DISABLE ROW LEVEL SECURITY;
+ALTER TABLE family_photobooks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all access to family_photobooks" ON family_photobooks;
-CREATE POLICY "Allow all access to family_photobooks" ON family_photobooks
-  FOR ALL USING (true) WITH CHECK (true);
 
 -- Realtime 복제 활성화
 DO $$
@@ -1010,6 +1005,648 @@ CREATE POLICY "minigame_scores_insert_self" ON public.minigame_scores
 DROP POLICY IF EXISTS "minigame_scores_admin_delete" ON public.minigame_scores;
 CREATE POLICY "minigame_scores_admin_delete" ON public.minigame_scores
   FOR DELETE USING (public.is_admin());
+
+-- =================================================================================
+-- 32. 전 테이블 RLS 보안 최종 감사 및 정책 보강 (Final Launch RLS Hardening)
+-- =================================================================================
+
+-- 32-1. 전체 20개 public 테이블 RLS 강제 활성화 (멱등 보장)
+ALTER TABLE public.families ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.family_points ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.small_talk_topics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.small_talk_responses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.shopping_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.petmong_characters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.petmong_activities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.petmong_whispers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.photobook_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.family_photobooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_error_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.point_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_feedbacks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_usage_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_system_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.minigame_scores ENABLE ROW LEVEL SECURITY;
+
+-- 32-2. 신규 가족 생성 직후(profiles 생성 전) INSERT ... RETURNING * 42501 오류 방지 + created_by 사칭 차단
+ALTER TABLE public.families
+  ADD COLUMN IF NOT EXISTS created_by UUID DEFAULT auth.uid();
+
+DROP POLICY IF EXISTS "families_select_policy" ON public.families;
+CREATE POLICY "families_select_policy" ON public.families
+  FOR SELECT USING (
+    id = public.get_my_family_id()
+    OR created_by = auth.uid()
+    OR public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "families_insert_policy" ON public.families;
+CREATE POLICY "families_insert_policy" ON public.families
+  FOR INSERT WITH CHECK (
+    (auth.uid() IS NOT NULL AND (created_by IS NULL OR created_by = auth.uid()))
+    OR public.is_admin()
+  );
+
+-- 32-3. petmong_whispers(비밀 귓속말) 발신자·수신자 당사자 격리 강화 + Realtime 복제 등록
+DROP POLICY IF EXISTS "petmong_whispers_family_isolation" ON public.petmong_whispers;
+DROP POLICY IF EXISTS "petmong_whispers_select_participants" ON public.petmong_whispers;
+DROP POLICY IF EXISTS "petmong_whispers_insert_sender" ON public.petmong_whispers;
+DROP POLICY IF EXISTS "petmong_whispers_update_recipient" ON public.petmong_whispers;
+DROP POLICY IF EXISTS "petmong_whispers_delete_participants" ON public.petmong_whispers;
+
+CREATE POLICY "petmong_whispers_select_participants" ON public.petmong_whispers
+  FOR SELECT USING (
+    (family_id = public.get_my_family_id() AND (from_user_id = auth.uid() OR to_user_id = auth.uid()))
+    OR public.is_admin()
+  );
+
+CREATE POLICY "petmong_whispers_insert_sender" ON public.petmong_whispers
+  FOR INSERT WITH CHECK (
+    (
+      family_id = public.get_my_family_id()
+      AND from_user_id = auth.uid()
+      AND EXISTS (
+        SELECT 1
+        FROM public.profiles p
+        WHERE p.id = to_user_id
+          AND p.family_id = public.get_my_family_id()
+      )
+    )
+    OR public.is_admin()
+  );
+
+CREATE POLICY "petmong_whispers_update_recipient" ON public.petmong_whispers
+  FOR UPDATE
+  USING (
+    (family_id = public.get_my_family_id() AND to_user_id = auth.uid())
+    OR public.is_admin()
+  )
+  WITH CHECK (
+    (family_id = public.get_my_family_id() AND to_user_id = auth.uid())
+    OR public.is_admin()
+  );
+
+CREATE POLICY "petmong_whispers_delete_participants" ON public.petmong_whispers
+  FOR DELETE USING (
+    (family_id = public.get_my_family_id() AND (from_user_id = auth.uid() OR to_user_id = auth.uid()))
+    OR public.is_admin()
+  );
+
+DO $$
+BEGIN
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.petmong_whispers; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN ALTER TABLE public.petmong_whispers REPLICA IDENTITY FULL; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
+
+-- 32-4. petmong_activities / family_photobooks 가족 단위 격리 재확정
+DROP POLICY IF EXISTS "petmong_activities_family_isolation" ON public.petmong_activities;
+CREATE POLICY "petmong_activities_family_isolation" ON public.petmong_activities
+  FOR ALL
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+DROP POLICY IF EXISTS "Allow all access to family_photobooks" ON public.family_photobooks;
+DROP POLICY IF EXISTS "family_photobooks_family_isolation" ON public.family_photobooks;
+CREATE POLICY "family_photobooks_family_isolation" ON public.family_photobooks
+  FOR ALL
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+-- 32-5. chat_rooms 관리자 예외 일관성 보강
+DROP POLICY IF EXISTS "Family members can manage own chat rooms" ON public.chat_rooms;
+CREATE POLICY "Family members can manage own chat rooms" ON public.chat_rooms
+  FOR ALL
+  USING (family_id = public.get_my_family_id() OR public.is_admin())
+  WITH CHECK (family_id = public.get_my_family_id() OR public.is_admin());
+
+-- 32-6. 로그·피드백 테이블 타 가족/타 유저 사칭 INSERT 차단 (로그인 전 익명 에러 로깅은 family_id/user_id NULL로 허용)
+DROP POLICY IF EXISTS "user_feedbacks_insert_policy" ON public.user_feedbacks;
+CREATE POLICY "user_feedbacks_insert_policy" ON public.user_feedbacks
+  FOR INSERT WITH CHECK (
+    (
+      auth.uid() IS NOT NULL
+      AND (family_id IS NULL OR family_id = public.get_my_family_id())
+      AND (user_id IS NULL OR user_id = auth.uid())
+    )
+    OR public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "ai_usage_logs_insert_any" ON public.ai_usage_logs;
+CREATE POLICY "ai_usage_logs_insert_any" ON public.ai_usage_logs
+  FOR INSERT WITH CHECK (
+    (
+      (family_id IS NULL OR family_id = public.get_my_family_id())
+      AND (user_id IS NULL OR user_id = auth.uid())
+    )
+    OR public.is_admin()
+  );
+
+DROP POLICY IF EXISTS "app_error_logs_insert_any" ON public.app_error_logs;
+CREATE POLICY "app_error_logs_insert_any" ON public.app_error_logs
+  FOR INSERT WITH CHECK (
+    (
+      (family_id IS NULL OR family_id = public.get_my_family_id())
+      AND (user_id IS NULL OR user_id = auth.uid())
+    )
+    OR public.is_admin()
+  );
+
+-- =================================================================================
+-- 33. 포인트·경험치·포토북 주문 원자적 트랜잭션 RPC (Race Condition 원천 차단)
+-- =================================================================================
+
+-- 33-1. 가족 포인트 원자적 증감 + point_transactions 원장 동시 기록 RPC
+CREATE OR REPLACE FUNCTION public.adjust_family_points(
+  p_family_id UUID,
+  p_delta INTEGER,
+  p_title TEXT,
+  p_category TEXT DEFAULT 'etc',
+  p_tx_type TEXT DEFAULT NULL,
+  p_user_name TEXT DEFAULT NULL,
+  p_allow_negative BOOLEAN DEFAULT false
+)
+RETURNS TABLE (
+  new_balance INTEGER,
+  applied_delta INTEGER,
+  tx_id UUID
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_current_balance INTEGER;
+  v_new_balance INTEGER;
+  v_applied_delta INTEGER;
+  v_tx_type TEXT;
+  v_actor_name TEXT;
+  v_tx_id UUID;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF p_family_id IS NULL OR NOT (p_family_id = public.get_my_family_id() OR public.is_admin()) THEN
+    RAISE EXCEPTION 'FORBIDDEN_FAMILY: 소속 가족 포인트만 변경할 수 있습니다.';
+  END IF;
+
+  -- 행이 누락된 구형 가족 데이터 자동 보정 후 행 잠금(FOR UPDATE) 획득
+  INSERT INTO public.family_points (family_id, points)
+  VALUES (p_family_id, 0)
+  ON CONFLICT (family_id) DO NOTHING;
+
+  SELECT points INTO v_current_balance
+  FROM public.family_points
+  WHERE family_id = p_family_id
+  FOR UPDATE;
+
+  v_current_balance := COALESCE(v_current_balance, 0);
+
+  IF COALESCE(p_delta, 0) = 0 THEN
+    RETURN QUERY SELECT v_current_balance, 0, NULL::UUID;
+    RETURN;
+  END IF;
+
+  IF p_delta < 0 AND NOT COALESCE(p_allow_negative, false) AND v_current_balance < ABS(p_delta) THEN
+    RAISE EXCEPTION 'INSUFFICIENT_POINTS: 보유 포인트가 부족합니다. (현재: %P, 필요: %P)', v_current_balance, ABS(p_delta);
+  END IF;
+
+  v_new_balance := GREATEST(0, v_current_balance + p_delta);
+  v_applied_delta := v_new_balance - v_current_balance;
+
+  UPDATE public.family_points
+  SET points = v_new_balance,
+      updated_at = timezone('utc'::text, now())
+  WHERE family_id = p_family_id;
+
+  IF v_applied_delta = 0 THEN
+    RETURN QUERY SELECT v_new_balance, 0, NULL::UUID;
+    RETURN;
+  END IF;
+
+  v_tx_type := lower(COALESCE(NULLIF(trim(p_tx_type), ''), CASE WHEN v_applied_delta >= 0 THEN 'earn' ELSE 'spend' END));
+  IF v_tx_type NOT IN ('earn', 'spend', 'refund', 'admin') THEN
+    v_tx_type := CASE WHEN v_applied_delta >= 0 THEN 'earn' ELSE 'spend' END;
+  ELSIF v_tx_type = 'admin' AND NOT public.is_admin() THEN
+    v_tx_type := CASE WHEN v_applied_delta >= 0 THEN 'earn' ELSE 'spend' END;
+  END IF;
+
+  SELECT COALESCE(NULLIF(trim(p_user_name), ''), pr.name, '가족')
+  INTO v_actor_name
+  FROM public.profiles pr
+  WHERE pr.id = auth.uid()
+  LIMIT 1;
+  v_actor_name := COALESCE(v_actor_name, NULLIF(trim(p_user_name), ''), '가족');
+
+  INSERT INTO public.point_transactions (
+    family_id,
+    user_id,
+    user_name,
+    tx_type,
+    amount,
+    balance_after,
+    title,
+    category
+  )
+  VALUES (
+    p_family_id,
+    auth.uid(),
+    v_actor_name,
+    v_tx_type,
+    ABS(v_applied_delta),
+    v_new_balance,
+    COALESCE(NULLIF(trim(p_title), ''), CASE WHEN v_applied_delta >= 0 THEN '포인트 적립' ELSE '포인트 사용' END),
+    COALESCE(NULLIF(trim(p_category), ''), 'etc')
+  )
+  RETURNING id INTO v_tx_id;
+
+  RETURN QUERY SELECT v_new_balance, v_applied_delta, v_tx_id;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.adjust_family_points(UUID, INTEGER, TEXT, TEXT, TEXT, TEXT, BOOLEAN) TO authenticated;
+
+-- 33-2. 포토북 실물 주문 원자적 트랜잭션 RPC (중복 발주 방지 + 포인트 차감 + 원장 기록 + 주문 생성 + 권차 잠금)
+CREATE OR REPLACE FUNCTION public.create_photobook_order_atomic(
+  p_family_id UUID,
+  p_profile_id UUID,
+  p_volume_id TEXT,
+  p_order_number TEXT,
+  p_book_title TEXT,
+  p_cover_type TEXT,
+  p_page_count INTEGER,
+  p_recipient_name TEXT,
+  p_recipient_phone TEXT,
+  p_postal_code TEXT,
+  p_shipping_address TEXT,
+  p_shipping_memo TEXT,
+  p_points_to_deduct INTEGER,
+  p_book_snapshot JSONB,
+  p_status TEXT DEFAULT 'pending',
+  p_point_reason TEXT DEFAULT '실물 포토북 포인트 차감 주문',
+  p_user_name TEXT DEFAULT NULL
+)
+RETURNS TABLE (
+  order_id UUID,
+  order_number TEXT,
+  new_balance INTEGER,
+  points_deducted INTEGER
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_volume_id TEXT := COALESCE(NULLIF(trim(p_volume_id), ''), 'vol-1');
+  v_is_locked BOOLEAN := false;
+  v_current_balance INTEGER := 0;
+  v_deduct INTEGER := GREATEST(0, COALESCE(p_points_to_deduct, 0));
+  v_new_balance INTEGER := 0;
+  v_actor_id UUID;
+  v_actor_name TEXT;
+  v_safe_status TEXT;
+  v_order_id UUID;
+  v_order_number TEXT;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF p_family_id IS NULL OR NOT (p_family_id = public.get_my_family_id() OR public.is_admin()) THEN
+    RAISE EXCEPTION 'FORBIDDEN_FAMILY: 소속 가족의 포토북만 주문할 수 있습니다.';
+  END IF;
+
+  -- 본인 외 타 유저 profile_id / 임의 주문 상태(shipped 등) 사칭 차단
+  v_actor_id := CASE WHEN public.is_admin() THEN COALESCE(p_profile_id, auth.uid()) ELSE auth.uid() END;
+  v_safe_status := COALESCE(NULLIF(trim(p_status), ''), 'pending');
+  IF NOT public.is_admin() AND v_safe_status NOT IN ('pending', 'pending_payment') THEN
+    v_safe_status := 'pending';
+  END IF;
+
+  -- 1) 동일 권차 동시 중복 주문 차단: 신규 권차 행이 없어도 선행 INSERT 후 행 잠금(FOR UPDATE) 보장
+  INSERT INTO public.family_photobooks (
+    family_id,
+    volume_id,
+    title,
+    is_locked,
+    updated_at
+  )
+  VALUES (
+    p_family_id,
+    v_volume_id,
+    COALESCE(NULLIF(trim(p_book_title), ''), '우리 가족 이야기'),
+    false,
+    timezone('utc'::text, now())
+  )
+  ON CONFLICT (family_id, volume_id) DO NOTHING;
+
+  SELECT is_locked INTO v_is_locked
+  FROM public.family_photobooks
+  WHERE family_id = p_family_id AND volume_id = v_volume_id
+  FOR UPDATE;
+
+  IF COALESCE(v_is_locked, false) OR EXISTS (
+    SELECT 1
+    FROM public.photobook_orders
+    WHERE family_id = p_family_id
+      AND volume_id = v_volume_id
+      AND status <> 'cancelled'
+  ) THEN
+    RAISE EXCEPTION 'VOLUME_ALREADY_ORDERED: 이미 발간 주문이 접수된 권차입니다.';
+  END IF;
+
+  -- 2) 가족 포인트 행 잠금(FOR UPDATE) 및 잔액 검증/차감
+  INSERT INTO public.family_points (family_id, points)
+  VALUES (p_family_id, 0)
+  ON CONFLICT (family_id) DO NOTHING;
+
+  SELECT points INTO v_current_balance
+  FROM public.family_points
+  WHERE family_id = p_family_id
+  FOR UPDATE;
+
+  v_current_balance := COALESCE(v_current_balance, 0);
+
+  IF v_deduct > 0 THEN
+    IF v_current_balance < v_deduct THEN
+      RAISE EXCEPTION 'INSUFFICIENT_POINTS: 보유 포인트가 부족합니다. (현재: %P, 요청: %P)', v_current_balance, v_deduct;
+    END IF;
+    v_new_balance := v_current_balance - v_deduct;
+
+    UPDATE public.family_points
+    SET points = v_new_balance,
+        updated_at = timezone('utc'::text, now())
+    WHERE family_id = p_family_id;
+  ELSE
+    v_new_balance := v_current_balance;
+  END IF;
+
+  SELECT COALESCE(NULLIF(trim(p_user_name), ''), pr.name, '가족')
+  INTO v_actor_name
+  FROM public.profiles pr
+  WHERE pr.id = v_actor_id
+  LIMIT 1;
+  v_actor_name := COALESCE(v_actor_name, NULLIF(trim(p_user_name), ''), '가족');
+
+  -- 3) 포인트 차감 원장 기록
+  IF v_deduct > 0 THEN
+    INSERT INTO public.point_transactions (
+      family_id,
+      user_id,
+      user_name,
+      tx_type,
+      amount,
+      balance_after,
+      title,
+      category
+    )
+    VALUES (
+      p_family_id,
+      v_actor_id,
+      v_actor_name,
+      'spend',
+      v_deduct,
+      v_new_balance,
+      COALESCE(NULLIF(trim(p_point_reason), ''), '실물 포토북 포인트 차감 주문'),
+      'photobook'
+    );
+  END IF;
+
+  -- 4) 실물 주문 레코드 생성
+  INSERT INTO public.photobook_orders (
+    family_id,
+    profile_id,
+    volume_id,
+    order_number,
+    book_title,
+    cover_type,
+    page_count,
+    recipient_name,
+    recipient_phone,
+    postal_code,
+    shipping_address,
+    shipping_memo,
+    points_deducted,
+    book_snapshot,
+    status
+  )
+  VALUES (
+    p_family_id,
+    v_actor_id,
+    v_volume_id,
+    p_order_number,
+    COALESCE(NULLIF(trim(p_book_title), ''), '우리 가족 이야기'),
+    COALESCE(NULLIF(trim(p_cover_type), ''), '양장본'),
+    COALESCE(p_page_count, 16),
+    p_recipient_name,
+    p_recipient_phone,
+    p_postal_code,
+    p_shipping_address,
+    p_shipping_memo,
+    v_deduct,
+    p_book_snapshot,
+    v_safe_status
+  )
+  RETURNING id, photobook_orders.order_number INTO v_order_id, v_order_number;
+
+  -- 5) 해당 권차 발간 완료 잠금(is_locked = true) 원자적 확정
+  UPDATE public.family_photobooks
+  SET is_locked = true,
+      updated_by = v_actor_name,
+      updated_at = timezone('utc'::text, now())
+  WHERE family_id = p_family_id AND volume_id = v_volume_id;
+
+  RETURN QUERY SELECT v_order_id, v_order_number, v_new_balance, v_deduct;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.create_photobook_order_atomic(
+  UUID, UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, JSONB, TEXT, TEXT, TEXT
+) TO authenticated;
+
+-- 33-3. 반려몽 경험치·레벨업 원자적 트랜잭션 RPC (동시 미니게임/귓속말 EXP 덮어쓰기 방지)
+CREATE OR REPLACE FUNCTION public.award_petmong_exp_atomic(
+  p_character_id UUID,
+  p_exp_gain INTEGER,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS TABLE (
+  new_level INTEGER,
+  new_exp INTEGER,
+  old_level INTEGER,
+  leveled_up BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_char RECORD;
+  v_level INTEGER;
+  v_exp INTEGER;
+  v_old_level INTEGER;
+  v_req_exp INTEGER;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF COALESCE(p_exp_gain, 0) <= 0 THEN
+    RAISE EXCEPTION 'INVALID_EXP_GAIN: 경험치 증가량은 양수여야 합니다.';
+  END IF;
+
+  SELECT id, family_id, level, exp
+  INTO v_char
+  FROM public.petmong_characters
+  WHERE id = p_character_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'CHARACTER_NOT_FOUND: 반려몽 캐릭터를 찾을 수 없습니다.';
+  END IF;
+
+  IF NOT (v_char.family_id = public.get_my_family_id() OR public.is_admin()) THEN
+    RAISE EXCEPTION 'FORBIDDEN_FAMILY: 소속 가족의 반려몽만 성장시킬 수 있습니다.';
+  END IF;
+
+  v_old_level := GREATEST(1, COALESCE(v_char.level, 1));
+  v_level := v_old_level;
+  v_exp := GREATEST(0, COALESCE(v_char.exp, 0)) + p_exp_gain;
+
+  -- lib/petmongEvolution.ts getRequiredExpForLevel 동일 공식 적용
+  LOOP
+    IF v_level < 5 THEN
+      v_req_exp := 350 + (v_level - 1) * 100;
+    ELSIF v_level < 10 THEN
+      v_req_exp := 800 + (v_level - 5) * 100;
+    ELSIF v_level < 20 THEN
+      v_req_exp := 610 + (v_level - 10) * 20;
+    ELSE
+      v_req_exp := 1000;
+    END IF;
+
+    EXIT WHEN v_exp < v_req_exp;
+    v_exp := v_exp - v_req_exp;
+    v_level := v_level + 1;
+  END LOOP;
+
+  UPDATE public.petmong_characters
+  SET exp = v_exp,
+      level = v_level,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_character_id;
+
+  IF p_reason IS NOT NULL AND length(trim(p_reason)) > 0 THEN
+    INSERT INTO public.petmong_activities (
+      family_id,
+      actor_id,
+      action_type
+    )
+    VALUES (
+      v_char.family_id,
+      p_character_id,
+      p_reason
+    );
+  END IF;
+
+  RETURN QUERY SELECT v_level, v_exp, v_old_level, (v_level > v_old_level);
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.award_petmong_exp_atomic(UUID, INTEGER, TEXT) TO authenticated;
+
+-- 33-4. 관리자 주문 취소 시 포인트 환급 + 해당 권차 잠금(is_locked) 자동 해제 동기화
+CREATE OR REPLACE FUNCTION public.admin_cancel_photobook_order(
+  target_order_id UUID,
+  reason TEXT DEFAULT '관리자 주문 취소'
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_order RECORD;
+  v_new_balance INTEGER;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION '관리자 권한이 필요합니다.';
+  END IF;
+
+  SELECT * INTO v_order
+  FROM public.photobook_orders
+  WHERE id = target_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION '주문 내역을 찾을 수 없습니다.';
+  END IF;
+
+  IF v_order.status = 'cancelled' THEN
+    RETURN;
+  END IF;
+
+  IF COALESCE(v_order.points_deducted, 0) > 0 AND COALESCE(v_order.refunded_points, 0) = 0 AND v_order.family_id IS NOT NULL THEN
+    INSERT INTO public.family_points (family_id, points)
+    VALUES (v_order.family_id, 0)
+    ON CONFLICT (family_id) DO NOTHING;
+
+    UPDATE public.family_points
+    SET points = points + v_order.points_deducted,
+        updated_at = timezone('utc'::text, now())
+    WHERE family_id = v_order.family_id
+    RETURNING points INTO v_new_balance;
+
+    INSERT INTO public.point_transactions (
+      family_id,
+      user_id,
+      user_name,
+      tx_type,
+      amount,
+      balance_after,
+      title,
+      category
+    ) VALUES (
+      v_order.family_id,
+      v_order.profile_id,
+      '관리자 환불',
+      'refund',
+      v_order.points_deducted,
+      COALESCE(v_new_balance, v_order.points_deducted),
+      '포토북 주문 취소 포인트 환급 (' || v_order.order_number || ')',
+      'photobook'
+    );
+  END IF;
+
+  UPDATE public.photobook_orders
+  SET status = 'cancelled',
+      cancel_reason = reason,
+      cancelled_at = timezone('utc'::text, now()),
+      refunded_points = COALESCE(v_order.points_deducted, 0),
+      updated_at = timezone('utc'::text, now())
+  WHERE id = target_order_id;
+
+  -- 동일 권차에 다른 유효 주문이 없다면 편집 잠금 해제(재주문 허용)
+  IF v_order.family_id IS NOT NULL AND v_order.volume_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.photobook_orders
+      WHERE family_id = v_order.family_id
+        AND volume_id = v_order.volume_id
+        AND id <> target_order_id
+        AND status <> 'cancelled'
+    ) THEN
+      UPDATE public.family_photobooks
+      SET is_locked = false,
+          updated_at = timezone('utc'::text, now())
+      WHERE family_id = v_order.family_id
+        AND volume_id = v_order.volume_id;
+    END IF;
+  END IF;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.admin_cancel_photobook_order(UUID, TEXT) TO authenticated;
 
 
 

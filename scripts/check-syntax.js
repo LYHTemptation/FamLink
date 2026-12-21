@@ -40,6 +40,7 @@ const filesToCheck = [
   ...['App.js', 'App.tsx'].filter(f => fs.existsSync(f)),
   ...getFiles('types'),
   ...getFiles('theme'),
+  ...getFiles('hooks'),
   ...getFiles('components'),
   ...getFiles('screens'),
   ...getFiles('lib'),

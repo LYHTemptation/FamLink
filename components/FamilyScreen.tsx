@@ -97,12 +97,14 @@ function FamilyScreen({
       .catch(() => {});
 
     if (isSupabaseReady && currentUserProfile?.family_id) {
-      supabase
-        .from('user_feedbacks')
-        .select('id')
-        .eq('family_id', currentUserProfile.family_id)
-        .eq('reward_claimed', true)
-        .limit(1)
+      Promise.resolve(
+        supabase
+          .from('user_feedbacks')
+          .select('id')
+          .eq('family_id', currentUserProfile.family_id)
+          .eq('reward_claimed', true)
+          .limit(1)
+      )
         .then(({ data }) => {
           if (isMounted && Array.isArray(data) && data.length > 0) {
             setHasClaimedFeedbackReward(true);

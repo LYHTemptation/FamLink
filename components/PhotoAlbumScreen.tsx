@@ -38,6 +38,10 @@ export interface PhotoAlbumScreenProps {
   onSendOrderNotice?: (orderData: any) => void;
   points?: number;
   onDeductPoints?: (amount: number, reason?: string) => Promise<boolean> | void;
+  onSyncPointsBalance?: (
+    newBalance: number,
+    txMeta?: { type?: 'earn' | 'spend'; amount: number; reason: string; category?: string }
+  ) => void;
   petmongCharacters?: PetmongCharacter[];
   petCharacter?: PetmongCharacter | null;
 }
@@ -65,6 +69,7 @@ function PhotoAlbumScreen({
   onSendOrderNotice,
   points = 0,
   onDeductPoints,
+  onSyncPointsBalance,
   petmongCharacters = [],
   petCharacter = null,
 }: PhotoAlbumScreenProps): React.ReactElement {
@@ -517,6 +522,7 @@ function PhotoAlbumScreen({
             points={points}
             smallTalkArchiveList={smallTalkArchiveList}
             onDeductPoints={onDeductPoints}
+            onSyncPointsBalance={onSyncPointsBalance}
             onSendOrderNotice={onSendOrderNotice}
             petCharacter={
               petCharacter ||

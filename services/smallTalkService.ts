@@ -49,12 +49,12 @@ export async function fetchSmallTalkTopicsFromDB(
       return sanitized;
     }
 
-    if (!error && Array.isArray(data) && data.length === 0) {
+    if (!error && Array.isArray(data) && data.length === 0 && familyId) {
       const seedRows = PREDEFINED_TOPICS.map((q, idx) => ({
         question: stripEmojis(q),
         category: '일상',
         order_index: idx,
-        family_id: null,
+        family_id: familyId,
       }));
 
       const { data: insertedData, error: insertErr } = await supabase

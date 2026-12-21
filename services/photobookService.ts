@@ -9,6 +9,10 @@ import { Image, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { reportError } from '../utils/errorHandler';
+import {
+  createPhotobookOrderWithFallback,
+  type PhotobookAtomicOrderResult,
+} from './atomicRpcService';
 import type {
   PhotobookSyncPayload,
   PhotobookOrderRecord,
@@ -208,19 +212,6 @@ export async function saveFamilyPhotobookToDB(params: {
 
   setCachedPhotobookVolume(familyId, volumeId || 'vol-1', payload);
 
-  Promise.resolve(
-    supabase
-      .from('petmong_activities')
-      .insert({
-        family_id: familyId,
-        action_type: 'PHOTOBOOK_SYNC_UPDATE',
-        exp_gained: 0,
-        points_awarded: 0,
-      })
-  )
-    .then(() => {})
-    .catch(() => {});
-
   const cleanCoverPhoto =
     payload.coverPhoto &&
     typeof payload.coverPhoto === 'string' &&
@@ -355,65 +346,39 @@ export async function fetchOrderedVolumeIds(
 }
 
 /**
- * 실물 양장본 도서 주문(`photobook_orders`) 생성 및 해당 권차 잠금(is_locked) 동기화
+ * 실물 양장본 도서 주문(`photobook_orders`) 원자적 생성(RPC 우선) 및 미배포 환경 안전 폴백
+ * - RPC 성공 시 포인트 차감 + 원장 기록 + 주문 생성 + 권차 잠금(is_locked)이 단일 DB 트랜잭션으로 확정됨
  */
 export async function createPhotobookOrderInDB(
-  orderRecord: PhotobookOrderRecord
-): Promise<{ order_number?: string } | null> {
-  try {
-    const { data: insertedOrder, error: orderError } = await supabase
-      .from('photobook_orders')
-      .insert(orderRecord)
-      .select()
-      .single();
+  orderRecord: PhotobookOrderRecord & { point_reason?: string; user_name?: string }
+): Promise<PhotobookAtomicOrderResult> {
+  const result = await createPhotobookOrderWithFallback(supabase, orderRecord);
 
-    if (orderError) {
-      console.warn('photobook_orders insert error:', orderError);
-      reportError(orderError, {
-        severity: 'error',
-        source: 'photobook_order',
-        metadata: {
-          familyId: orderRecord.family_id,
-          volumeId: orderRecord.volume_id,
-          bookTitle: orderRecord.book_title,
-        },
-      });
-      return null;
-    }
-    console.log(
-      'Successfully inserted photobook order:',
-      insertedOrder?.order_number
-    );
-
-    // 주문 성공 시 해당 권차를 발간 완료(is_locked: true)로 갱신 (가능한 경우)
-    if (orderRecord.family_id && orderRecord.volume_id) {
-      Promise.resolve(
-        supabase
-          .from('family_photobooks')
-          .update({
-            is_locked: true,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('family_id', orderRecord.family_id)
-          .eq('volume_id', orderRecord.volume_id)
-      )
-        .then(() => {})
-        .catch(() => {});
-    }
-
-    return insertedOrder;
-  } catch (err) {
-    console.warn('Exception during photobook order insert:', err);
-    reportError(err, {
-      severity: 'error',
+  if (!result.ok) {
+    console.warn('photobook_orders atomic/fallback error:', result.errorCode, result.errorMessage);
+    reportError(new Error(result.errorMessage || 'photobook_order failed'), {
+      severity:
+        result.errorCode === 'INSUFFICIENT_POINTS' ||
+        result.errorCode === 'VOLUME_ALREADY_ORDERED'
+          ? 'warn'
+          : 'error',
       source: 'photobook_order',
       metadata: {
         familyId: orderRecord.family_id,
         volumeId: orderRecord.volume_id,
+        bookTitle: orderRecord.book_title,
+        errorCode: result.errorCode,
+        usedRpc: result.usedRpc,
       },
     });
-    return null;
+    return result;
   }
+
+  console.log(
+    `Successfully created photobook order (${result.usedRpc ? 'atomic RPC' : 'fallback'}):`,
+    result.order_number
+  );
+  return result;
 }
 
 export interface PhotobookOrderSummary {
