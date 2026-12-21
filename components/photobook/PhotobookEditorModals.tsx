@@ -682,15 +682,12 @@ export default function PhotobookEditorModals({
     </View>
   );
 
-  // 3. 제목 편집 콘텐츠
+  // 3. 제목 & 표지 서명(가족 각인) 편집 콘텐츠
   const renderEditTitleModalContent = () => {
-    const isSimpleStorybookCover = coverStyle === 'storybook';
     return (
       <View style={[styles.modalBackdrop, { justifyContent: 'center' }]}>
         <View style={styles.editTitleModalCard}>
-          <Text style={styles.editTitleHeading}>
-            {isSimpleStorybookCover ? '책 제목 편집' : '도서 제목 & 표지 서명 편집'}
-          </Text>
+          <Text style={styles.editTitleHeading}>책 제목 & 가족 각인 편집</Text>
           <Text style={styles.formInputLabel}>책 제목</Text>
           <TextInput
             style={styles.formInput}
@@ -699,26 +696,14 @@ export default function PhotobookEditorModals({
             placeholder="예: 우리 가족의 첫 번째 이야기"
             placeholderTextColor="#A8A29E"
           />
-          {!isSimpleStorybookCover && (
-            <>
-              <Text style={styles.formInputLabel}>부제 (한 줄 설명)</Text>
-              <TextInput
-                style={styles.formInput}
-                value={tempSubtitle}
-                onChangeText={setTempSubtitle}
-                placeholder="예: 사소한 일상이 모여 만든 가장 눈부신 기적"
-                placeholderTextColor="#A8A29E"
-              />
-              <Text style={styles.formInputLabel}>표지 하단 서명 (가족 문구)</Text>
-              <TextInput
-                style={styles.formInput}
-                value={tempSignature}
-                onChangeText={setTempSignature}
-                placeholder="예: 우리 가족의 따뜻한 이야기, 행복한 우리 집"
-                placeholderTextColor="#A8A29E"
-              />
-            </>
-          )}
+          <Text style={styles.formInputLabel}>표지 가족 각인 (지은이/서명)</Text>
+          <TextInput
+            style={styles.formInput}
+            value={tempSignature}
+            onChangeText={setTempSignature}
+            placeholder="예: 우리 가족 엮음 · 2026"
+            placeholderTextColor="#A8A29E"
+          />
           <View style={styles.modalBtnRow}>
             <TouchableOpacity
               style={styles.modalCancelBtn}

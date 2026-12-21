@@ -283,7 +283,7 @@ export default function PhotobookOrderModal({
     const emptyPhotoPages: number[] = [];
     const emptyTalkPages: number[] = [];
 
-    if (!effectiveCoverPhoto && coverStyle !== 'minimal') {
+    if (!effectiveCoverPhoto) {
       emptyPhotoPages.push(0);
     }
 
@@ -362,7 +362,7 @@ export default function PhotobookOrderModal({
       subtitle: bookSubtitle || '',
       cover_photo_url: effectiveCoverPhoto || null,
       cover_signature: coverSignature || '',
-      cover_style: coverStyle || 'classic',
+      cover_style: 'storybook',
       theme_id: selectedThemeId || 'linen',
       font_family: bookFontFamily || 'serif',
       font_size: bookFontSize || 'medium',

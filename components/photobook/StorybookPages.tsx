@@ -34,6 +34,7 @@ export interface StorybookCoverViewProps {
 export function StorybookCoverView({
   volumeNumber,
   bookTitle,
+  coverSignature,
   effectiveCoverPhoto,
   theme,
   fontStyle,
@@ -48,16 +49,25 @@ export function StorybookCoverView({
     (isViewer ? (isCompact ? 18 : 22) : isFull ? (isCompact ? 15 : 18) : 13.5) * fontScale
   );
   const titleLineHeight = Math.round(titleFontSize * 1.38);
+  const signatureFontSize = Math.round(
+    (isViewer ? (isCompact ? 9.5 : 11) : isFull ? (isCompact ? 8 : 9.5) : 7.5) * fontScale
+  );
   const badgeHeight = isViewer ? (isCompact ? 28 : 34) : isCompact ? 22 : 26;
   const badgeWidth = isViewer ? (isCompact ? 40 : 48) : isCompact ? 32 : 38;
   const arrowSize = Math.floor(badgeHeight / 2);
 
   return (
     <View style={[styles.coverRoot, { backgroundColor: theme.bg || '#F6F1E4' }]}>
-      {/* 상단 42%: 여백 + 좌측 권차 배지 + 제목 */}
-      <View style={[styles.coverTopArea, isCompact && { paddingTop: 12, paddingRight: 10 }]}>
+      {/* 상단 42%: 여백 + 좌측 권차 배지 + 제목 + 하단 가족 저자 각인 */}
+      <View
+        style={[
+          styles.coverTopArea,
+          { justifyContent: 'space-between', paddingBottom: isCompact ? 6 : 10 },
+          isCompact && { paddingTop: 12, paddingRight: 10 },
+        ]}
+      >
         <View style={styles.coverHeaderRow}>
-          {/* 좌측 책등 검정 오각형(화살표) 권차 배지: 1, 2, 3... */}
+          {/* 좌측 책등 테마 포인트 오각형(화살표) 권차 배지: 1, 2, 3... */}
           <View style={styles.badgeWrap}>
             <View
               style={[
@@ -65,7 +75,7 @@ export function StorybookCoverView({
                 {
                   width: badgeWidth,
                   height: badgeHeight,
-                  backgroundColor: '#1C1917',
+                  backgroundColor: theme.accent || '#1C1917',
                 },
               ]}
             >
@@ -87,7 +97,7 @@ export function StorybookCoverView({
                 borderLeftWidth: Math.round(arrowSize * 0.65),
                 borderTopColor: 'transparent',
                 borderBottomColor: 'transparent',
-                borderLeftColor: '#1C1917',
+                borderLeftColor: theme.accent || '#1C1917',
               }}
             />
           </View>
@@ -115,11 +125,37 @@ export function StorybookCoverView({
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* 단행본 가족 저자 각인 (상단 여백 하단 우측 정렬) */}
+        <TouchableOpacity
+          onPress={onPressTitle}
+          activeOpacity={0.75}
+          disabled={isViewer}
+          style={{ alignSelf: 'flex-end', paddingRight: 4 }}
+        >
+          <Text
+            style={[
+              fontStyle,
+              {
+                color: theme.accent || '#8C7E6D',
+                fontSize: signatureFontSize,
+                letterSpacing: 0.4,
+                opacity: 0.85,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {coverSignature?.trim() || '우리 가족의 따뜻한 이야기'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* 하단 58%: 가족 사진 + 우측 하단 출판사 각인 */}
+      {/* 하단 58%: 얇은 경계선 + 가족 사진 + 우측 하단 출판사 각인 */}
       <TouchableOpacity
-        style={styles.coverBottomPhotoArea}
+        style={[
+          styles.coverBottomPhotoArea,
+          { borderTopWidth: 1, borderTopColor: 'rgba(28, 25, 23, 0.08)' },
+        ]}
         onPress={onPressPhoto}
         activeOpacity={0.88}
         disabled={isViewer}
@@ -321,13 +357,15 @@ export function StorybookTextPage({
                 styles.storyBodyText,
                 fontStyle,
                 {
-                  color: theme.text || '#24221F',
+                  color: '#8C7E6D',
                   fontSize: bodySize,
                   lineHeight: bodyLineHeight,
                 },
               ]}
             >
-              {'우리 가족이 한자리에 모여 앉습니다.\n서로의 하루를 조용히 물어봅니다.\n따뜻한 대화가 페이지에 남습니다.'}
+              {isViewer
+                ? '아직 기록된 가족 이야기가 없습니다.'
+                : '아직 답변된 스몰톡이 없어요.\n터치해서 이야기를 직접 적거나\n스몰톡 질문을 교체해 보세요.'}
             </Text>
           </TouchableOpacity>
         )}

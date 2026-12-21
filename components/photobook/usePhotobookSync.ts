@@ -375,8 +375,8 @@ export function usePhotobookSync({
       setBookSubtitle('사소한 일상이 모여 만든 가장 눈부신 기적');
       setCoverSignature('우리 가족의 따뜻한 이야기');
       setCoverPhoto(null);
-      setCoverStyle('classic');
-      setSelectedThemeId('linen');
+      setCoverStyle('storybook');
+      setSelectedThemeId('storybook');
       setBookFontFamily('serif');
       setBookFontSize('medium');
       setSpreadPhotos({});

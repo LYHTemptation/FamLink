@@ -98,8 +98,13 @@ export default function PhotobookHudModals({
                       styles.themeOptionItem2x2,
                       isSelected && styles.themeOptionItemActive,
                       {
-                        backgroundColor: t.bg,
-                        borderColor: isSelected ? colors.primary : t.border,
+                        backgroundColor: '#FFFFFF',
+                        borderColor: isSelected ? colors.primary : '#EDE7DC',
+                        paddingVertical: 10,
+                        paddingHorizontal: 10,
+                        alignItems: 'center',
+                        justifyContent: 'flex-start',
+                        gap: 8,
                       },
                     ]}
                     onPress={() => {
@@ -109,16 +114,79 @@ export default function PhotobookHudModals({
                     }}
                     activeOpacity={0.85}
                   >
-                    <View style={[styles.themeDotBig, { backgroundColor: t.accent }]} />
-                    <Text
-                      style={[styles.themeOptionItemName, { color: t.text }]}
-                      numberOfLines={1}
+                    {/* 미니 책 표지 스와치 미리보기 */}
+                    <View
+                      style={{
+                        width: 28,
+                        height: 38,
+                        borderRadius: 4,
+                        backgroundColor: t.bg,
+                        borderWidth: 1,
+                        borderColor: t.border,
+                        overflow: 'hidden',
+                        justifyContent: 'space-between',
+                      }}
                     >
-                      {t.name}
-                    </Text>
-                    {isSelected && (
-                      <Check size={14} color={colors.primary} strokeWidth={2.5} />
-                    )}
+                      <View style={{ paddingTop: 5, flexDirection: 'row', alignItems: 'center' }}>
+                        <View
+                          style={{
+                            width: 10,
+                            height: 6,
+                            backgroundColor: t.accent,
+                            borderTopRightRadius: 2,
+                            borderBottomRightRadius: 2,
+                          }}
+                        />
+                        <View
+                          style={{
+                            width: 10,
+                            height: 2,
+                            backgroundColor: t.text,
+                            opacity: 0.35,
+                            marginLeft: 3,
+                            borderRadius: 1,
+                          }}
+                        />
+                      </View>
+                      <View
+                        style={{
+                          height: '55%',
+                          width: '100%',
+                          backgroundColor: t.photoTint || t.border,
+                          borderTopWidth: 0.5,
+                          borderTopColor: 'rgba(28, 25, 23, 0.1)',
+                        }}
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text
+                          style={[
+                            styles.themeOptionItemName,
+                            { color: '#1C1917', fontSize: 12.5, flexShrink: 1 },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {t.name}
+                        </Text>
+                        {isSelected && (
+                          <Check size={13} color={colors.primary} strokeWidth={2.8} />
+                        )}
+                      </View>
+                      {t.desc ? (
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            color: '#78716C',
+                            marginTop: 2,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {t.desc}
+                        </Text>
+                      ) : null}
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -281,7 +349,7 @@ export default function PhotobookHudModals({
                   하드커버 겉표지 (Hardcover Front)
                 </Text>
                 <Text style={styles.pageGridCoverSub}>
-                  3대 디자인 스타일(액자형/화보형/타이포) 편집
+                  레트로 그림책 시그니처 표지 · 사진/제목/서명 편집
                 </Text>
               </View>
               <ChevronRight

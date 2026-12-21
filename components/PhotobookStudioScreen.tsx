@@ -214,11 +214,13 @@ export default function PhotobookStudioScreen({
 
   // 테마 & 폰트 파생 스타일
   const currentTheme = STUDIO_THEMES.find((t) => t.id === selectedThemeId) || STUDIO_THEMES[0];
-  const isDarkTheme = selectedThemeId === 'navy';
+  // 4종 출판 지류 에디션은 모두 밝은 종이 바탕이므로 선명한 먹색 계열 텍스트 유지
+  const isDarkTheme = false;
   const themeBodyColor = isDarkTheme ? '#E2E8F0' : '#292524';
   const themeSubBodyColor = isDarkTheme ? '#CBD5E1' : '#44403C';
   const themeMutedColor = isDarkTheme ? '#94A3B8' : '#A8A29E';
-  const isStorybookMode = selectedThemeId === 'storybook' || coverStyle === 'storybook';
+  // 겉표지 & 내지 모두 열화당 레트로 그림책 시그니처 단일 판형으로 통일
+  const isStorybookMode = true;
   const currentVolumeSeqNum = useMemo(
     () => getVolumeSequenceNumber(selectedVolume),
     [selectedVolume]
@@ -656,7 +658,73 @@ export default function PhotobookStudioScreen({
     return [];
   }, [familyMembers, currentUserProfile, currentUser]);
 
-  // 임의의 스프레드 번호에 할당된 3개 인터뷰 질문 및 실제 가족 답변 매칭 헬퍼
+  // 실제 가족이 답변한 스몰톡 아카이브 목록 (최신순, 중복 제거)
+  const answeredSmallTalkTopics = useMemo(() => {
+    const result: Array<{
+      id: string;
+      date: string;
+      topic: string;
+      answers: Record<string, string>;
+      rawAnswers?: Array<{ name: string; text: string }>;
+    }> = [];
+    const seenTopics = new Set<string>();
+
+    // 1순위: 오늘의 스몰톡에 실제 답변이 있으면 최우선 반영
+    if (smallTalkState?.topic && smallTalkState?.responses) {
+      const respEntries = Object.entries(smallTalkState.responses).filter(
+        ([, val]) => typeof val === 'string' && val.trim().length > 0
+      );
+      if (respEntries.length > 0) {
+        const todayTopicStr = stripEmojis(
+          typeof smallTalkState.topic === 'string'
+            ? smallTalkState.topic
+            : smallTalkState.topic.text || smallTalkState.topic.title || ''
+        );
+        if (todayTopicStr) {
+          seenTopics.add(todayTopicStr);
+          result.push({
+            id: 'today',
+            date: '오늘의 질문',
+            topic: todayTopicStr,
+            answers: smallTalkState.responses as Record<string, string>,
+          });
+        }
+      }
+    }
+
+    // 2순위: DB 스몰톡 아카이브 중 실제 가족 답변이 1개 이상 있는 항목
+    (smallTalkArchiveList || []).forEach((item: any, idx: number) => {
+      if (!item || !Array.isArray(item.answers) || item.answers.length === 0) return;
+      const cleanTopic = stripEmojis(item.topic || '');
+      if (!cleanTopic || seenTopics.has(cleanTopic)) return;
+      seenTopics.add(cleanTopic);
+
+      const ansMap: Record<string, string> = {};
+      const rawAnswers: Array<{ name: string; text: string }> = [];
+      item.answers.forEach((a: any) => {
+        const text = typeof a?.text === 'string' ? a.text.trim() : '';
+        if (!text) return;
+        if (a.profileId) ansMap[a.profileId] = text;
+        if (a.name) ansMap[a.name] = text;
+        if (a.id) ansMap[a.id] = text;
+        rawAnswers.push({ name: a.name || a.role || '가족', text });
+      });
+
+      if (rawAnswers.length > 0) {
+        result.push({
+          id: item.id || `archive-${idx}`,
+          date: item.date || '가족 스몰톡',
+          topic: cleanTopic,
+          answers: ansMap,
+          rawAnswers,
+        });
+      }
+    });
+
+    return result;
+  }, [smallTalkState, smallTalkArchiveList]);
+
+  // 임의의 스프레드 번호에 할당된 인터뷰 질문 및 실제 가족 답변 매칭 헬퍼
   const getSpreadInterviewTopics = useCallback(
     (sIdx: number) => {
       const custom = customSpreadTopics[sIdx];
@@ -666,6 +734,13 @@ export default function PhotobookStudioScreen({
       const monthSet =
         MONTHLY_INTERVIEW_TOPICS_PRESET[mIdx % MONTHLY_INTERVIEW_TOPICS_PRESET.length];
 
+      // 1순위: 실제 가족이 답변한 스몰톡 문답을 스프레드 순서대로 자동 배치
+      const answeredForSpread = answeredSmallTalkTopics[mIdx];
+      if (answeredForSpread) {
+        return [answeredForSpread, monthSet[1], monthSet[2]];
+      }
+
+      // 2순위: 답변한 스몰톡 수가 부족한 페이지는 프리셋 질문(답변 일치 시 매칭) 표시
       const enrichedMonthSet = monthSet.map((item) => {
         const cleanTopic = stripEmojis(item.topic);
         const matchedArchive = (smallTalkArchiveList || []).find(
@@ -683,23 +758,9 @@ export default function PhotobookStudioScreen({
         return item;
       });
 
-      if (smallTalkState?.topic && mIdx === 0) {
-        const topicStr = stripEmojis(
-          typeof smallTalkState.topic === 'string'
-            ? smallTalkState.topic
-            : smallTalkState.topic.text || smallTalkState.topic.title || ''
-        );
-        if (topicStr) {
-          return [
-            { id: 'today', date: '오늘의 질문 🌟', topic: topicStr, answers: smallTalkState.responses || {} },
-            enrichedMonthSet[1],
-            enrichedMonthSet[2],
-          ];
-        }
-      }
       return enrichedMonthSet;
     },
-    [customSpreadTopics, smallTalkState, smallTalkArchiveList]
+    [customSpreadTopics, answeredSmallTalkTopics, smallTalkArchiveList]
   );
 
   const currentInterviewTopics = useMemo(
@@ -812,184 +873,21 @@ export default function PhotobookStudioScreen({
       <View style={[styles.coverPageContent, { backgroundColor: currentTheme.bg }]}>
         <View style={[styles.coverSpineBand, { backgroundColor: currentTheme.accent }]} />
 
-        <View
-          style={[
-            styles.coverInnerSurface,
-            (isCompactCanvas || isCompactViewer) && { paddingVertical: 2 },
-            coverStyle === 'storybook' && { padding: 0, paddingVertical: 0 },
-          ]}
-        >
-          {coverStyle === 'storybook' && (
-            <StorybookCoverView
-              volumeNumber={currentVolumeSeqNum}
-              bookTitle={bookTitle}
-              coverSignature={coverSignature}
-              effectiveCoverPhoto={effectiveCoverPhoto}
-              theme={currentTheme}
-              fontStyle={fontStyle}
-              fontScale={fontScale}
-              isViewer={isViewer}
-              isFull={isFull}
-              isCompact={isCompactCanvas || isCompactViewer}
-              onPressTitle={handleOpenEditTitleModal}
-              onPressPhoto={() => handleOpenPhotoPicker('cover')}
-            />
-          )}
-
-          {coverStyle === 'classic' && (
-            <View style={[styles.coverClassicContainer, (isCompactCanvas || isCompactViewer) && { padding: 4 }]}>
-              <View style={[styles.coverEmbossFrame, (isCompactCanvas || isCompactViewer) && { paddingVertical: 6, paddingHorizontal: 6 }]}>
-                <Text style={[styles.coverKickerBadge, { color: currentTheme.accent, ...fontStyle }, (isCompactCanvas || isCompactViewer) && { fontSize: 6.8 }]}>
-                  FAMLINK FAMILY STORYBOOK · 150×210MM A5
-                </Text>
-                <TouchableOpacity
-                  onPress={handleOpenEditTitleModal}
-                  activeOpacity={0.75}
-                  style={{ alignItems: 'center' }}
-                >
-                  <Text
-                    style={[
-                      styles.coverMainTitle,
-                      {
-                        color: currentTheme.text,
-                        ...fontStyle,
-                        fontSize: Math.round((isViewer ? (isCompactViewer ? 17 : 20) : isFull ? (isCompactCanvas ? 15 : 17) : 13) * fontScale),
-                        lineHeight: Math.round((isViewer ? (isCompactViewer ? 22 : 26) : isFull ? (isCompactCanvas ? 19 : 22) : 17) * fontScale),
-                      },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {bookTitle}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.coverSubTitle,
-                      {
-                        color: currentTheme.accent,
-                        ...fontStyle,
-                        fontSize: Math.round((isViewer ? (isCompactViewer ? 10.5 : 12) : isFull ? (isCompactCanvas ? 9.5 : 11) : 8.5) * fontScale),
-                        marginBottom: isCompactCanvas || isCompactViewer ? 2 : 5,
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {bookSubtitle}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.coverPhotoFrameBox, { width: photoBoxWidth, height: photoBoxHeight }]}
-                  onPress={() => handleOpenPhotoPicker('cover')}
-                  activeOpacity={0.85}
-                >
-                  {effectiveCoverPhoto ? (
-                    <Image source={{ uri: effectiveCoverPhoto }} style={styles.coverPhotoImg} resizeMode="cover" />
-                  ) : (
-                    <View style={styles.coverPhotoEmptyPlaceholder}>
-                      <Camera size={isCompactCanvas ? 22 : 26} color={currentTheme.accent} />
-                      <Text style={[styles.coverPhotoEmptyText, { color: currentTheme.accent }, isCompactCanvas && { fontSize: 8.5 }]}>표지 사진</Text>
-                    </View>
-                  )}
-                  <View style={styles.coverPhotoBadge}>
-                    <Text style={[styles.coverPhotoBadgeText, isCompactCanvas && { fontSize: 7.5 }]}>대표 사진 📸</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.coverFooterArea}
-                  onPress={handleOpenEditTitleModal}
-                  activeOpacity={0.75}
-                >
-                  <Text
-                    style={[
-                      styles.coverFamilySignature,
-                      {
-                        color: currentTheme.text,
-                        ...fontStyle,
-                        fontSize: Math.round((isCompactCanvas ? 8.5 : 9.5) * fontScale),
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {coverSignature || '우리 가족의 따뜻한 이야기'}
-                  </Text>
-                  <Text style={[styles.coverHardcoverFootnote, (isCompactCanvas || isCompactViewer) && { fontSize: 7, marginTop: 1 }]}>
-                    16P Hardcover 양장제본 · 랑데뷰 160g
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {coverStyle === 'full' && (
-            <TouchableOpacity
-              style={styles.coverFullPhotoContainer}
-              onPress={() => handleOpenPhotoPicker('cover')}
-              activeOpacity={0.88}
-            >
-              {effectiveCoverPhoto ? (
-                <Image source={{ uri: effectiveCoverPhoto }} style={styles.coverPhotoImg} resizeMode="cover" />
-              ) : (
-                <View style={styles.coverPhotoEmptyPlaceholder}>
-                  <Camera size={32} color="#A8A29E" />
-                  <Text style={styles.coverPhotoEmptyText}>표지 사진</Text>
-                </View>
-              )}
-              <TouchableOpacity
-                style={styles.coverFullPhotoOverlay}
-                onPress={handleOpenEditTitleModal}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.coverFullTitle, { ...fontStyle, fontSize: Math.round((isViewer ? 20 : isFull ? 17 : 14) * fontScale) }]} numberOfLines={2}>
-                  {bookTitle}
-                </Text>
-                <Text style={[styles.coverFullSub, { ...fontStyle, fontSize: Math.round((isViewer ? 12 : 10.5) * fontScale) }]} numberOfLines={1}>
-                  {bookSubtitle}
-                </Text>
-              </TouchableOpacity>
-              {!isViewer && (
-                <View style={styles.coverPhotoBadge}>
-                  <Text style={styles.coverPhotoBadgeText}>풀블리드 화보형 📸</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          )}
-
-          {coverStyle === 'minimal' && (
-            <View style={styles.coverMinimalContainer}>
-              <View style={styles.coverMinimalCenter}>
-                <Heart size={isCompactCanvas ? 22 : 28} color={currentTheme.accent} style={{ marginBottom: isCompactCanvas ? 8 : 12 }} />
-                <TouchableOpacity
-                  onPress={handleOpenEditTitleModal}
-                  activeOpacity={0.75}
-                  style={{ alignItems: 'center' }}
-                >
-                  <Text
-                    style={[styles.coverMinimalTitle, { color: currentTheme.text, ...fontStyle, fontSize: Math.round((isViewer ? 22 : isFull ? 19 : 15) * fontScale) }]}
-                    numberOfLines={2}
-                  >
-                    {bookTitle}
-                  </Text>
-                  <View style={[styles.coverMinimalHairline, { backgroundColor: currentTheme.accent }]} />
-                  <Text
-                    style={[styles.coverMinimalSub, { color: currentTheme.accent, ...fontStyle, fontSize: Math.round((isViewer ? 13 : isFull ? 11.5 : 10) * fontScale) }]}
-                    numberOfLines={2}
-                  >
-                    {bookSubtitle}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <TouchableOpacity
-                onPress={handleOpenEditTitleModal}
-                activeOpacity={0.75}
-                style={{ alignItems: 'center' }}
-              >
-                <Text style={[styles.coverFamilySignature, { color: currentTheme.text, ...fontStyle }, isCompactCanvas && { fontSize: 8.5 }]}>
-                  {coverSignature || '우리 가족의 따뜻한 이야기'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+        <View style={[styles.coverInnerSurface, { padding: 0, paddingVertical: 0 }]}>
+          <StorybookCoverView
+            volumeNumber={currentVolumeSeqNum}
+            bookTitle={bookTitle}
+            coverSignature={coverSignature}
+            effectiveCoverPhoto={effectiveCoverPhoto}
+            theme={currentTheme}
+            fontStyle={fontStyle}
+            fontScale={fontScale}
+            isViewer={isViewer}
+            isFull={isFull}
+            isCompact={isCompactCanvas || isCompactViewer}
+            onPressTitle={handleOpenEditTitleModal}
+            onPressPhoto={() => handleOpenPhotoPicker('cover')}
+          />
         </View>
       </View>
     );
@@ -1312,9 +1210,9 @@ export default function PhotobookStudioScreen({
       const articlePadV = isCompactViewer ? 3.5 : isViewer ? 7 : 5;
       const articleMarginB = isCompactViewer ? 3 : isViewer ? 8 : 6;
 
-      if (selectedThemeId === 'storybook') {
+      if (isStorybookMode) {
         const firstTopic = displayTopics[0];
-        const speakerLines = firstTopic
+        const matchedFromMembers = firstTopic
           ? activeFamilyList
               .map((m: any) => {
                 const ansText =
@@ -1329,6 +1227,15 @@ export default function PhotobookStudioScreen({
               })
               .filter((x): x is { speaker: string; text: string } => Boolean(x))
           : [];
+        const speakerLines: Array<{ speaker: string; text: string }> =
+          matchedFromMembers.length > 0
+            ? matchedFromMembers
+            : Array.isArray(firstTopic?.rawAnswers)
+              ? firstTopic.rawAnswers.map((a: { name: string; text: string }) => ({
+                  speaker: a.name || '가족',
+                  text: String(a.text).trim(),
+                }))
+              : [];
 
         const pageRawTexts = [
           firstTopic?.topic || '',
@@ -1825,7 +1732,7 @@ export default function PhotobookStudioScreen({
                     activeOpacity={0.8}
                   >
                     <Wand2 size={11} color="#FF6B47" style={{ marginRight: 4 }} />
-                    <Text style={[styles.hudChipText, { color: '#FF6B47', fontWeight: '800' }]}>자동 채우기</Text>
+                    <Text style={[styles.hudChipText, { color: '#FF6B47', fontWeight: '800' }]}>사진 자동 채우기</Text>
                   </TouchableOpacity>
                 </>
               )}
@@ -2033,36 +1940,7 @@ export default function PhotobookStudioScreen({
                 </View>
               ) : isEditingCover ? (
                 <View style={styles.formatSegmentSection}>
-                  <Text style={[styles.formatSectionLabel, { marginBottom: 8 }]}>표지 디자인 스타일:</Text>
-                  <View style={styles.formatSegmentContainer}>
-                    {[
-                      { id: 'storybook', label: '그림책', icon: BookOpen },
-                      { id: 'classic', label: '액자형', icon: Camera },
-                      { id: 'full', label: '화보형', icon: Image },
-                      { id: 'minimal', label: '타이포', icon: Type },
-                    ].map((styleItem) => {
-                      const isSelected = coverStyle === styleItem.id;
-                      const IconComp = styleItem.icon === Image ? Sparkles : styleItem.icon;
-                      return (
-                        <TouchableOpacity
-                          key={styleItem.id}
-                          style={[styles.formatSegmentTab, isSelected && styles.formatSegmentTabActive]}
-                          onPress={() => {
-                            setCoverStyle(styleItem.id);
-                            broadcastPhotobookChange({ coverStyle: styleItem.id });
-                          }}
-                          activeOpacity={0.8}
-                        >
-                          <IconComp size={12} color={isSelected ? '#FF6B47' : '#78716C'} style={{ marginRight: 4 }} />
-                          <Text style={[styles.formatSegmentTabText, isSelected && styles.formatSegmentTabTextActive]}>
-                            {styleItem.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  <View style={[styles.dockSubActionRow, { marginTop: 10, marginBottom: 0 }]}>
+                  <View style={[styles.dockSubActionRow, { marginTop: 0, marginBottom: 0 }]}>
                     <TouchableOpacity
                       style={[styles.dockSubBtn, { backgroundColor: '#FFF5F2', borderColor: '#FFD5CC' }]}
                       onPress={() => handleOpenPhotoPicker('cover')}

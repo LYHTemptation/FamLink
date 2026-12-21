@@ -5,10 +5,12 @@
 export interface StudioTheme {
   id: string;
   name: string;
+  desc?: string;
   bg: string;
   text: string;
   accent: string;
   border: string;
+  photoTint?: string;
 }
 
 export interface VolumeOption {
@@ -35,13 +37,48 @@ export interface InterviewTopicPreset {
   answers: Record<string, string>;
 }
 
-// 5대 프리미엄 양장 하드커버 텍스처 테마 (레트로 그림책 기본)
+// 4대 출판 지류 에디션 테마 (2×2 그리드 · 실제 A5 인쇄 최적화)
 export const STUDIO_THEMES: StudioTheme[] = [
-  { id: 'storybook', name: '레트로 그림책', bg: '#F6F1E4', text: '#24221F', accent: '#1C1917', border: '#E2D9C5' },
-  { id: 'linen', name: '내추럴 린넨', bg: '#FAF6F0', text: '#2D2926', accent: '#8C7355', border: '#E6DCB8' },
-  { id: 'coral', name: '포근한 코랄', bg: '#FFF5F2', text: '#1C1917', accent: '#FF6B47', border: '#FFE8E0' },
-  { id: 'navy', name: '클래식 네이비', bg: '#0F172A', text: '#F8FAFC', accent: '#60A5FA', border: '#1E293B' },
-  { id: 'olive', name: '빈티지 올리브', bg: '#F4F6F0', text: '#1C1917', accent: '#5B7052', border: '#DCE4D6' },
+  {
+    id: 'storybook',
+    name: '미색 그림책',
+    desc: '오리지널 미색 종이',
+    bg: '#F6F1E4',
+    text: '#24221F',
+    accent: '#1C1917',
+    border: '#E2D9C5',
+    photoTint: '#E6DEC9',
+  },
+  {
+    id: 'coral',
+    name: '따뜻한 코랄',
+    desc: '포근한 봄날 가족집',
+    bg: '#FFF5F2',
+    text: '#24221F',
+    accent: '#D95338',
+    border: '#F7DFD6',
+    photoTint: '#F4DDD4',
+  },
+  {
+    id: 'olive',
+    name: '숲속 올리브',
+    desc: '차분한 자연 수필집',
+    bg: '#F2F5EE',
+    text: '#1F261E',
+    accent: '#465E42',
+    border: '#D8E0D1',
+    photoTint: '#DCE4D5',
+  },
+  {
+    id: 'navy',
+    name: '갤러리 블루',
+    desc: '선명한 미술관 도록',
+    bg: '#F1F5F9',
+    text: '#1B2538',
+    accent: '#1E3A5F',
+    border: '#D6E0EC',
+    photoTint: '#DAE3EF',
+  },
 ];
 
 /**
