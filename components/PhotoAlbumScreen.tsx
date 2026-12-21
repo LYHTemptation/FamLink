@@ -469,7 +469,7 @@ function PhotoAlbumScreen({
             adjustsFontSizeToFit
             minimumFontScale={0.85}
           >
-            포토북 스튜디오
+            우리 가족 책
           </Text>
         </TouchableOpacity>
 
@@ -500,7 +500,7 @@ function PhotoAlbumScreen({
             adjustsFontSizeToFit
             minimumFontScale={0.85}
           >
-            스몰톡 아카이브
+            지난 문답
           </Text>
         </TouchableOpacity>
       </View>

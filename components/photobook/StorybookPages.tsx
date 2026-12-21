@@ -113,12 +113,6 @@ export function StorybookCoverView({
             >
               {bookTitle}
             </Text>
-            {!isViewer && (
-              <View style={styles.titleEditHintRow}>
-                <Edit3 size={9} color="#8C7E6D" style={{ marginRight: 3 }} />
-                <Text style={styles.titleEditHintText}>제목 터치하여 수정</Text>
-              </View>
-            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -237,20 +231,11 @@ export function StorybookTextPage({
         isCompact && { paddingHorizontal: 12, paddingVertical: 10 },
       ]}
     >
-      {/* 상단: 절제된 장 번호 + 스몰톡 질문 (터치 시 질문 교체) */}
+      {/* 상단: 절제된 장 번호 */}
       <View style={styles.textPageTopHeader}>
         <Text style={[styles.chapterNumBadge, fontStyle, { color: '#8C7E6D' }]}>
           {chapterNumber}
         </Text>
-        {!isViewer && onPressChangeTopic && (
-          <TouchableOpacity
-            onPress={onPressChangeTopic}
-            activeOpacity={0.7}
-            style={styles.subtleActionLink}
-          >
-            <Text style={styles.subtleActionLinkText}>질문 교체</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* 중앙 본문: 여백 중심의 배움책 타이포그래피 */}
@@ -346,17 +331,6 @@ export function StorybookTextPage({
             </Text>
           </TouchableOpacity>
         )}
-
-        {!isViewer && onPressEditText && (
-          <TouchableOpacity
-            onPress={onPressEditText}
-            activeOpacity={0.75}
-            style={[styles.inlineEditChip, isCompact && { marginTop: 6 }]}
-          >
-            <Edit3 size={9} color="#78716C" style={{ marginRight: 3 }} />
-            <Text style={styles.inlineEditChipText}>문장 직접 쓰기</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* 하단: 원작 배움책 시그니처 '이 장의 낱말' 바 + 페이지 번호 */}
@@ -378,6 +352,240 @@ export function StorybookTextPage({
         )}
         <Text style={[styles.pageNumFoot, fontStyle]}>{pageNum}</Text>
       </View>
+      <BookGutterShadow side="left" />
+    </View>
+  );
+}
+
+/**
+ * 진짜 양장 종이책 물성용 책등 접힘 그림자(Gutter Shadow)
+ * - 왼쪽 페이지는 우측 모서리, 오른쪽 페이지는 좌측 모서리에 은은한 3단 음영 표시
+ */
+export function BookGutterShadow({ side }: { side: 'left' | 'right' }) {
+  const isLeft = side === 'left';
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.gutterShadowRoot,
+        isLeft ? { right: 0 } : { left: 0 },
+      ]}
+    >
+      <View
+        style={[
+          styles.gutterLayerOuter,
+          isLeft ? { right: 0 } : { left: 0 },
+        ]}
+      />
+      <View
+        style={[
+          styles.gutterLayerMid,
+          isLeft ? { right: 0 } : { left: 0 },
+        ]}
+      />
+      <View
+        style={[
+          styles.gutterLayerCore,
+          isLeft ? { right: 0 } : { left: 0 },
+        ]}
+      />
+    </View>
+  );
+}
+
+export interface StorybookProloguePageProps {
+  volumeNumber: string;
+  bookTitle: string;
+  prologueEssay: string;
+  pageNum: number;
+  theme: StudioTheme;
+  fontStyle: TextStyle;
+  fontScale: number;
+  isViewer?: boolean;
+  isFull?: boolean;
+  isCompact?: boolean;
+  onPressEditTitle?: () => void;
+  onPressEditPrologue?: () => void;
+}
+
+/**
+ * 레트로 그림책 P.1 프롤로그 페이지 (여백 중심 단행본 표제지 & 여는 글)
+ */
+export function StorybookProloguePage({
+  volumeNumber,
+  bookTitle,
+  prologueEssay,
+  pageNum,
+  theme,
+  fontStyle,
+  fontScale,
+  isViewer = false,
+  isFull = false,
+  isCompact = false,
+  onPressEditTitle,
+  onPressEditPrologue,
+}: StorybookProloguePageProps) {
+  const titleSize = Math.round(
+    (isViewer ? (isCompact ? 15 : 18) : isFull ? (isCompact ? 13.5 : 16) : 11.5) * fontScale
+  );
+  const bodySize = Math.round(
+    (isViewer ? (isCompact ? 11.5 : 13) : isFull ? (isCompact ? 10.5 : 11.5) : 9) * fontScale
+  );
+
+  return (
+    <View
+      style={[
+        styles.textPageRoot,
+        { backgroundColor: theme.bg || '#F6F1E4' },
+        isCompact && { paddingHorizontal: 12, paddingVertical: 10 },
+      ]}
+    >
+      <View style={styles.textPageTopHeader}>
+        <Text style={[styles.chapterNumBadge, fontStyle, { color: '#8C7E6D' }]}>
+          제 {volumeNumber}권 · 여는 글
+        </Text>
+      </View>
+
+      <View style={styles.storyCenterBox}>
+        <TouchableOpacity
+          onPress={onPressEditTitle}
+          disabled={isViewer || !onPressEditTitle}
+          activeOpacity={0.75}
+          style={{ marginBottom: isCompact ? 10 : 16 }}
+        >
+          <Text
+            style={[
+              styles.storybookPrologueTitle,
+              fontStyle,
+              {
+                color: theme.text || '#24221F',
+                fontSize: titleSize,
+                lineHeight: Math.round(titleSize * 1.4),
+              },
+            ]}
+            numberOfLines={2}
+          >
+            {bookTitle}
+          </Text>
+          <View style={[styles.storybookShortRule, { backgroundColor: theme.border || '#D6CCB8' }]} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onPressEditPrologue}
+          disabled={isViewer || !onPressEditPrologue}
+          activeOpacity={0.78}
+        >
+          <Text
+            style={[
+              styles.storyBodyText,
+              fontStyle,
+              {
+                color: theme.text || '#24221F',
+                fontSize: bodySize,
+                lineHeight: Math.round(bodySize * 1.72),
+              },
+            ]}
+          >
+            {prologueEssay}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.pageNumFoot, fontStyle]}>{pageNum}</Text>
+      <BookGutterShadow side="left" />
+    </View>
+  );
+}
+
+export interface StorybookEpiloguePageProps {
+  volumeNumber: string;
+  bookTitle: string;
+  epilogueEssay: string;
+  familyNames: string;
+  pageNum: number;
+  theme: StudioTheme;
+  fontStyle: TextStyle;
+  fontScale: number;
+  isViewer?: boolean;
+  isFull?: boolean;
+  isCompact?: boolean;
+  onPressEditEpilogue?: () => void;
+}
+
+/**
+ * 레트로 그림책 P.16 에필로그 & 클래식 열화당풍 판권지
+ */
+export function StorybookEpiloguePage({
+  volumeNumber,
+  bookTitle,
+  epilogueEssay,
+  familyNames,
+  pageNum,
+  theme,
+  fontStyle,
+  fontScale,
+  isViewer = false,
+  isFull = false,
+  isCompact = false,
+  onPressEditEpilogue,
+}: StorybookEpiloguePageProps) {
+  const bodySize = Math.round(
+    (isViewer ? (isCompact ? 11.5 : 13) : isFull ? (isCompact ? 10.5 : 11.5) : 9) * fontScale
+  );
+  const colophonSize = Math.round((isViewer ? 9.5 : isFull ? 8.5 : 7.5) * fontScale);
+
+  return (
+    <View
+      style={[
+        styles.textPageRoot,
+        { backgroundColor: theme.bg || '#F6F1E4' },
+        isCompact && { paddingHorizontal: 12, paddingVertical: 10 },
+      ]}
+    >
+      <View style={styles.textPageTopHeader}>
+        <Text style={[styles.chapterNumBadge, fontStyle, { color: '#8C7E6D' }]}>
+          맺는 글
+        </Text>
+      </View>
+
+      <View style={styles.storyCenterBox}>
+        <TouchableOpacity
+          onPress={onPressEditEpilogue}
+          disabled={isViewer || !onPressEditEpilogue}
+          activeOpacity={0.78}
+        >
+          <Text
+            style={[
+              styles.storyBodyText,
+              fontStyle,
+              {
+                color: theme.text || '#24221F',
+                fontSize: bodySize,
+                lineHeight: Math.round(bodySize * 1.72),
+              },
+            ]}
+          >
+            {epilogueEssay}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 클래식 단행본 판권지 */}
+      <View style={styles.textPageBottomBlock}>
+        <View style={[styles.colophonClassicBox, { borderTopColor: theme.border || '#DED5C0' }]}>
+          <Text style={[styles.colophonClassicTitle, fontStyle, { color: theme.text || '#24221F', fontSize: colophonSize + 0.5 }]} numberOfLines={1}>
+            제 {volumeNumber}권 · {bookTitle}
+          </Text>
+          <Text style={[styles.colophonClassicLine, fontStyle, { fontSize: colophonSize }]} numberOfLines={1}>
+            지은이: {familyNames || '우리 가족'}
+          </Text>
+          <Text style={[styles.colophonClassicLine, fontStyle, { fontSize: colophonSize }]}>
+            발행처: 팜링크 (FamLink) · 16P 양장본
+          </Text>
+        </View>
+        <Text style={[styles.pageNumFoot, fontStyle]}>{pageNum}</Text>
+      </View>
+      <BookGutterShadow side="right" />
     </View>
   );
 }
@@ -453,6 +661,7 @@ export function StorybookWordIndexPage({
       </View>
 
       <Text style={[styles.pageNumFoot, fontStyle]}>{pageNum}</Text>
+      <BookGutterShadow side="left" />
     </View>
   );
 }
@@ -696,5 +905,57 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     color: '#78716C',
     fontWeight: '600',
+  },
+  gutterShadowRoot: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 18,
+    zIndex: 10,
+  },
+  gutterLayerOuter: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 16,
+    backgroundColor: 'rgba(28, 25, 23, 0.025)',
+  },
+  gutterLayerMid: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 8,
+    backgroundColor: 'rgba(28, 25, 23, 0.045)',
+  },
+  gutterLayerCore: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 2.5,
+    backgroundColor: 'rgba(28, 25, 23, 0.09)',
+  },
+  storybookPrologueTitle: {
+    fontWeight: '700',
+    letterSpacing: -0.35,
+  },
+  storybookShortRule: {
+    width: 26,
+    height: 1.5,
+    marginTop: 10,
+  },
+  colophonClassicBox: {
+    borderTopWidth: 1,
+    paddingTop: 8,
+    marginBottom: 6,
+    gap: 2,
+  },
+  colophonClassicTitle: {
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    marginBottom: 1,
+  },
+  colophonClassicLine: {
+    color: '#78716C',
+    fontWeight: '500',
   },
 });
