@@ -24,7 +24,23 @@ import { getKoreanHoliday } from '../utils/koreanHolidays';
 import { useTransparentImage } from '../lib/imageTransparencyService';
 import { parseKoreanTimeToMs } from './chat/chatHelpers';
 import styles from './home/HomeStyles';
-import { HomeSmallTalkCard, HomeNicknameModal } from './home/HomeSubComponents';
+import {
+  HomeSmallTalkCard,
+  HomeNicknameModal,
+  HomeModeSelectModal,
+} from './home/HomeSubComponents';
+import {
+  getHomeModeStorageKey,
+  getHomeSectionOrder,
+  normalizeHomeModeUserId,
+  notifyHomeModeChanged,
+  parseStoredHomeMode,
+  scaleHomeFont,
+  subscribeHomeModeChanges,
+  type HomeMode,
+  type HomeSectionKey,
+  type StoredHomeMode,
+} from '../utils/homeMode';
 import {
   CalendarEvent,
   ChatMessage,
@@ -624,6 +640,624 @@ function HomeScreenComponent({
     if (onNavigateScreen) onNavigateScreen('smalltalk');
   }, [onNavigateScreen]);
 
+  // 개인별 홈 화면 모드 ('kids' | 'parents' | 'default') 로드 및 실시간 동기화
+  const homeModeUserId = useMemo(
+    () =>
+      normalizeHomeModeUserId(
+        currentUserProfile?.id ||
+          currentUserProfile?.role ||
+          (typeof currentUser === 'string' ? currentUser : null)
+      ),
+    [currentUserProfile?.id, currentUserProfile?.role, currentUser]
+  );
+  const homeModeStorageKey = useMemo(
+    () => getHomeModeStorageKey(homeModeUserId),
+    [homeModeUserId]
+  );
+  const [homeMode, setHomeMode] = useState<StoredHomeMode | null>(null);
+  const [homeModeModalVisible, setHomeModeModalVisible] = useState<boolean>(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    let hasNewerModeUpdate = false;
+
+    const unsubscribe = subscribeHomeModeChanges((changedUserId, nextMode) => {
+      if (isMounted && changedUserId === homeModeUserId) {
+        hasNewerModeUpdate = true;
+        setHomeMode(nextMode);
+        setHomeModeModalVisible(false);
+      }
+    });
+
+    AsyncStorage.getItem(homeModeStorageKey)
+      .then((saved) => {
+        if (!isMounted || hasNewerModeUpdate) return;
+        const parsed = parseStoredHomeMode(saved);
+        if (parsed) {
+          setHomeMode(parsed);
+          setHomeModeModalVisible(false);
+        } else {
+          setHomeMode(null);
+          setHomeModeModalVisible(true);
+        }
+      })
+      .catch(() => {
+        if (isMounted && !hasNewerModeUpdate) {
+          setHomeMode('default');
+          setHomeModeModalVisible(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [homeModeStorageKey, homeModeUserId]);
+
+  const handleSelectHomeMode = useCallback(
+    (nextMode: HomeMode) => {
+      setHomeMode(nextMode);
+      setHomeModeModalVisible(false);
+      AsyncStorage.setItem(homeModeStorageKey, nextMode).catch(() => {});
+      notifyHomeModeChanged(homeModeUserId, nextMode);
+    },
+    [homeModeStorageKey, homeModeUserId]
+  );
+
+  const handleDismissHomeModeModal = useCallback(() => {
+    setHomeMode('default');
+    setHomeModeModalVisible(false);
+    AsyncStorage.setItem(homeModeStorageKey, 'default').catch(() => {});
+    notifyHomeModeChanged(homeModeUserId, 'default');
+  }, [homeModeStorageKey, homeModeUserId]);
+
+  const isParentsMode = homeMode === 'parents';
+  const fs = useCallback(
+    (size: number) => scaleHomeFont(size, homeMode),
+    [homeMode]
+  );
+  const sectionOrder = useMemo<HomeSectionKey[]>(
+    () => getHomeSectionOrder(homeMode),
+    [homeMode]
+  );
+
+  const renderHomeSection = (sectionKey: HomeSectionKey) => {
+    if (sectionKey === 'photobook') {
+      return (
+        <View key="photobook">
+          {/* 🎁 런칭 기념 선착순 10가족 한정 포토북 교환 프로모션 배지 */}
+          <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#FFF5F2',
+                borderWidth: 1,
+                borderColor: '#FFE8E0',
+                borderRadius: 14,
+                paddingHorizontal: 14,
+                paddingVertical: isParentsMode ? 12 : 10,
+              }}
+              onPress={() => onNavigateScreen && onNavigateScreen('album')}
+              activeOpacity={0.85}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <View
+                  style={{
+                    backgroundColor: '#FF6B47',
+                    borderRadius: 6,
+                    paddingHorizontal: 6,
+                    paddingVertical: 2,
+                    marginRight: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: fs(10),
+                      fontWeight: '800',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    선착순 10가족
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontSize: fs(12),
+                    fontWeight: '700',
+                    color: '#1C1917',
+                    flex: 1,
+                  }}
+                  numberOfLines={isParentsMode ? 2 : 1}
+                >
+                  가족 포인트 12,000P로 실물 양장본 무료 교환하기
+                </Text>
+              </View>
+              <Text
+                style={{
+                  fontSize: fs(11),
+                  fontWeight: '800',
+                  color: '#FF6B47',
+                  marginLeft: 6,
+                }}
+              >
+                스튜디오 →
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* 우리 가족 앨범 / 추억 티저 */}
+          <View style={[styles.cardSection, { marginTop: 12 }]}>
+            <TouchableOpacity
+              style={[styles.dashboardCard, styles.albumCardTheme]}
+              onPress={() => onNavigateScreen && onNavigateScreen('album')}
+              activeOpacity={0.9}
+            >
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.cardHeaderLeftCol}>
+                  <Text
+                    style={[
+                      styles.cardSubLabel,
+                      styles.albumSubLabel,
+                      isParentsMode && { fontSize: fs(12) },
+                    ]}
+                  >
+                    우리 가족 앨범
+                  </Text>
+                  <Text
+                    style={[
+                      styles.cardMainTitle,
+                      isParentsMode && { fontSize: fs(20) },
+                    ]}
+                  >
+                    소중한 추억 모아보기
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.cardHeaderPillBtn}
+                  onPress={() => onNavigateScreen && onNavigateScreen('album')}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.cardHeaderPillText,
+                      isParentsMode && { fontSize: fs(12) },
+                    ]}
+                  >
+                    앨범 보기 →
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.cardDivider, styles.albumDivider]} />
+
+              <View style={styles.albumInnerRow}>
+                <View style={styles.albumEmojiBox}>
+                  <Text style={styles.albumEmojiText}>📸</Text>
+                </View>
+
+                <View style={styles.albumContentCol}>
+                  <Text
+                    style={[
+                      styles.albumTitleText,
+                      isParentsMode && { fontSize: fs(15) },
+                    ]}
+                    numberOfLines={isParentsMode ? 2 : 1}
+                  >
+                    함께 나눈 일상 사진과 이야기
+                  </Text>
+                  <Text
+                    style={[
+                      styles.albumSubText,
+                      isParentsMode && { fontSize: fs(12), lineHeight: fs(17) },
+                    ]}
+                  >
+                    가족들과 나눈 따뜻한 순간들을 모아보세요
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+
+    if (sectionKey === 'schedule') {
+      return (
+        <View key="schedule" style={styles.cardSection}>
+          <TouchableOpacity
+            style={[styles.dashboardCard, styles.scheduleCardTheme]}
+            onPress={() => onNavigateScreen && onNavigateScreen('calendar')}
+            activeOpacity={0.9}
+          >
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardHeaderLeftCol}>
+                <Text
+                  style={[
+                    styles.cardSubLabel,
+                    styles.scheduleSubLabel,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  오늘의 일정
+                </Text>
+                <Text
+                  style={[
+                    styles.cardMainTitle,
+                    isParentsMode && { fontSize: fs(20) },
+                  ]}
+                >
+                  {todayFormattedKorean}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.cardHeaderPillBtn}
+                onPress={() => onNavigateScreen && onNavigateScreen('calendar')}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.cardHeaderPillText,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  전체 보기 →
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.cardDivider, styles.scheduleDivider]} />
+
+            <View style={styles.scheduleEventsList}>
+              {todayScheduleList.length > 0 ? (
+                todayScheduleList.map((evt, idx) => (
+                  <View key={evt.id || idx} style={styles.scheduleEventRow}>
+                    <View style={styles.scheduleEmojiBox}>
+                      <Text style={styles.scheduleEmojiText}>{evt.emoji}</Text>
+                    </View>
+                    <View style={styles.scheduleEventContent}>
+                      <Text
+                        style={[
+                          styles.scheduleEventTitleText,
+                          isParentsMode && { fontSize: fs(15) },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {evt.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.scheduleEventMemberText,
+                          isParentsMode && { fontSize: fs(12) },
+                        ]}
+                      >
+                        {evt.member}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.scheduleDot,
+                        { backgroundColor: evt.dotColor || '#34D399' },
+                      ]}
+                    />
+                  </View>
+                ))
+              ) : (
+                <View style={styles.scheduleEmptyRow}>
+                  <Text style={styles.scheduleEmptyEmoji}>🕊️</Text>
+                  <Text
+                    style={[
+                      styles.scheduleEmptyText,
+                      isParentsMode && { fontSize: fs(14) },
+                    ]}
+                  >
+                    오늘 예정된 일정이 없어요
+                  </Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    if (sectionKey === 'smalltalk') {
+      return (
+        <HomeSmallTalkCard
+          key="smalltalk"
+          topicCategory={topicCategory}
+          topicTitle={topicTitle}
+          myResponse={myResponse}
+          answeredMembersCount={answeredMembersCount}
+          totalMembersCount={displayFamilyMembers.length}
+          allAnswered={allAnswered}
+          actorId={myId || currentUser}
+          homeMode={homeMode}
+          onAddResponse={onAddResponse}
+          onNavigateSmallTalk={handleNavigateSmallTalk}
+        />
+      );
+    }
+
+    if (sectionKey === 'quest') {
+      return (
+        <View key="quest" style={styles.cardSection}>
+          <TouchableOpacity
+            style={[styles.dashboardCard, styles.questCardTheme]}
+            onPress={handleNavigateSmallTalk}
+            activeOpacity={0.9}
+          >
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardHeaderLeftCol}>
+                <Text
+                  style={[
+                    styles.cardSubLabel,
+                    styles.questSubLabel,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  오늘 함께
+                </Text>
+                <View style={styles.questTitleRow}>
+                  <Text
+                    style={[
+                      styles.cardMainTitle,
+                      isParentsMode && { fontSize: fs(20) },
+                    ]}
+                  >
+                    {completedCount}개 완료
+                  </Text>
+                  <Text
+                    style={[
+                      styles.questTitleTotal,
+                      isParentsMode && { fontSize: fs(18) },
+                    ]}
+                  >
+                    {' '}
+                    / {totalQuests}개
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.cardHeaderPillBtn}
+                onPress={handleNavigateSmallTalk}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.cardHeaderPillText,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  전체 보기 →
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.cardDivider, styles.questDivider]} />
+
+            <View style={styles.progressBarTrack}>
+              <View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width:
+                      totalQuests === 0
+                        ? '0%'
+                        : `${Math.max(
+                            4,
+                            Math.min(100, Math.round(progressRatio * 100))
+                          )}%`,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.questMetaRow}>
+              <Text
+                style={[
+                  styles.questRemainingText,
+                  isParentsMode && { fontSize: fs(13) },
+                ]}
+              >
+                {totalQuests === 0
+                  ? '등록된 집안일이 없어요 🕊️'
+                  : remainingCount > 0
+                  ? `${remainingCount}개 남음`
+                  : '오늘 할 일 모두 완료!'}
+              </Text>
+              <Text
+                style={[
+                  styles.questPercentText,
+                  isParentsMode && { fontSize: fs(13) },
+                ]}
+              >
+                {totalQuests === 0 ? '0%' : `${Math.round(progressRatio * 100)}%`}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    // sectionKey === 'petmong'
+    return (
+      <View key="petmong" style={styles.cardSection}>
+        <TouchableOpacity
+          style={[styles.dashboardCard, styles.petCardTheme]}
+          onPress={() => onNavigateScreen && onNavigateScreen('interior')}
+          activeOpacity={0.9}
+        >
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeftCol}>
+              <View style={styles.petSubLabelRow}>
+                <Text
+                  style={[
+                    styles.cardSubLabel,
+                    styles.petSubLabel,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  우리 가족 반려몽
+                </Text>
+              </View>
+              <View style={styles.petTitleRow}>
+                <Text
+                  style={[
+                    styles.cardMainTitle,
+                    isParentsMode && { fontSize: fs(20) },
+                  ]}
+                >
+                  {activePetmong?.name || '우리 몽이'}
+                </Text>
+                <Text
+                  style={[
+                    styles.petTitleSub,
+                    isParentsMode && { fontSize: fs(14) },
+                  ]}
+                >
+                  {' '}
+                  · Lv.{petLevel} {stageShortName}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.cardHeaderPillBtn}
+              onPress={() => onNavigateScreen && onNavigateScreen('interior')}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.cardHeaderPillText,
+                  isParentsMode && { fontSize: fs(12) },
+                ]}
+              >
+                보러가기 →
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={[styles.cardDivider, styles.petDivider]} />
+
+          <View style={styles.petCardInnerRow}>
+            <View style={styles.petEmojiBox}>
+              {resolvedPetImageUrl ? (
+                Platform.OS === 'web' ? (
+                  <img
+                    src={transparentAvatarUrl || resolvedPetImageUrl}
+                    alt={activePetmong?.name || '반려몽'}
+                    style={{
+                      width: 56,
+                      height: 56,
+                      objectFit: 'contain',
+                      display: 'block',
+                      pointerEvents: 'none',
+                      userSelect: 'none',
+                    }}
+                  />
+                ) : (
+                  <Image
+                    source={{ uri: transparentAvatarUrl || resolvedPetImageUrl }}
+                    style={styles.petAvatarImage}
+                    resizeMode="contain"
+                  />
+                )
+              ) : (
+                <Text style={styles.petAvatarEmoji}>
+                  {activePetmong?.emoji || '😸'}
+                </Text>
+              )}
+              {canHarvestFruit && (
+                <View style={styles.petFruitBadge}>
+                  <Text style={styles.petFruitBadgeEmoji}>✨</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.petInfoCol}>
+              <View style={styles.petStatRow}>
+                <Text
+                  style={[
+                    styles.petStatLabel,
+                    isParentsMode && { fontSize: fs(11), minWidth: 84 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  🔥 대화 온기
+                </Text>
+                <View style={styles.petStatBarBg}>
+                  <View
+                    style={[
+                      styles.petStatBarFill,
+                      { width: `${familyWarmth}%`, backgroundColor: '#FF6B47' },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.petStatValText,
+                    { color: '#E11D48' },
+                    isParentsMode && { fontSize: fs(11), minWidth: 42 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {familyWarmth}%
+                </Text>
+              </View>
+
+              <View style={styles.petStatRow}>
+                <Text
+                  style={[
+                    styles.petStatLabel,
+                    isParentsMode && { fontSize: fs(11), minWidth: 84 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  🌱 다음 진화
+                </Text>
+                <View style={styles.petStatBarBg}>
+                  <View
+                    style={[
+                      styles.petStatBarFill,
+                      { width: `${expRatio}%`, backgroundColor: '#6366F1' },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.petStatValText,
+                    { color: '#4338CA' },
+                    isParentsMode && { fontSize: fs(11), minWidth: 42 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {expRatio}%
+                </Text>
+              </View>
+
+              <View style={styles.petRoutineBubble}>
+                <Text
+                  style={[
+                    styles.petRoutineText,
+                    isParentsMode && { fontSize: fs(11), lineHeight: fs(16) },
+                  ]}
+                  numberOfLines={isParentsMode ? 2 : 1}
+                >
+                  💬 {routineDialogue}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -646,7 +1280,14 @@ function HomeScreenComponent({
               borderColor: '#FFE8E0',
             }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#FF6B47', lineHeight: 17 }}>
+            <Text
+              style={{
+                fontSize: fs(12),
+                fontWeight: '700',
+                color: '#FF6B47',
+                lineHeight: fs(17),
+              }}
+            >
               📢 {noticeBannerText}
             </Text>
           </View>
@@ -665,14 +1306,26 @@ function HomeScreenComponent({
                 onPress={() => onNavigateScreen && onNavigateScreen('calendar')}
                 activeOpacity={0.7}
               >
-                <Text style={styles.dateText}>{todayFormattedKorean.toUpperCase()}</Text>
+                <Text
+                  style={[
+                    styles.dateText,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                >
+                  {todayFormattedKorean.toUpperCase()}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setNicknameModalVisible(true)}
                 activeOpacity={0.75}
                 style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap' }}
               >
-                <Text style={styles.greetingTitle}>
+                <Text
+                  style={[
+                    styles.greetingTitle,
+                    isParentsMode && { fontSize: fs(24), lineHeight: fs(31) },
+                  ]}
+                >
                   안녕하세요,{'\n'}
                   {familyTitle} 🏡
                 </Text>
@@ -700,7 +1353,14 @@ function HomeScreenComponent({
               activeOpacity={0.8}
             >
               <Text style={styles.pointsStar}>⭐</Text>
-              <Text style={styles.pointsText}>{points} pts</Text>
+              <Text
+                style={[
+                  styles.pointsText,
+                  isParentsMode && { fontSize: fs(14) },
+                ]}
+              >
+                {points} pts
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -736,7 +1396,12 @@ function HomeScreenComponent({
                     >
                       <UserAvatar avatar={member.avatar} size={28} />
                     </View>
-                    <Text style={styles.memberNameText}>
+                    <Text
+                      style={[
+                        styles.memberNameText,
+                        isParentsMode && { fontSize: fs(11) },
+                      ]}
+                    >
                       {member.name || member.role || '가족'} {isMe ? '(나)' : ''}
                     </Text>
                   </TouchableOpacity>
@@ -755,347 +1420,18 @@ function HomeScreenComponent({
           </View>
         </View>
 
-        {/* 🎁 런칭 기념 선착순 10가족 한정 포토북 교환 프로모션 배지 */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
-          <TouchableOpacity
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: '#FFF5F2',
-              borderWidth: 1,
-              borderColor: '#FFE8E0',
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-            }}
-            onPress={() => onNavigateScreen && onNavigateScreen('album')}
-            activeOpacity={0.85}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-              <View
-                style={{
-                  backgroundColor: '#FF6B47',
-                  borderRadius: 6,
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                  marginRight: 8,
-                }}
-              >
-                <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>
-                  선착순 10가족
-                </Text>
-              </View>
-              <Text
-                style={{ fontSize: 12, fontWeight: '700', color: '#1C1917', flex: 1 }}
-                numberOfLines={1}
-              >
-                가족 포인트 12,000P로 실물 양장본 무료 교환하기
-              </Text>
-            </View>
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: '800',
-                color: '#FF6B47',
-                marginLeft: 6,
-              }}
-            >
-              스튜디오 →
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 2. 📅 오늘의 일정 */}
-        <View style={styles.cardSection}>
-          <TouchableOpacity
-            style={[styles.dashboardCard, styles.scheduleCardTheme]}
-            onPress={() => onNavigateScreen && onNavigateScreen('calendar')}
-            activeOpacity={0.9}
-          >
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardHeaderLeftCol}>
-                <Text style={[styles.cardSubLabel, styles.scheduleSubLabel]}>
-                  오늘의 일정
-                </Text>
-                <Text style={styles.cardMainTitle}>{todayFormattedKorean}</Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.cardHeaderPillBtn}
-                onPress={() => onNavigateScreen && onNavigateScreen('calendar')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cardHeaderPillText}>전체 보기 →</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.cardDivider, styles.scheduleDivider]} />
-
-            <View style={styles.scheduleEventsList}>
-              {todayScheduleList.length > 0 ? (
-                todayScheduleList.map((evt, idx) => (
-                  <View key={evt.id || idx} style={styles.scheduleEventRow}>
-                    <View style={styles.scheduleEmojiBox}>
-                      <Text style={styles.scheduleEmojiText}>{evt.emoji}</Text>
-                    </View>
-                    <View style={styles.scheduleEventContent}>
-                      <Text style={styles.scheduleEventTitleText} numberOfLines={1}>
-                        {evt.title}
-                      </Text>
-                      <Text style={styles.scheduleEventMemberText}>{evt.member}</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.scheduleDot,
-                        { backgroundColor: evt.dotColor || '#34D399' },
-                      ]}
-                    />
-                  </View>
-                ))
-              ) : (
-                <View style={styles.scheduleEmptyRow}>
-                  <Text style={styles.scheduleEmptyEmoji}>🕊️</Text>
-                  <Text style={styles.scheduleEmptyText}>
-                    오늘 예정된 일정이 없어요
-                  </Text>
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* 2.5 💬 오늘의 스몰톡 즉시 답변 카드 (타이핑 상태 내부 격리) */}
-        <HomeSmallTalkCard
-          topicCategory={topicCategory}
-          topicTitle={topicTitle}
-          myResponse={myResponse}
-          answeredMembersCount={answeredMembersCount}
-          totalMembersCount={displayFamilyMembers.length}
-          allAnswered={allAnswered}
-          actorId={myId || currentUser}
-          onAddResponse={onAddResponse}
-          onNavigateSmallTalk={handleNavigateSmallTalk}
-        />
-
-        {/* 3. 오늘의 퀘스트 진행도 카드 */}
-        <View style={styles.cardSection}>
-          <TouchableOpacity
-            style={[styles.dashboardCard, styles.questCardTheme]}
-            onPress={handleNavigateSmallTalk}
-            activeOpacity={0.9}
-          >
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardHeaderLeftCol}>
-                <Text style={[styles.cardSubLabel, styles.questSubLabel]}>
-                  오늘 함께
-                </Text>
-                <View style={styles.questTitleRow}>
-                  <Text style={styles.cardMainTitle}>{completedCount}개 완료</Text>
-                  <Text style={styles.questTitleTotal}> / {totalQuests}개</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.cardHeaderPillBtn}
-                onPress={handleNavigateSmallTalk}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cardHeaderPillText}>전체 보기 →</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.cardDivider, styles.questDivider]} />
-
-            <View style={styles.progressBarTrack}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    width:
-                      totalQuests === 0
-                        ? '0%'
-                        : `${Math.max(
-                            4,
-                            Math.min(100, Math.round(progressRatio * 100))
-                          )}%`,
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.questMetaRow}>
-              <Text style={styles.questRemainingText}>
-                {totalQuests === 0
-                  ? '등록된 집안일이 없어요 🕊️'
-                  : remainingCount > 0
-                  ? `${remainingCount}개 남음`
-                  : '오늘 할 일 모두 완료!'}
-              </Text>
-              <Text style={styles.questPercentText}>
-                {totalQuests === 0 ? '0%' : `${Math.round(progressRatio * 100)}%`}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. 내 반려몽 (가족 대화 자율 성장 대시보드 카드) */}
-        <View style={styles.cardSection}>
-          <TouchableOpacity
-            style={[styles.dashboardCard, styles.petCardTheme]}
-            onPress={() => onNavigateScreen && onNavigateScreen('interior')}
-            activeOpacity={0.9}
-          >
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardHeaderLeftCol}>
-                <View style={styles.petSubLabelRow}>
-                  <Text style={[styles.cardSubLabel, styles.petSubLabel]}>
-                    우리 가족 반려몽
-                  </Text>
-                </View>
-                <View style={styles.petTitleRow}>
-                  <Text style={styles.cardMainTitle}>
-                    {activePetmong?.name || '우리 몽이'}
-                  </Text>
-                  <Text style={styles.petTitleSub}>
-                    {' '}
-                    · Lv.{petLevel} {stageShortName}
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.cardHeaderPillBtn}
-                onPress={() => onNavigateScreen && onNavigateScreen('interior')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cardHeaderPillText}>보러가기 →</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.cardDivider, styles.petDivider]} />
-
-            <View style={styles.petCardInnerRow}>
-              <View style={styles.petEmojiBox}>
-                {resolvedPetImageUrl ? (
-                  Platform.OS === 'web' ? (
-                    <img
-                      src={transparentAvatarUrl || resolvedPetImageUrl}
-                      alt={activePetmong?.name || '반려몽'}
-                      style={{
-                        width: 56,
-                        height: 56,
-                        objectFit: 'contain',
-                        display: 'block',
-                        pointerEvents: 'none',
-                        userSelect: 'none',
-                      }}
-                    />
-                  ) : (
-                    <Image
-                      source={{ uri: transparentAvatarUrl || resolvedPetImageUrl }}
-                      style={styles.petAvatarImage}
-                      resizeMode="contain"
-                    />
-                  )
-                ) : (
-                  <Text style={styles.petAvatarEmoji}>
-                    {activePetmong?.emoji || '😸'}
-                  </Text>
-                )}
-                {canHarvestFruit && (
-                  <View style={styles.petFruitBadge}>
-                    <Text style={styles.petFruitBadgeEmoji}>✨</Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.petInfoCol}>
-                <View style={styles.petStatRow}>
-                  <Text style={styles.petStatLabel} numberOfLines={1}>🔥 대화 온기</Text>
-                  <View style={styles.petStatBarBg}>
-                    <View
-                      style={[
-                        styles.petStatBarFill,
-                        { width: `${familyWarmth}%`, backgroundColor: '#FF6B47' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.petStatValText, { color: '#E11D48' }]} numberOfLines={1}>
-                    {familyWarmth}%
-                  </Text>
-                </View>
-
-                <View style={styles.petStatRow}>
-                  <Text style={styles.petStatLabel} numberOfLines={1}>🌱 다음 진화</Text>
-                  <View style={styles.petStatBarBg}>
-                    <View
-                      style={[
-                        styles.petStatBarFill,
-                        { width: `${expRatio}%`, backgroundColor: '#6366F1' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.petStatValText, { color: '#4338CA' }]} numberOfLines={1}>
-                    {expRatio}%
-                  </Text>
-                </View>
-
-                <View style={styles.petRoutineBubble}>
-                  <Text style={styles.petRoutineText} numberOfLines={1}>
-                    💬 {routineDialogue}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* 5. 우리 가족 앨범 티저 */}
-        <View style={styles.cardSection}>
-          <TouchableOpacity
-            style={[styles.dashboardCard, styles.albumCardTheme]}
-            onPress={() => onNavigateScreen && onNavigateScreen('album')}
-            activeOpacity={0.9}
-          >
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardHeaderLeftCol}>
-                <Text style={[styles.cardSubLabel, styles.albumSubLabel]}>
-                  우리 가족 앨범
-                </Text>
-                <Text style={styles.cardMainTitle}>소중한 추억 모아보기</Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.cardHeaderPillBtn}
-                onPress={() => onNavigateScreen && onNavigateScreen('album')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cardHeaderPillText}>앨범 보기 →</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.cardDivider, styles.albumDivider]} />
-
-            <View style={styles.albumInnerRow}>
-              <View style={styles.albumEmojiBox}>
-                <Text style={styles.albumEmojiText}>📸</Text>
-              </View>
-
-              <View style={styles.albumContentCol}>
-                <Text style={styles.albumTitleText} numberOfLines={1}>
-                  함께 나눈 일상 사진과 이야기
-                </Text>
-                <Text style={styles.albumSubText}>
-                  가족들과 나눈 따뜻한 순간들을 모아보세요
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </View>
+        {/* 개인별 홈 화면 모드 순서에 따라 5대 대시보드 섹션 동적 배치 */}
+        {sectionOrder.map((sectionKey) => renderHomeSection(sectionKey))}
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      {/* 첫 홈 진입 1회 맞춤 모드 선택 모달 */}
+      <HomeModeSelectModal
+        visible={homeModeModalVisible}
+        onSelectMode={handleSelectHomeMode}
+        onDismissDefault={handleDismissHomeModeModal}
+      />
 
       {/* 우리 가족 별칭(애칭) 설정 모달 */}
       <HomeNicknameModal

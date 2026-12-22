@@ -9,8 +9,9 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import { Send, Sparkles, X } from 'lucide-react-native';
-import { commonStyles } from '../../theme';
+import { Send, Sparkles, X, Smile, Heart, ChevronRight } from 'lucide-react-native';
+import { colors, commonStyles, MODAL_CARD_MAX_WIDTH } from '../../theme';
+import { scaleHomeFont, type HomeMode, type StoredHomeMode } from '../../utils/homeMode';
 import styles from './HomeStyles';
 
 export interface HomeSmallTalkCardProps {
@@ -21,6 +22,7 @@ export interface HomeSmallTalkCardProps {
   totalMembersCount: number;
   allAnswered: boolean;
   actorId: any;
+  homeMode?: StoredHomeMode | null;
   onAddResponse?: (textOrId: any, maybeText?: string) => Promise<any> | void;
   onNavigateSmallTalk: () => void;
 }
@@ -33,9 +35,12 @@ function HomeSmallTalkCardComponent({
   totalMembersCount,
   allAnswered,
   actorId,
+  homeMode = null,
   onAddResponse,
   onNavigateSmallTalk,
 }: HomeSmallTalkCardProps): React.ReactElement {
+  const isParentsMode = homeMode === 'parents';
+  const fs = (size: number) => scaleHomeFont(size, homeMode);
   // ⚡ 타이핑 상태를 HomeSmallTalkCard 내부에 격리하여 입력 시 홈 대시보드 전체 리렌더링 방지
   const [smallTalkInputText, setSmallTalkInputText] = useState('');
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
@@ -85,14 +90,34 @@ function HomeSmallTalkCardComponent({
         <View style={styles.cardHeaderRow}>
           <View style={styles.cardHeaderLeftCol}>
             <View style={styles.smallTalkBadgeRow}>
-              <Text style={[styles.cardSubLabel, styles.smallTalkSubLabel]}>
+              <Text
+                style={[
+                  styles.cardSubLabel,
+                  styles.smallTalkSubLabel,
+                  isParentsMode && { fontSize: fs(12) },
+                ]}
+              >
                 오늘의 스몰톡
               </Text>
               <View style={styles.smallTalkPointsPill}>
-                <Text style={styles.smallTalkPointsPillText}>+5 P</Text>
+                <Text
+                  style={[
+                    styles.smallTalkPointsPillText,
+                    isParentsMode && { fontSize: fs(10) },
+                  ]}
+                >
+                  +5 P
+                </Text>
               </View>
             </View>
-            <Text style={styles.smallTalkCategoryText}>{topicCategory}</Text>
+            <Text
+              style={[
+                styles.smallTalkCategoryText,
+                isParentsMode && { fontSize: fs(12) },
+              ]}
+            >
+              {topicCategory}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -100,7 +125,14 @@ function HomeSmallTalkCardComponent({
             onPress={onNavigateSmallTalk}
             activeOpacity={0.7}
           >
-            <Text style={styles.cardHeaderPillText}>전체 보기 →</Text>
+            <Text
+              style={[
+                styles.cardHeaderPillText,
+                isParentsMode && { fontSize: fs(12) },
+              ]}
+            >
+              전체 보기 →
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -110,7 +142,14 @@ function HomeSmallTalkCardComponent({
           activeOpacity={0.85}
           style={styles.smallTalkQuestionBox}
         >
-          <Text style={styles.smallTalkQuestionText}>{topicTitle}</Text>
+          <Text
+            style={[
+              styles.smallTalkQuestionText,
+              isParentsMode && { fontSize: fs(16), lineHeight: fs(23) },
+            ]}
+          >
+            {topicTitle}
+          </Text>
         </TouchableOpacity>
 
         {/* 카드 구분선 */}
@@ -122,7 +161,13 @@ function HomeSmallTalkCardComponent({
             <View style={styles.myAnswerHeaderRow}>
               <View style={styles.myAnswerBadge}>
                 <Text style={styles.myAnswerCheckIcon}>✓</Text>
-                <Text style={styles.myAnswerBadgeText} numberOfLines={1}>
+                <Text
+                  style={[
+                    styles.myAnswerBadgeText,
+                    isParentsMode && { fontSize: fs(11) },
+                  ]}
+                  numberOfLines={1}
+                >
                   내 답변 완료 (+5P 적립됨)
                 </Text>
               </View>
@@ -132,17 +177,34 @@ function HomeSmallTalkCardComponent({
                 activeOpacity={0.7}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
-                <Text style={styles.myAnswerEditBtn} numberOfLines={1}>수정 ✍️</Text>
+                <Text
+                  style={[
+                    styles.myAnswerEditBtn,
+                    isParentsMode && { fontSize: fs(12) },
+                  ]}
+                  numberOfLines={1}
+                >
+                  수정 ✍️
+                </Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.myAnswerContentText} numberOfLines={2}>
+            <Text
+              style={[
+                styles.myAnswerContentText,
+                isParentsMode && { fontSize: fs(14), lineHeight: fs(20) },
+              ]}
+              numberOfLines={2}
+            >
               "{myResponse}"
             </Text>
           </View>
         ) : (
           <View style={styles.quickAnswerInputContainer}>
             <TextInput
-              style={styles.quickAnswerInput}
+              style={[
+                styles.quickAnswerInput,
+                isParentsMode && { fontSize: fs(13.5), paddingVertical: 10 },
+              ]}
               placeholder="답변을 남겨보세요... (+5P)"
               placeholderTextColor="#A8A29E"
               value={smallTalkInputText}
@@ -154,6 +216,7 @@ function HomeSmallTalkCardComponent({
             <TouchableOpacity
               style={[
                 styles.quickAnswerSubmitBtn,
+                isParentsMode && { paddingHorizontal: 14, paddingVertical: 10 },
                 (!smallTalkInputText.trim() || isSubmittingAnswer) &&
                   styles.quickAnswerSubmitBtnDisabled,
               ]}
@@ -161,22 +224,44 @@ function HomeSmallTalkCardComponent({
               disabled={!smallTalkInputText.trim() || isSubmittingAnswer}
               activeOpacity={0.85}
             >
-              <Send size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text style={styles.quickAnswerSubmitBtnText}>등록</Text>
+              <Send size={isParentsMode ? 16 : 14} color="#FFFFFF" style={{ marginRight: 4 }} />
+              <Text
+                style={[
+                  styles.quickAnswerSubmitBtnText,
+                  isParentsMode && { fontSize: fs(12.5) },
+                ]}
+              >
+                등록
+              </Text>
             </TouchableOpacity>
           </View>
         )}
 
         {/* 하단 가족 참여 진행 현황 */}
-        <View style={styles.smallTalkFooterRow}>
-          <Text style={styles.smallTalkParticipationText}>
+        <View
+          style={[
+            styles.smallTalkFooterRow,
+            isParentsMode && { flexWrap: 'wrap', gap: 4 },
+          ]}
+        >
+          <Text
+            style={[
+              styles.smallTalkParticipationText,
+              isParentsMode && { fontSize: fs(11.5) },
+            ]}
+          >
             가족 참여:{' '}
             <Text style={{ fontWeight: '800', color: '#1C1917' }}>
               {answeredMembersCount}명
             </Text>{' '}
             / {totalMembersCount}명
           </Text>
-          <Text style={styles.smallTalkBonusHint}>
+          <Text
+            style={[
+              styles.smallTalkBonusHint,
+              isParentsMode && { fontSize: fs(11) },
+            ]}
+          >
             {allAnswered
               ? '🎉 전원 완료 (+30P 보너스 달성!)'
               : '모두 참여 시 +30 P 보너스 🎁'}
@@ -351,3 +436,225 @@ function HomeNicknameModalComponent({
 }
 
 export const HomeNicknameModal = React.memo(HomeNicknameModalComponent);
+
+export interface HomeModeSelectModalProps {
+  visible: boolean;
+  onSelectMode: (mode: HomeMode) => void;
+  onDismissDefault: () => void;
+}
+
+function HomeModeSelectModalComponent({
+  visible,
+  onSelectMode,
+  onDismissDefault,
+}: HomeModeSelectModalProps): React.ReactElement {
+  return (
+    <Modal
+      animationType="fade"
+      transparent={true}
+      visible={visible}
+      onRequestClose={onDismissDefault}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.overlay,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: 20,
+        }}
+      >
+        <View
+          style={{
+            width: '100%',
+            maxWidth: MODAL_CARD_MAX_WIDTH,
+            backgroundColor: colors.card,
+            borderRadius: 24,
+            padding: 22,
+            borderWidth: 1,
+            borderColor: colors.border,
+            shadowColor: colors.text.primary,
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.12,
+            shadowRadius: 16,
+            elevation: 6,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: 8,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 12,
+                backgroundColor: colors.primaryLight,
+                borderWidth: 1,
+                borderColor: colors.primaryBorder,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Sparkles size={18} color={colors.primary} />
+            </View>
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 18,
+                fontWeight: '800',
+                color: colors.text.primary,
+                letterSpacing: -0.3,
+              }}
+            >
+              주로 누구와 함께 사용하시나요?
+            </Text>
+          </View>
+
+          <Text
+            style={{
+              fontSize: 13,
+              color: colors.text.secondary,
+              lineHeight: 19,
+              marginBottom: 16,
+            }}
+          >
+            내 계정에 맞춰 홈 화면 카드 순서와 글씨 크기를 맞춤 구성해 드려요.
+            가족 탭에서 언제든 바꿀 수 있어요.
+          </Text>
+
+          {/* 선택지 1: 아이와 함께 */}
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.background,
+              borderRadius: 18,
+              padding: 15,
+              borderWidth: 1.5,
+              borderColor: colors.primaryBorder,
+              marginBottom: 10,
+            }}
+            onPress={() => onSelectMode('kids')}
+            activeOpacity={0.85}
+          >
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 14,
+                backgroundColor: colors.primaryLight,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Smile size={22} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '800',
+                  color: colors.text.primary,
+                  marginBottom: 3,
+                }}
+              >
+                아이와 함께 (놀이 · 칭찬판)
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: colors.text.secondary,
+                  lineHeight: 17,
+                }}
+              >
+                반려몽 · 오늘의 집안일 · 스몰톡 · 일정 · 포토북 순
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.primary} />
+          </TouchableOpacity>
+
+          {/* 선택지 2: 부모님과 함께 */}
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.background,
+              borderRadius: 18,
+              padding: 15,
+              borderWidth: 1.5,
+              borderColor: colors.borderDark,
+              marginBottom: 16,
+            }}
+            onPress={() => onSelectMode('parents')}
+            activeOpacity={0.85}
+          >
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 14,
+                backgroundColor: colors.pointLight,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Heart size={22} color={colors.pointDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '800',
+                  color: colors.text.primary,
+                  marginBottom: 3,
+                }}
+              >
+                부모님과 함께 (안부 · 추억 · 큰 글씨)
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: colors.text.secondary,
+                  lineHeight: 17,
+                }}
+              >
+                오늘의 스몰톡 · 포토북 · 일정 우선 + 큰 글씨 가독성
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.pointDark} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{
+              paddingVertical: 12,
+              borderRadius: 14,
+              alignItems: 'center',
+              backgroundColor: colors.divider,
+            }}
+            onPress={onDismissDefault}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: colors.text.secondary,
+              }}
+            >
+              나중에 설정하기(기본값 유지)
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export const HomeModeSelectModal = React.memo(HomeModeSelectModalComponent);

@@ -373,6 +373,87 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 14,
   },
+  homeModeSettingCard: {
+    backgroundColor: '#FAF8F3',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#F5F0E8',
+    padding: 13,
+    marginBottom: 12,
+  },
+  homeModeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  homeModeHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  homeModeHeaderTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1C1917',
+  },
+  homeModeCurrentBadge: {
+    backgroundColor: '#FFF5F2',
+    borderWidth: 1,
+    borderColor: '#FFE8E0',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  homeModeCurrentBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#FF6B47',
+  },
+  homeModeDescText: {
+    fontSize: 11,
+    color: '#78716C',
+    lineHeight: 16,
+    marginBottom: 10,
+  },
+  homeModeToggleRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  homeModeToggleBtn: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#F5F0E8',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  homeModeToggleBtnActive: {
+    backgroundColor: '#FFF5F2',
+    borderColor: '#FF6B47',
+  },
+  homeModeToggleTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 3,
+  },
+  homeModeToggleTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#44403C',
+  },
+  homeModeToggleTitleActive: {
+    color: '#FF6B47',
+  },
+  homeModeToggleSub: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#A8A29E',
+  },
+  homeModeToggleSubActive: {
+    color: '#78716C',
+  },
   accountPolicyRow: {
     flexDirection: 'row',
     alignItems: 'center',

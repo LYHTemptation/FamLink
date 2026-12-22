@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,11 +10,13 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, isSupabaseReady } from '../lib/supabase';
-import { User, Lock, Mail, Heart, ArrowRight, ShieldAlert, Sparkles, Check } from 'lucide-react-native';
+import { User, Lock, Mail, Heart, ArrowRight, ShieldAlert, Sparkles, Check, Link2 } from 'lucide-react-native';
 import { colors, typography } from '../theme';
+import { extractInviteCodeFromUrl } from '../utils/inviteLink';
 
 const ROLE_PRESETS = [
   { label: '엄마', avatar: '👩‍🦰', color: '#FF6B47' },
@@ -118,8 +120,65 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
   const [selectedColor, setSelectedColor] = useState('#FF6B47');
   const [familyOption, setFamilyOption] = useState('create'); // 'create' or 'join'
   const [familyCode, setFamilyCode] = useState('');
+  const [inviteAutoFilledCode, setInviteAutoFilledCode] = useState<string | null>(null);
   const [logoTapCount, setLogoTapCount] = useState(0);
   const [showReviewerQuickLogin, setShowReviewerQuickLogin] = useState(false);
+
+  const applyInviteFromUrl = useCallback((urlOrSearch?: string | null) => {
+    const detected = extractInviteCodeFromUrl(urlOrSearch);
+    if (!detected) return false;
+    setIsLogin(false);
+    setFamilyOption('join');
+    setFamilyCode(detected);
+    setInviteAutoFilledCode(detected);
+    return true;
+  }, []);
+
+  // 웹 쿼리(?invite= / ?code=) 및 네이티브 딥링크(Linking.getInitialURL / addEventListener) 자동 감지
+  useEffect(() => {
+    let isMounted = true;
+
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.location) {
+        const currentUrl = window.location.href || window.location.search || '';
+        applyInviteFromUrl(currentUrl);
+
+        const handleWebUrlChange = () => {
+          if (!isMounted || typeof window === 'undefined' || !window.location) return;
+          applyInviteFromUrl(window.location.href || window.location.search || '');
+        };
+        window.addEventListener('popstate', handleWebUrlChange);
+        window.addEventListener('hashchange', handleWebUrlChange);
+        return () => {
+          isMounted = false;
+          window.removeEventListener('popstate', handleWebUrlChange);
+          window.removeEventListener('hashchange', handleWebUrlChange);
+        };
+      }
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    Linking.getInitialURL()
+      .then((initialUrl) => {
+        if (isMounted && initialUrl) {
+          applyInviteFromUrl(initialUrl);
+        }
+      })
+      .catch(() => {});
+
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (isMounted && url) {
+        applyInviteFromUrl(url);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription?.remove?.();
+    };
+  }, [applyInviteFromUrl]);
 
   const handleLogoSecretTap = () => {
     const next = logoTapCount + 1;
@@ -141,6 +200,7 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
     setSelectedColor('#FF6B47');
     setFamilyOption('create');
     setFamilyCode('');
+    setInviteAutoFilledCode(null);
   };
 
   const handleToggleAuthMode = () => {
@@ -429,6 +489,23 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
           </View>
         )}
 
+        {/* Invite Deep Link Auto-fill Notice Badge */}
+        {inviteAutoFilledCode && !isLogin && familyOption === 'join' && (
+          <View style={styles.inviteAutoFillBanner}>
+            <View style={styles.inviteAutoFillIconWrap}>
+              <Link2 size={15} color={colors.primary} />
+            </View>
+            <View style={styles.inviteAutoFillTextCol}>
+              <Text style={styles.inviteAutoFillTitle}>
+                초대 링크로 가족 코드가 자동 입력되었어요
+              </Text>
+              <Text style={styles.inviteAutoFillSub}>
+                연결될 가족 코드: {inviteAutoFilledCode}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Form Container */}
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>{isLogin ? '가족방 로그인' : '가족방 가입하기'}</Text>
@@ -568,7 +645,15 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
                     placeholder="가족 코드 입력 (예: FAM-X891)"
                     placeholderTextColor="#AEAEB2"
                     value={familyCode}
-                    onChangeText={setFamilyCode}
+                    onChangeText={(text) => {
+                      setFamilyCode(text);
+                      if (
+                        inviteAutoFilledCode &&
+                        text.trim().toUpperCase() !== inviteAutoFilledCode
+                      ) {
+                        setInviteAutoFilledCode(null);
+                      }
+                    }}
                     autoCapitalize="characters"
                   />
                 </View>
@@ -684,6 +769,43 @@ const styles = StyleSheet.create({
     color: '#A04000',
     lineHeight: 14,
     fontWeight: '600',
+  },
+  inviteAutoFillBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    marginBottom: 14,
+  },
+  inviteAutoFillIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  inviteAutoFillTextCol: {
+    flex: 1,
+  },
+  inviteAutoFillTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    lineHeight: 17,
+  },
+  inviteAutoFillSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.text.secondary,
+    marginTop: 2,
   },
   formCard: {
     backgroundColor: '#FFFFFF',

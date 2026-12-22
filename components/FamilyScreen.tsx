@@ -5,6 +5,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
@@ -20,6 +21,8 @@ import {
   FileText,
   Gift,
   MessageSquare,
+  SlidersHorizontal,
+  Smile,
 } from 'lucide-react-native';
 import {
   MoodIcon,
@@ -35,6 +38,18 @@ import {
   FamilyProfileEditModal,
   FamilyFeedbackModal,
 } from './family/FamilyModals';
+import { colors } from '../theme';
+import {
+  getHomeModeLabel,
+  getHomeModeStorageKey,
+  normalizeHomeModeUserId,
+  notifyHomeModeChanged,
+  parseStoredHomeMode,
+  subscribeHomeModeChanges,
+  type HomeMode,
+  type StoredHomeMode,
+} from '../utils/homeMode';
+import { buildFamilyInviteMessage, normalizeFamilyInviteCode } from '../utils/inviteLink';
 import type { FamilyMember, UserProfile } from '../types/domain';
 
 const FAMILY_MEMBERS_STATIC: Record<
@@ -85,6 +100,51 @@ function FamilyScreen({
   const familyKey =
     currentUserProfile?.family_id || familyCode || 'default-family';
   const feedbackStorageKey = `@famlink_feedback_reward_1000p_${familyKey}`;
+
+  // 개인별 홈 화면 모드 설정 ('kids' | 'parents' | 'default')
+  const homeModeUserId = useMemo(
+    () => normalizeHomeModeUserId(currentUserProfile?.id || currentUserProfile?.role || null),
+    [currentUserProfile?.id, currentUserProfile?.role]
+  );
+  const homeModeStorageKey = useMemo(
+    () => getHomeModeStorageKey(homeModeUserId),
+    [homeModeUserId]
+  );
+  const [homeMode, setHomeMode] = useState<StoredHomeMode>('default');
+
+  useEffect(() => {
+    let isMounted = true;
+    let hasNewerModeUpdate = false;
+
+    const unsubscribe = subscribeHomeModeChanges((changedUserId, nextMode) => {
+      if (isMounted && changedUserId === homeModeUserId) {
+        hasNewerModeUpdate = true;
+        setHomeMode(nextMode);
+      }
+    });
+
+    AsyncStorage.getItem(homeModeStorageKey)
+      .then((saved) => {
+        if (!isMounted || hasNewerModeUpdate) return;
+        const parsed = parseStoredHomeMode(saved);
+        setHomeMode(parsed || 'default');
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [homeModeStorageKey, homeModeUserId]);
+
+  const handleChangeHomeMode = useCallback(
+    (nextMode: HomeMode) => {
+      setHomeMode(nextMode);
+      AsyncStorage.setItem(homeModeStorageKey, nextMode).catch(() => {});
+      notifyHomeModeChanged(homeModeUserId, nextMode);
+    },
+    [homeModeStorageKey, homeModeUserId]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -199,11 +259,23 @@ function FamilyScreen({
       );
       return;
     }
-    const inviteMsg = `[FamLink] 우리 가족만의 소통 공간에 당신을 초대합니다! ❤️\n\n앱을 설치하고 가입하실 때 아래 가족 코드를 입력하시면 같이 채팅과 일정을 공유할 수 있어요.\n\n가족 코드: ${familyCode}`;
+    const validCode = normalizeFamilyInviteCode(familyCode);
+    if (!validCode) {
+      Alert.alert(
+        '안내',
+        '가족 코드를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.'
+      );
+      return;
+    }
+    const webOrigin =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? window.location?.origin
+        : undefined;
+    const { message: inviteMsg } = buildFamilyInviteMessage(validCode, webOrigin);
     await Clipboard.setStringAsync(inviteMsg);
     Alert.alert(
-      '초대문구 복사',
-      '초대 메시지가 복사되었습니다. 카카오톡이나 메시지로 가족에게 전송해 보세요!'
+      '초대 링크 복사 완료',
+      '초대 링크와 가족 코드가 함께 복사되었습니다. 카카오톡이나 메시지로 가족에게 보내면 원탭으로 자동 입력돼요!'
     );
   }, [isFamilyFull, familyCode]);
 
@@ -496,6 +568,102 @@ function FamilyScreen({
               <Edit3 size={13} color="#FF6B47" style={{ marginRight: 4 }} />
               <Text style={styles.accountEditBtnText}>프로필 수정</Text>
             </TouchableOpacity>
+          </View>
+
+          {/* 개인별 홈 화면 모드 (아이와 함께 / 부모님과 함께) 즉시 전환 설정 */}
+          <View style={styles.homeModeSettingCard}>
+            <View style={styles.homeModeHeaderRow}>
+              <View style={styles.homeModeHeaderLeft}>
+                <SlidersHorizontal
+                  size={14}
+                  color={colors.primary}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={styles.homeModeHeaderTitle}>홈 화면 모드</Text>
+              </View>
+              <View style={styles.homeModeCurrentBadge}>
+                <Text style={styles.homeModeCurrentBadgeText}>
+                  {getHomeModeLabel(homeMode)}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.homeModeDescText}>
+              같은 가족방에서도 내 계정에만 적용되는 홈 순서와 글씨 크기를 선택할 수 있어요.
+            </Text>
+
+            <View style={styles.homeModeToggleRow}>
+              <TouchableOpacity
+                style={[
+                  styles.homeModeToggleBtn,
+                  homeMode === 'kids' && styles.homeModeToggleBtnActive,
+                ]}
+                onPress={() => handleChangeHomeMode('kids')}
+                activeOpacity={0.85}
+              >
+                <View style={styles.homeModeToggleTopRow}>
+                  <Smile
+                    size={15}
+                    color={
+                      homeMode === 'kids'
+                        ? colors.primary
+                        : colors.text.secondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.homeModeToggleTitle,
+                      homeMode === 'kids' && styles.homeModeToggleTitleActive,
+                    ]}
+                  >
+                    아이와 함께
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.homeModeToggleSub,
+                    homeMode === 'kids' && styles.homeModeToggleSubActive,
+                  ]}
+                >
+                  놀이 · 칭찬판 우선
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.homeModeToggleBtn,
+                  homeMode === 'parents' && styles.homeModeToggleBtnActive,
+                ]}
+                onPress={() => handleChangeHomeMode('parents')}
+                activeOpacity={0.85}
+              >
+                <View style={styles.homeModeToggleTopRow}>
+                  <Heart
+                    size={15}
+                    color={
+                      homeMode === 'parents'
+                        ? colors.primary
+                        : colors.text.secondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.homeModeToggleTitle,
+                      homeMode === 'parents' && styles.homeModeToggleTitleActive,
+                    ]}
+                  >
+                    부모님과 함께
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.homeModeToggleSub,
+                    homeMode === 'parents' && styles.homeModeToggleSubActive,
+                  ]}
+                >
+                  안부 · 추억 · 큰 글씨
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <View style={styles.accountPolicyBox}>
