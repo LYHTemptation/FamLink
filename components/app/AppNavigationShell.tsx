@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Trophy, RotateCcw, Users } from 'lucide-react-native';
+import { Trophy, RotateCcw } from 'lucide-react-native';
 import {
   TabHomeIcon,
   TabQuestIcon,
@@ -94,6 +94,7 @@ export interface AppTopNavbarProps {
   profileName?: string;
   userId?: string | null;
   currentScreen?: string;
+  onPressLogo?: () => void;
   onPressProfile: () => void;
 }
 
@@ -104,6 +105,7 @@ export function AppTopNavbar({
   profileName,
   userId,
   currentScreen,
+  onPressLogo,
   onPressProfile,
 }: AppTopNavbarProps): React.ReactElement {
   const resolvedUserId = userId ?? activeMember?.id ?? activeMember?.role ?? null;
@@ -116,11 +118,18 @@ export function AppTopNavbar({
 
   return (
     <View style={[styles.topNavbar, isParentsMode && styles.topNavbarParents]}>
-      <View style={styles.logoRow}>
+      <TouchableOpacity
+        style={styles.logoRow}
+        onPress={onPressLogo}
+        disabled={!onPressLogo}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="FamLink 홈으로 이동"
+      >
         <Text style={[styles.logoText, isParentsMode && { fontSize: 22 }]}>
           FamLink
         </Text>
-      </View>
+      </TouchableOpacity>
 
       <View style={styles.topRightControls}>
         <View style={styles.pointIndicator}>
@@ -164,27 +173,6 @@ export function AppTopNavbar({
           >
             {displayName}
           </Text>
-          <View
-            style={[
-              styles.familyMenuBadge,
-              isFamilyActive && styles.familyMenuBadgeActive,
-            ]}
-          >
-            <Users
-              size={isParentsMode ? 12 : 11}
-              color={isFamilyActive ? colors.text.inverse : colors.primaryText}
-              style={{ marginRight: 2 }}
-            />
-            <Text
-              style={[
-                styles.familyMenuBadgeText,
-                isFamilyActive && styles.familyMenuBadgeTextActive,
-                isParentsMode && { fontSize: 13 },
-              ]}
-            >
-              내 가족
-            </Text>
-          </View>
         </TouchableOpacity>
       </View>
     </View>

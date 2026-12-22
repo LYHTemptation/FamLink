@@ -10,7 +10,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Users,
   Heart,
   Award,
@@ -300,12 +300,12 @@ function FamilyScreen({
             <TouchableOpacity
               style={styles.backHomeBtn}
               onPress={() => onNavigateScreen && onNavigateScreen('home')}
-              activeOpacity={0.75}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel="홈으로 돌아가기"
             >
-              <ArrowLeft size={15} color={colors.text.primary} style={{ marginRight: 3 }} />
-              <Text style={styles.backHomeBtnText}>홈</Text>
+              <ChevronLeft size={22} color={colors.text.primary} />
             </TouchableOpacity>
             <Text style={styles.subHeaderTitle}>내 가족</Text>
             {isFamilyFull && (

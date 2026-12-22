@@ -107,8 +107,9 @@ test('Parents mode hero emphasis, conditional promo banner, and minimum readable
   const familyStylesSrc = fs.readFileSync(path.join(ROOT, 'components/family/FamilyStyles.ts'), 'utf8');
   const appStylesSrc = fs.readFileSync(path.join(ROOT, 'components/app/AppStyles.ts'), 'utf8');
 
-  // Conditional promo banner & parents hero card
-  assert.equal(homeSrc.includes('shouldShowPhotobookPromoBanner'), true);
+  // Redundant photobook promo banner removed & parents hero card preserved
+  assert.equal(homeSrc.includes('선착순 10가족'), false);
+  assert.equal(homeSrc.includes('가족 포인트 12,000P로 실물 양장본'), false);
   assert.equal(homeSubSrc.includes('smallTalkHomeCardParentsHero'), true);
   assert.equal(homeSubSrc.includes('오늘 안부 한 줄'), true);
 

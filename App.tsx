@@ -219,6 +219,7 @@ export default function App() {
           profileName={auth.profile.name}
           userId={homeModeUserId}
           currentScreen={currentScreen}
+          onPressLogo={handleResetToHome}
           onPressProfile={handleNavigateFamily}
         />
 

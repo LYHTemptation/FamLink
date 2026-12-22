@@ -37,7 +37,6 @@ import {
   notifyHomeModeChanged,
   parseStoredHomeMode,
   scaleHomeFont,
-  shouldShowPhotobookPromoBanner,
   subscribeHomeModeChanges,
   type HomeMode,
   type HomeSectionKey,
@@ -723,86 +722,12 @@ function HomeScreenComponent({
     [homeMode]
   );
 
-  const showPhotobookPromo = shouldShowPhotobookPromoBanner(
-    points,
-    displayFamilyMembers.length
-  );
-
   const renderHomeSection = (sectionKey: HomeSectionKey) => {
     if (sectionKey === 'photobook') {
       return (
         <View key="photobook">
-          {/* 🎁 런칭 기념 선착순 10가족 한정 포토북 교환 프로모션 배지 (1,000P+ 또는 2인+ 가족에게만 노출) */}
-          {showPhotobookPromo && (
-            <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
-              <TouchableOpacity
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  backgroundColor: '#FFF5F2',
-                  borderWidth: 1,
-                  borderColor: '#FFE8E0',
-                  borderRadius: 14,
-                  paddingHorizontal: 14,
-                  paddingVertical: isParentsMode ? 12 : 10,
-                }}
-                onPress={() => onNavigateScreen && onNavigateScreen('album')}
-                activeOpacity={0.85}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  <View
-                    style={{
-                      backgroundColor: colors.primaryCta,
-                      borderRadius: 6,
-                      paddingHorizontal: 7,
-                      paddingVertical: 2,
-                      marginRight: 8,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: fs(12),
-                        fontWeight: '800',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      선착순 10가족
-                    </Text>
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: fs(12.5),
-                      fontWeight: '700',
-                      color: '#1C1917',
-                      flex: 1,
-                    }}
-                    numberOfLines={isParentsMode ? 2 : 1}
-                  >
-                    가족 포인트 12,000P로 실물 양장본 무료 교환하기
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    fontSize: fs(12),
-                    fontWeight: '800',
-                    color: colors.primaryText,
-                    marginLeft: 6,
-                  }}
-                >
-                  스튜디오 →
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
           {/* 우리 가족 앨범 / 추억 티저 */}
-          <View
-            style={[
-              styles.cardSection,
-              { marginTop: showPhotobookPromo ? 12 : 18 },
-            ]}
-          >
+          <View style={[styles.cardSection, { marginTop: 18 }]}>
             <TouchableOpacity
               style={[styles.dashboardCard, styles.albumCardTheme]}
               onPress={() => onNavigateScreen && onNavigateScreen('album')}

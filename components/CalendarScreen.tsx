@@ -7,7 +7,6 @@ import {
   Alert,
 } from 'react-native';
 import {
-  ArrowLeft,
   Plus,
   Clock,
   Trash2,
@@ -399,25 +398,24 @@ function CalendarScreenComponent({
           <View style={[styles.blobCircle, styles.blobMint]} />
           <View style={[styles.blobRect, styles.blobLavender]} />
 
-          <View style={styles.backNavRow}>
-            <TouchableOpacity
-              style={styles.backHomeBtn}
-              onPress={() => onNavigateScreen && onNavigateScreen('home')}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel="홈으로 돌아가기"
-            >
-              <ArrowLeft size={15} color={colors.text.primary} style={{ marginRight: 4 }} />
-              <Text style={styles.backHomeBtnText}>홈</Text>
-            </TouchableOpacity>
-          </View>
-
           <View style={styles.headerTopRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.headerDateBadge}>
                 {todayFormattedKorean.toUpperCase()}
               </Text>
-              <Text style={styles.headerMainTitle}>가족 캘린더 📅</Text>
+              <View style={styles.headerTitleInlineRow}>
+                <TouchableOpacity
+                  style={styles.backHomeBtn}
+                  onPress={() => onNavigateScreen && onNavigateScreen('home')}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="홈으로 돌아가기"
+                >
+                  <ChevronLeft size={22} color={colors.text.primary} />
+                </TouchableOpacity>
+                <Text style={styles.headerMainTitle}>가족 캘린더 📅</Text>
+              </View>
             </View>
 
             <TouchableOpacity

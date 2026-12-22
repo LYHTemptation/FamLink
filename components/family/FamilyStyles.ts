@@ -27,19 +27,11 @@ export const styles = StyleSheet.create({
     gap: 8,
   },
   backHomeBtn: {
-    flexDirection: 'row',
+    padding: 4,
+    marginLeft: -6,
+    marginRight: 2,
+    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.borderDark,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  backHomeBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text.primary,
   },
   subHeaderTitle: {
     fontSize: 20,

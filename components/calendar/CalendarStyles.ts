@@ -63,26 +63,16 @@ export default StyleSheet.create({
     backgroundColor: '#DDA0DD',
     opacity: 0.18,
   },
-  backNavRow: {
+  headerTitleInlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
-    zIndex: 2,
   },
   backHomeBtn: {
-    flexDirection: 'row',
+    padding: 4,
+    marginLeft: -8,
+    marginRight: 2,
+    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.borderDark,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  backHomeBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text.primary,
   },
   headerTopRow: {
     flexDirection: 'row',
