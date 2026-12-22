@@ -268,11 +268,19 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '800',
   },
+  // Top Floating Badges Row (귓속말 · 대화 온기 열매 비겹침 컨테이너)
+  petFloatingBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 8,
+    zIndex: 60,
+  },
   // Warmth Fruit Bead
   warmthFruitAnchor: {
-    position: 'absolute',
-    top: -46,
-    right: -24,
+    flexShrink: 0,
     zIndex: 50,
   },
   warmthFruitGlow: {
@@ -302,8 +310,7 @@ const styles = StyleSheet.create({
   },
   // Whisper Badge
   whisperDeliveryBadge: {
-    position: 'absolute',
-    top: -55,
+    flexShrink: 0,
     zIndex: 60,
   },
   whisperDeliveryInner: {

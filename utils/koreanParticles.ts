@@ -1,4 +1,4 @@
-export type KoreanParticleType = '을/를' | '이/가' | '은/는' | '과/와' | '으로/로';
+export type KoreanParticleType = '을/를' | '이/가' | '은/는' | '과/와' | '으로/로' | '이의/의';
 
 const HANGUL_START = 0xac00;
 const HANGUL_END = 0xd7a3;
@@ -76,6 +76,8 @@ export function getKoreanParticle(word: string, type: KoreanParticleType): strin
       return hasBatchim ? '과' : '와';
     case '으로/로':
       return hasBatchim && !isRieul ? '으로' : '로';
+    case '이의/의':
+      return hasBatchim ? '이의' : '의';
     default:
       return '';
   }

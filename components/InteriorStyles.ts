@@ -1443,6 +1443,7 @@ const styles = StyleSheet.create({
   },
   familyRoomBadgeContainer: {
     flexShrink: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   familyPetmongPill: {
@@ -1455,11 +1456,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FECDD3',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   familyPetmongPillText: {
     fontSize: 12,
     fontWeight: '800',
     color: '#E11D48',
+    flexShrink: 1,
+    maxWidth: 88,
   },
   petLevelTag: {
     backgroundColor: '#FF4D6D',
@@ -1467,6 +1471,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 6,
     marginLeft: 5,
+    flexShrink: 0,
   },
   petLevelTagText: {
     fontSize: 9.5,
@@ -1554,6 +1559,7 @@ const styles = StyleSheet.create({
   topActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 6,
   },
   topActionIconBtn: {

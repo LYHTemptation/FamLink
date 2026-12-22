@@ -1007,51 +1007,54 @@ function PetmongGameEngine({
               },
             ]}
           >
-            {/* Secret Whisper Courier Badge */}
-            {unreadWhispers && unreadWhispers.length > 0 && (
-              <TouchableOpacity
-                style={styles.whisperDeliveryBadge}
-                onPress={() => onOpenWhisper?.(unreadWhispers[0])}
-                activeOpacity={0.85}
-              >
-                <Animated.View
-                  style={[
-                    styles.whisperDeliveryInner,
-                    { transform: [{ translateY: whisperBobAnim }] },
-                  ]}
-                >
-                  <View style={styles.whisperLetterPill}>
-                    <Text style={{ fontSize: 15, marginRight: 4 }}>💌</Text>
-                    <Text style={styles.whisperDeliveryTitle}>
-                      비밀 귓속말 ({unreadWhispers.length})
-                    </Text>
-                  </View>
-                  <Text style={styles.whisperDeliveryHint}>
-                    탭해서 편지 열기 🤫
-                  </Text>
-                </Animated.View>
-              </TouchableOpacity>
-            )}
+            {/* Top Floating Badges Row (비밀 귓속말 & 대화 온기 열매 — 말풍선/서로 겹침 방지) */}
+            {((unreadWhispers && unreadWhispers.length > 0) || canHarvestFruit) && (
+              <View style={styles.petFloatingBadgesRow}>
+                {unreadWhispers && unreadWhispers.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.whisperDeliveryBadge}
+                    onPress={() => onOpenWhisper?.(unreadWhispers[0])}
+                    activeOpacity={0.85}
+                  >
+                    <Animated.View
+                      style={[
+                        styles.whisperDeliveryInner,
+                        { transform: [{ translateY: whisperBobAnim }] },
+                      ]}
+                    >
+                      <View style={styles.whisperLetterPill}>
+                        <Text style={{ fontSize: 14, marginRight: 4 }}>💌</Text>
+                        <Text style={styles.whisperDeliveryTitle}>
+                          비밀 귓속말 ({unreadWhispers.length})
+                        </Text>
+                      </View>
+                      <Text style={styles.whisperDeliveryHint}>
+                        탭해서 편지 열기 🤫
+                      </Text>
+                    </Animated.View>
+                  </TouchableOpacity>
+                )}
 
-            {/* Conversation Warmth Fruit Bead */}
-            {canHarvestFruit && (
-              <TouchableOpacity
-                style={styles.warmthFruitAnchor}
-                onPress={handleHarvestWarmth}
-                activeOpacity={0.8}
-              >
-                <Animated.View
-                  style={{ transform: [{ translateY: fruitFloatAnim }] }}
-                >
-                  <View style={styles.warmthFruitGlow}>
-                    <WarmthFruitIcon size={34} />
-                    <View style={styles.warmthFruitPill}>
-                      <Sparkles size={10} color="#FF4D6D" fill="#FF4D6D" />
-                      <Text style={styles.warmthFruitPillText}>대화 온기</Text>
-                    </View>
-                  </View>
-                </Animated.View>
-              </TouchableOpacity>
+                {canHarvestFruit && (
+                  <TouchableOpacity
+                    style={styles.warmthFruitAnchor}
+                    onPress={handleHarvestWarmth}
+                    activeOpacity={0.8}
+                  >
+                    <Animated.View
+                      style={{ transform: [{ translateY: fruitFloatAnim }] }}
+                    >
+                      <View style={styles.warmthFruitGlow}>
+                        <WarmthFruitIcon size={32} />
+                        <View style={styles.warmthFruitPill}>
+                          <Sparkles size={10} color="#FF4D6D" fill="#FF4D6D" />
+                          <Text style={styles.warmthFruitPillText}>대화 온기</Text>
+                        </View>
+                      </View>
+                    </Animated.View>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
 
             {/* 연속 쓰다듬기 콤보 배지 */}

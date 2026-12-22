@@ -488,15 +488,27 @@ export default function ChatRichCardRenderer({
   if (bubbleText.startsWith('[위치공유] ')) {
     let locData: any = {};
     try {
-      locData = JSON.parse(bubbleText.replace('[위치공유] ', ''));
+      const parsed = JSON.parse(bubbleText.replace('[위치공유] ', ''));
+      locData =
+        parsed && typeof parsed === 'object'
+          ? parsed
+          : { title: '약속 장소', lat: null, lng: null };
     } catch (_) {
-      locData = { title: '약속 장소', lat: 37.5665, lng: 126.978 };
+      locData = { title: '약속 장소', lat: null, lng: null };
     }
 
+    const hasCoords =
+      typeof locData.lat === 'number' &&
+      typeof locData.lng === 'number' &&
+      Number.isFinite(locData.lat) &&
+      Number.isFinite(locData.lng);
+
     const openMap = () => {
+      if (!hasCoords) return;
+      const encodedTitle = encodeURIComponent(locData.title || '약속 장소');
       const url = Platform.select({
-        ios: `maps:0,0?q=${locData.title}@${locData.lat},${locData.lng}`,
-        android: `geo:0,0?q=${locData.lat},${locData.lng}(${locData.title})`,
+        ios: `maps:0,0?q=${encodedTitle}@${locData.lat},${locData.lng}`,
+        android: `geo:0,0?q=${locData.lat},${locData.lng}(${encodedTitle})`,
         default: `https://www.google.com/maps/search/?api=1&query=${locData.lat},${locData.lng}`,
       });
       Linking.openURL(url).catch(() => {
@@ -514,25 +526,32 @@ export default function ChatRichCardRenderer({
             <MapPin size={18} color="#FF6B47" />
           </View>
           <View style={styles.locationHeaderTexts}>
-            <Text style={styles.locationBadgeText}>모임 / 실시간 위치</Text>
-            <Text style={styles.locationCardTitle}>{locData.title}</Text>
+            <Text style={styles.locationBadgeText}>
+              {hasCoords ? '모임 / 실시간 위치' : '약속 장소 / 위치 메모'}
+            </Text>
+            <Text style={styles.locationCardTitle}>
+              {locData.title || '약속 장소'}
+            </Text>
             <Text style={styles.locationCoordsText}>
-              위도 {locData.lat?.toFixed?.(4) || locData.lat}, 경도{' '}
-              {locData.lng?.toFixed?.(4) || locData.lng}
+              {hasCoords
+                ? `위도 ${locData.lat.toFixed(4)}, 경도 ${locData.lng.toFixed(4)}`
+                : 'GPS 좌표 없이 장소 메모로 공유됨'}
             </Text>
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.locationMapBtn}
-          activeOpacity={0.8}
-          onPress={openMap}
-        >
-          <Share2 size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
-          <Text style={styles.locationMapBtnText}>
-            지도 앱에서 길찾기 / 위치 확인
-          </Text>
-        </TouchableOpacity>
+        {hasCoords && (
+          <TouchableOpacity
+            style={styles.locationMapBtn}
+            activeOpacity={0.8}
+            onPress={openMap}
+          >
+            <Share2 size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.locationMapBtnText}>
+              지도 앱에서 길찾기 / 위치 확인
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   }

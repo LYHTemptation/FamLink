@@ -27,9 +27,12 @@ export function setupWebAlertPolyfill(): void {
       return;
     }
 
-    const cancelBtn = buttons.find((b) => b.style === 'cancel');
+    const cancelBtn =
+      buttons.find((b) => b.style === 'cancel') ||
+      (buttons.length >= 2 ? buttons[0] : undefined);
     const confirmBtn =
-      buttons.find((b) => b.style !== 'cancel') || buttons[buttons.length - 1];
+      buttons.find((b) => b !== cancelBtn && b.style !== 'cancel') ||
+      buttons[buttons.length - 1];
 
     if (typeof window !== 'undefined' && window.confirm) {
       const confirmed = window.confirm(text);

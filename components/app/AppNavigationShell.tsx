@@ -344,7 +344,7 @@ export function AppGlobalModals({
             <Text style={styles.celebrationText}>
               오늘의 스몰톡 미션이 완료되었습니다.
             </Text>
-            <Text style={styles.celebrationPoints}>+100 포인트 적립!</Text>
+            <Text style={styles.celebrationPoints}>+30 포인트 적립!</Text>
             <Text style={styles.celebrationSub}>
               차곡차곡 모아 가족 포토북을 발주해보세요 ✨
             </Text>

@@ -1101,6 +1101,7 @@ function SmallTalkScreen({
       <SmallTalkModals
         answerModalVisible={answerModalVisible}
         setAnswerModalVisible={setAnswerModalVisible}
+        isEditingAnswer={hasAnswered}
         topicTitle={topicTitle}
         answerText={answerText}
         setAnswerText={setAnswerText}

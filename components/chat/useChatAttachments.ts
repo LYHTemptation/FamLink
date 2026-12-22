@@ -497,58 +497,96 @@ export function useChatAttachments({
   }, []);
 
   const handleSendCurrentLocation = useCallback(async () => {
+    const trimmedTitle = locationTitle.trim();
+    const sendLocationPayload = (payload: {
+      title: string;
+      lat: number | null;
+      lng: number | null;
+      hasCoords: boolean;
+      senderName: string;
+    }) => {
+      if (onSendMessage) {
+        onSendMessage({
+          text: `[위치공유] ${JSON.stringify(payload)}`,
+          roomId: selectedRoomId || 'family-group',
+        });
+      }
+      setLocationModalVisible(false);
+      setLocationTitle('');
+    };
+
     try {
       setLocationLoading(true);
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
-          '위치 권한 필요',
-          '현재 위치를 가져오기 위해 위치 권한이 필요합니다.'
-        );
-        setLocationLoading(false);
+        if (trimmedTitle) {
+          sendLocationPayload({
+            title: trimmedTitle,
+            lat: null,
+            lng: null,
+            hasCoords: false,
+            senderName: myActorName,
+          });
+        } else {
+          Alert.alert(
+            '위치 권한 필요',
+            '현재 위치를 가져오려면 위치 권한을 허용하거나, 장소 이름/메모를 입력해 공유해 주세요.'
+          );
+        }
         return;
       }
 
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      const lat = loc.coords.latitude;
-      const lng = loc.coords.longitude;
+      const lat = loc?.coords?.latitude;
+      const lng = loc?.coords?.longitude;
+      const hasValidCoords =
+        typeof lat === 'number' &&
+        typeof lng === 'number' &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng);
 
-      const locationPayload = {
-        title: locationTitle.trim() || '현재 내 위치 📍',
-        lat,
-        lng,
-        senderName: myActorName,
-      };
-
-      if (onSendMessage) {
-        onSendMessage({
-          text: `[위치공유] ${JSON.stringify(locationPayload)}`,
-          roomId: selectedRoomId || 'family-group',
+      if (hasValidCoords) {
+        sendLocationPayload({
+          title: trimmedTitle || '현재 내 위치 📍',
+          lat,
+          lng,
+          hasCoords: true,
+          senderName: myActorName,
         });
+      } else if (trimmedTitle) {
+        sendLocationPayload({
+          title: trimmedTitle,
+          lat: null,
+          lng: null,
+          hasCoords: false,
+          senderName: myActorName,
+        });
+      } else {
+        Alert.alert(
+          '위치 확인 실패',
+          '현재 GPS 좌표를 가져오지 못했습니다. 장소 이름이나 메모를 입력해 공유해 주세요.'
+        );
       }
-
-      setLocationLoading(false);
-      setLocationModalVisible(false);
-      setLocationTitle('');
     } catch (err) {
-      setLocationLoading(false);
       console.warn('Location error:', err);
-      const fallbackPayload = {
-        title: locationTitle.trim() || '우리 가족 모임 장소 📍',
-        lat: 37.5665,
-        lng: 126.978,
-        senderName: myActorName,
-      };
-      if (onSendMessage) {
-        onSendMessage({
-          text: `[위치공유] ${JSON.stringify(fallbackPayload)}`,
-          roomId: selectedRoomId || 'family-group',
+      if (trimmedTitle) {
+        sendLocationPayload({
+          title: trimmedTitle,
+          lat: null,
+          lng: null,
+          hasCoords: false,
+          senderName: myActorName,
         });
+      } else {
+        Alert.alert(
+          '위치 확인 실패',
+          '현재 위치를 가져오지 못했습니다. 장소 이름이나 메모를 입력해 공유해 주세요.'
+        );
       }
-      setLocationModalVisible(false);
-      setLocationTitle('');
+    } finally {
+      setLocationLoading(false);
     }
   }, [locationTitle, myActorName, onSendMessage, selectedRoomId]);
 

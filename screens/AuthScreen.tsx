@@ -131,6 +131,23 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
     }
   };
 
+  const resetAuthInputs = () => {
+    setEmail('');
+    setPassword('');
+    setName('');
+    setRoleName('엄마');
+    setIsCustomRole(false);
+    setSelectedAvatar('👩‍🦰');
+    setSelectedColor('#FF6B47');
+    setFamilyOption('create');
+    setFamilyCode('');
+  };
+
+  const handleToggleAuthMode = () => {
+    resetAuthInputs();
+    setIsLogin(prev => !prev);
+  };
+
   // Local/Developer Mock signup helper
   const handleLocalMockAuth = (authEmail: string) => {
     setLoading(true);
@@ -580,7 +597,7 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
           {/* Switch Login/Signup Toggle */}
           <TouchableOpacity 
             style={styles.toggleButton} 
-            onPress={() => setIsLogin(!isLogin)}
+            onPress={handleToggleAuthMode}
             disabled={loading}
           >
             <Text style={styles.toggleText}>

@@ -95,10 +95,11 @@ export function runOrderPreFlightCheck({
     const labels = missingPages.map((p) => p.label).join(', ');
     Alert.alert(
       '비어 있는 사진 페이지 안내',
-      `아직 사진이 채워지지 않은 페이지가 ${missingPages.length}곳 있어요.\n(${labels})\n\n사진을 채우고 주문하시겠어요?`,
+      `아직 사진이 채워지지 않은 페이지가 ${missingPages.length}곳 있어요.\n(${labels})\n\n그대로 주문을 진행하시겠어요?\n(취소 시 ${withKoreanParticle(firstEmpty.label, '으로/로')} 이동합니다)`,
       [
         {
           text: `${withKoreanParticle(firstEmpty.label, '으로/로')} 이동`,
+          style: 'cancel',
           onPress: () => onNavigateToEmptyPage(firstEmpty.pageNum),
         },
         {

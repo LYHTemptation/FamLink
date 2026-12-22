@@ -10,6 +10,7 @@ declare const Deno: any;
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const ALLOWED_MODELS = new Set([
+  'gemini-3.5-flash-lite',
   'gemini-2.5-flash',
   'gemini-2.5-flash-image',
   'gemini-3.1-flash-image',
@@ -83,7 +84,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json();
-    const model = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : 'gemini-2.5-flash';
+    const model = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : 'gemini-3.5-flash-lite';
     const payload = body?.payload;
 
     // 3. 모델 화이트리스트 검증 (임의 경로 주입 및 고가 모델 악용 차단)

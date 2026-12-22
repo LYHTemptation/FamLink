@@ -18,6 +18,7 @@ import styles from './SmallTalkStyles';
 export interface SmallTalkModalsProps {
   answerModalVisible: boolean;
   setAnswerModalVisible: (visible: boolean) => void;
+  isEditingAnswer?: boolean;
   topicTitle: string;
   answerText: string;
   setAnswerText: (val: string) => void;
@@ -40,6 +41,7 @@ export interface SmallTalkModalsProps {
 export default function SmallTalkModals({
   answerModalVisible,
   setAnswerModalVisible,
+  isEditingAnswer = false,
   topicTitle,
   answerText,
   setAnswerText,
@@ -68,7 +70,9 @@ export default function SmallTalkModals({
         >
           <View style={styles.modalCard}>
             <View style={styles.modalTopRow}>
-              <Text style={styles.modalMainTitle}>내 스몰톡 답변 남기기</Text>
+              <Text style={styles.modalMainTitle}>
+                {isEditingAnswer ? '내 스몰톡 답변 수정하기' : '내 스몰톡 답변 남기기'}
+              </Text>
               <TouchableOpacity onPress={() => setAnswerModalVisible(false)}>
                 <X size={20} color={colors.text.secondary} />
               </TouchableOpacity>
@@ -78,7 +82,11 @@ export default function SmallTalkModals({
 
             <TextInput
               style={styles.modalTextInput}
-              placeholder="가족에게 전할 따뜻한 마음을 입력해보세요..."
+              placeholder={
+                isEditingAnswer
+                  ? '수정할 답변 내용을 입력해 주세요.'
+                  : '오늘의 질문에 대한 답변을 입력해 주세요.'
+              }
               placeholderTextColor={colors.text.muted}
               multiline
               value={answerText}
@@ -98,7 +106,9 @@ export default function SmallTalkModals({
                 style={styles.modalSubmitBtn}
                 onPress={handleSaveAnswer}
               >
-                <Text style={styles.modalSubmitBtnText}>답변 등록 (+5P)</Text>
+                <Text style={styles.modalSubmitBtnText}>
+                  {isEditingAnswer ? '답변 수정' : '답변 등록 (+5P)'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

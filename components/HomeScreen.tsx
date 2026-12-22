@@ -13,7 +13,6 @@ import UserAvatar from './UserAvatar';
 import { supabase, isSupabaseReady } from '../lib/supabase';
 import {
   getEvolutionStage,
-  getStageNameWithPet,
   getRequiredExpForLevel,
 } from '../lib/petmongEvolution';
 import {
@@ -429,10 +428,7 @@ function HomeScreenComponent({
 
   const canHarvestFruit = todayMessagesCount > 0 || todayResponsesCount > 0;
 
-  const stageTitle = useMemo(
-    () => getStageNameWithPet(stageInfo?.stage || 1, activePetmong?.name || '우리 몽이'),
-    [stageInfo, activePetmong?.name]
-  );
+  const stageShortName = stageInfo?.name || '아기몽';
   const petExp = activePetmong?.exp || 0;
   const petMaxExp = activePetmong?.max_exp || getRequiredExpForLevel(petLevel);
   const expRatio = Math.min(100, Math.max(0, Math.round((petExp / petMaxExp) * 100)));
@@ -963,7 +959,7 @@ function HomeScreenComponent({
                   </Text>
                   <Text style={styles.petTitleSub}>
                     {' '}
-                    · Lv.{petLevel} {stageTitle}
+                    · Lv.{petLevel} {stageShortName}
                   </Text>
                 </View>
               </View>

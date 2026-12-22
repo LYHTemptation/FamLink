@@ -1,9 +1,9 @@
 /**
  * FamLink Unified Gemini AI Service (TypeScript)
  *
- * 프로젝트 전역의 Gemini 2.5 Flash 텍스트/비전/이미지 생성 REST 호출을 단일 서비스 계층으로 캡슐화합니다.
+ * 프로젝트 전역의 Gemini 텍스트/비전/이미지 생성 REST 호출을 단일 서비스 계층으로 캡슐화합니다.
  * - API 키 참조 일원화 (Zero Hardcoded Secrets)
- * - 최신 모델 고정 (gemini-2.5-flash, gemini-2.5-flash-image, gemini-3.1-flash-image)
+ * - 최신 모델 고정 (gemini-3.5-flash-lite, gemini-2.5-flash-image, gemini-3.1-flash-image)
  * - 카멜케이스 REST 페이로드 준수 (inlineData, mimeType)
  */
 
@@ -22,8 +22,9 @@ import {
 import { PetmongStylePreset } from '../types/domain';
 import { detectArchetype, PetmongArchetype } from '../lib/petmongEvolution';
 
-export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
+export const GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_TEXT_FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
   'gemini-2.5-flash',
 ] as const;
 export const GEMINI_IMAGE_MODELS = [
@@ -203,18 +204,22 @@ export async function generateGeminiText(
 ): Promise<string | null> {
   if (!isGeminiConfigured()) return null;
 
-  const model = options.model || GEMINI_TEXT_MODEL;
+  const candidateModels = options.model
+    ? [options.model]
+    : [...GEMINI_TEXT_FALLBACK_MODELS];
   const payload = buildGeminiPayload(
     options.systemInstruction,
     userPrompt,
     { generationConfig: options.generationConfig }
   );
 
-  const data = await callGeminiModel(model, payload, 'text_generation');
-  if (!data) return null;
+  for (const model of candidateModels) {
+    const data = await callGeminiModel(model, payload, 'text_generation');
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (text) return text;
+  }
 
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  return text || null;
+  return null;
 }
 
 /**

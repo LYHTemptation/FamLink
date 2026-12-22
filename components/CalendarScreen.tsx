@@ -21,6 +21,7 @@ import {
   getMonthKoreanHolidays,
   getNextUpcomingHoliday,
 } from '../utils/koreanHolidays';
+import { isCalendarEventOngoing } from '../utils/dateValidation';
 import CalendarEventModal, {
   CategoryInfoItem,
   getCategoryInfo,
@@ -299,7 +300,8 @@ function CalendarScreenComponent({
   // 다가오는 D-Day 리스트 메모이제이션
   const dDayItems = useMemo(() => {
     const list: any[] = [];
-    const today = new Date();
+    const now = new Date();
+    const today = new Date(now);
     today.setHours(0, 0, 0, 0);
 
     if (events && Array.isArray(events)) {
@@ -318,10 +320,11 @@ function CalendarScreenComponent({
 
         const diffTime = eventStartDate.getTime() - today.getTime();
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        const isOngoing = today >= eventStartDate && today <= eventEndDate;
+        const isWithinDateSpan = today >= eventStartDate && today <= eventEndDate;
+        const isOngoing = isCalendarEventOngoing(e, now);
 
-        if (isOngoing || diffDays >= 0) {
-          list.push({ ...e, diffDays, isOngoing });
+        if (isWithinDateSpan || diffDays >= 0) {
+          list.push({ ...e, diffDays: Math.max(0, diffDays), isOngoing });
         }
       }
     }

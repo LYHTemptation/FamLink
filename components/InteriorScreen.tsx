@@ -15,6 +15,7 @@ import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase, isSupabaseReady } from '../lib/supabase';
 import { isValidUuid } from '../utils/dateValidation';
+import { withKoreanParticle } from '../utils/koreanParticles';
 import { Sparkles, Palette, BookOpen } from 'lucide-react-native';
 import {
   getEvolutionStage,
@@ -1141,7 +1142,7 @@ function InteriorScreen({
               includeStylePreset: true,
               successTitle: isModifying ? '외형 환생 완료! ✨' : '탄생 완료! 🎉',
               successMessage: isModifying
-                ? `500 P를 사용하여 ${newName.trim()}(이)가 새로운 외형으로 환생했습니다! 1단계 아기몽부터 새로운 성장이 시작됩니다 🌱`
+                ? `500 P를 사용하여 ${withKoreanParticle(newName.trim(), '이/가')} 새로운 외형으로 환생했습니다! 1단계 아기몽부터 새로운 성장이 시작됩니다 🌱`
                 : '나를 똑닮은 귀여운 우리 가족 수호 반려몽이 부화했어요!',
             });
             return;
@@ -1246,8 +1247,8 @@ function InteriorScreen({
           personality: newPersonality,
           successTitle: isModifying ? '외형 환생 완료! ✨' : '탄생 완료! 🎉',
           successMessage: isModifying
-            ? `500 P를 사용하여 ${newName.trim()}(이)의 외형이 새롭게 환생했습니다! 1단계 아기몽부터 새롭게 성장합니다 🌱`
-            : `${newName.trim()}(이)가 우리 집에 입주했습니다!`,
+            ? `500 P를 사용하여 ${withKoreanParticle(newName.trim(), '이의/의')} 외형이 새롭게 환생했습니다! 1단계 아기몽부터 새롭게 성장합니다 🌱`
+            : `${withKoreanParticle(newName.trim(), '이/가')} 우리 집에 입주했습니다!`,
         });
       } catch (err) {
         console.error('Emoji character creation error:', err);
@@ -1301,7 +1302,13 @@ function InteriorScreen({
               <Text style={{ fontSize: 13, marginRight: 4 }}>
                 {familyPetmong.emoji || '🐾'}
               </Text>
-              <Text style={styles.familyPetmongPillText}>{familyPetmong.name}</Text>
+              <Text
+                style={styles.familyPetmongPillText}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {familyPetmong.name}
+              </Text>
               <View style={styles.petLevelTag}>
                 <Text style={styles.petLevelTagText}>Lv.{familyPetmong.level || 1}</Text>
               </View>

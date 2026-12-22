@@ -593,7 +593,8 @@ export default function ChatAttachmentModals({
             <View style={styles.sheetHandleBar} />
             <Text style={styles.sheetTitle}>📍 위치 및 모임 장소 공유</Text>
             <Text style={styles.sheetSubtitle}>
-              현재 위치나 모임 약속 장소를 가족들에게 전송하세요.
+              현재 위치나 모임 약속 장소를 가족들에게 전송하세요.{'\n'}
+              위치 권한이 없어도 장소 이름/메모를 입력하면 공유할 수 있어요.
             </Text>
 
             <Text style={styles.modalFieldLabel}>장소 이름 / 메모 (선택)</Text>

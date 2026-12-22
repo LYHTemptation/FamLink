@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isValidCalendarDate, isValidUuid } from '../utils/dateValidation.ts';
+import {
+  isValidCalendarDate,
+  isValidUuid,
+  isCalendarEventOngoing,
+} from '../utils/dateValidation.ts';
 import { getKoreanParticle, withKoreanParticle } from '../utils/koreanParticles.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -113,7 +117,117 @@ test('koreanParticles chooses natural Korean particles for batchim, rieul, digit
   assert.equal(withKoreanParticle('P.7', '으로/로'), 'P.7로');
   assert.equal(withKoreanParticle('P.10', '으로/로'), 'P.10으로');
   assert.equal(withKoreanParticle('우리 가족 포토북 📖', '은/는'), '우리 가족 포토북 📖은');
+  assert.equal(withKoreanParticle('몽이', '이의/의'), '몽이의');
+  assert.equal(withKoreanParticle('구름', '이의/의'), '구름이의');
+  assert.equal(withKoreanParticle('초코', '이의/의'), '초코의');
   assert.equal(getKoreanParticle('', '을/를'), '를');
+});
+
+test('isCalendarEventOngoing accurately checks current time for single-day and multi-day events', () => {
+  // 2026-08-03 15:00 local time
+  const afternoon = new Date(2026, 7, 3, 15, 0, 0);
+  // 2026-08-03 19:30 local time
+  const evening = new Date(2026, 7, 3, 19, 30, 0);
+  // 2026-08-03 21:00 local time
+  const night = new Date(2026, 7, 3, 21, 0, 0);
+
+  // Single-day 19:00 event should NOT be ongoing at 15:00 or 21:00, ONLY at 19:00~19:59
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '19:00' }, afternoon), false);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '19:00' }, evening), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '19:00' }, night), false);
+
+  // Time range "14:00 ~ 16:00"
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '14:00 ~ 16:00' }, afternoon), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '14:00 ~ 16:00' }, evening), false);
+
+  // Korean AM/PM & 시/분 formats
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '오후 7:00' }, afternoon), false);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '오후 7:00' }, evening), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '오후 7시' }, afternoon), false);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '오후 7시' }, evening), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '19시 30분' }, evening), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '19시 30분' }, night), false);
+
+  // All-day vs unspecified time
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '종일' }, afternoon), true);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-03', time: '시간 미정' }, afternoon), false);
+
+  // Multi-day event
+  assert.equal(
+    isCalendarEventOngoing({ date: '2026-08-01', endDate: '2026-08-05', time: '19:00' }, afternoon),
+    true
+  );
+  // Multi-day event ending today with explicit end time (ended at 14:00)
+  assert.equal(
+    isCalendarEventOngoing({ date: '2026-08-01', endDate: '2026-08-03', time: '10:00 ~ 14:00' }, afternoon),
+    false
+  );
+  assert.equal(
+    isCalendarEventOngoing({ date: '2026-08-01', endDate: '2026-08-03', time: '10:00 ~ 16:00' }, afternoon),
+    true
+  );
+  // Multi-day event starting today at 19:00
+  assert.equal(
+    isCalendarEventOngoing({ date: '2026-08-03', endDate: '2026-08-05', time: '19:00' }, afternoon),
+    false
+  );
+  assert.equal(
+    isCalendarEventOngoing({ date: '2026-08-03', endDate: '2026-08-05', time: '19:00' }, evening),
+    true
+  );
+
+  // Future or past dates
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-04', time: '15:00' }, afternoon), false);
+  assert.equal(isCalendarEventOngoing({ date: '2026-08-02', time: '15:00' }, afternoon), false);
+});
+
+test('2nd QA fixes: Gemini 3.5 Flash-Lite, location memo sharing, +30P modal, web order confirm, and UI polish', () => {
+  const geminiSrc = fs.readFileSync(path.join(ROOT, 'services/geminiService.ts'), 'utf8');
+  const proxySrc = fs.readFileSync(path.join(ROOT, 'supabase/functions/gemini-proxy/index.ts'), 'utf8');
+  const locHookSrc = fs.readFileSync(path.join(ROOT, 'components/chat/useChatAttachments.ts'), 'utf8');
+  const richCardSrc = fs.readFileSync(path.join(ROOT, 'components/chat/ChatRichCards.tsx'), 'utf8');
+  const navShellSrc = fs.readFileSync(path.join(ROOT, 'components/app/AppNavigationShell.tsx'), 'utf8');
+  const orderModalSrc = fs.readFileSync(path.join(ROOT, 'components/photobook/PhotobookOrderModal.tsx'), 'utf8');
+  const smallTalkModalsSrc = fs.readFileSync(path.join(ROOT, 'components/smalltalk/SmallTalkModals.tsx'), 'utf8');
+  const calendarSrc = fs.readFileSync(path.join(ROOT, 'components/CalendarScreen.tsx'), 'utf8');
+  const authSrc = fs.readFileSync(path.join(ROOT, 'screens/AuthScreen.tsx'), 'utf8');
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'components/HomeScreen.tsx'), 'utf8');
+  const petEngineSrc = fs.readFileSync(path.join(ROOT, 'components/PetmongGameEngine.tsx'), 'utf8');
+
+  // 1. Gemini 3.5 Flash-Lite + text fallback loop
+  assert.equal(geminiSrc.includes("export const GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite'"), true);
+  assert.equal(geminiSrc.includes('[...GEMINI_TEXT_FALLBACK_MODELS]'), true);
+  assert.equal(proxySrc.includes("'gemini-3.5-flash-lite'"), true);
+
+  // 2. Location memo fallback without permission/coords
+  assert.equal(locHookSrc.includes('hasCoords: false'), true);
+  assert.equal(richCardSrc.includes('GPS 좌표 없이 장소 메모로 공유됨'), true);
+  assert.equal(richCardSrc.includes('{hasCoords && ('), true);
+
+  // 3. Smalltalk celebration points +30P
+  assert.equal(navShellSrc.includes('+30 포인트 적립!'), true);
+  assert.equal(navShellSrc.includes('+100 포인트 적립!'), false);
+
+  // 4. Photobook empty page alert has style: 'cancel' on navigate button so web confirm can proceed
+  assert.match(orderModalSrc, /이동`,\s*style:\s*'cancel'/);
+
+  // 5-1. Smalltalk edit modal placeholder & edit mode
+  assert.equal(smallTalkModalsSrc.includes('가족에게 전할 따뜻한 마음을 입력해보세요'), false);
+  assert.equal(smallTalkModalsSrc.includes('수정할 답변 내용을 입력해 주세요.'), true);
+
+  // 5-2. CalendarScreen uses isCalendarEventOngoing
+  assert.equal(calendarSrc.includes('isCalendarEventOngoing(e, now)'), true);
+
+  // 5-3. AuthScreen resets inputs when toggling login/signup
+  assert.equal(authSrc.includes('resetAuthInputs'), true);
+  assert.equal(authSrc.includes('onPress={handleToggleAuthMode}'), true);
+
+  // 5-5. HomeScreen avoids duplicate pet name in stage title
+  assert.equal(homeSrc.includes('getStageNameWithPet'), false);
+  assert.equal(homeSrc.includes('stageShortName'), true);
+
+  // 5-6. PetmongGameEngine uses non-overlapping petFloatingBadgesRow
+  assert.equal(petEngineSrc.includes('styles.petFloatingBadgesRow'), true);
 });
 
 test('Desktop web maxWidth, Home wrapping, Korean copy, and zero mechanical particles', () => {
@@ -137,7 +251,7 @@ test('Desktop web maxWidth, Home wrapping, Korean copy, and zero mechanical part
   assert.equal(actionsSrc.includes("withKoreanParticle(targetChar.name, '이/가')"), true);
 
   // Verify zero mechanical particles across all source files
-  const mechanicalRe = /을\(를\)|를\(을\)|이\(가\)|가\(이\)|은\(는\)|는\(은\)|과\(와\)|와\(과\)|\(으\)로|로\(으로\)/;
+  const mechanicalRe = /을\(를\)|를\(을\)|이\(가\)|가\(이\)|은\(는\)|는\(은\)|과\(와\)|와\(과\)|\(으\)로|로\(으로\)|\(이\)가|\(이\)의|\(을\)를|\(은\)는|\(과\)와/;
   const dirsToCheck = ['components', 'hooks', 'screens', 'services', 'lib', 'utils'];
   const filesToCheck = [path.join(ROOT, 'App.tsx')];
   const walk = (dir) => {
