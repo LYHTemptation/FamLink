@@ -445,3 +445,175 @@ test('Web IndexedDB persistence saves, reloads across RAM/AsyncStorage clear, an
     }
   }
 });
+
+test('legacy AsyncStorage cache without meta.baseSignature is invalidated and re-synced with expectedBaseImageUrl', async () => {
+  const charId = 'char-legacy-async-1';
+  const oldStage1 = 'https://cdn.example.com/old_legacy_pet.png';
+  const oldStage2 = 'https://cdn.example.com/old_legacy_stage2.png';
+  const newDbImage = 'https://cdn.example.com/fresh_pet.png?v=10';
+
+  // Seed legacy cache in AsyncStorage with NO meta.baseSignature
+  asyncStore.set(`@famlink_petmong_stages_${charId}`, JSON.stringify({ 1: oldStage1, 2: oldStage2 }));
+  asyncStore.set(`@famlink_petmong_stage_${charId}_1`, oldStage1);
+  asyncStore.set(`@famlink_petmong_stage_${charId}_2`, oldStage2);
+
+  const synced = await service.getPetmongStageImages(charId, newDbImage);
+  assert.equal(synced[1], newDbImage);
+  assert.equal(synced[2], undefined);
+  assert.equal(asyncStore.get(`@famlink_petmong_stage_${charId}_2`), undefined);
+  assert.equal((await service.getPetmongMeta(charId)).baseSignature, service.computeImageSignature(newDbImage));
+});
+
+test('legacy IndexedDB cache without meta.baseSignature and polluted stages[1] mismatch are invalidated on cold reload', async () => {
+  const idbData = new Map();
+  const makeRequest = (executor) => {
+    const req = {};
+    queueMicrotask(() => {
+      try {
+        req.result = executor();
+        req.onsuccess?.({ target: req });
+      } catch (err) {
+        req.onerror?.(err);
+      }
+    });
+    return req;
+  };
+  const fakeDb = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore: () => {},
+    transaction: () => ({
+      objectStore: () => ({
+        get: (k) => makeRequest(() => idbData.get(k)),
+        put: (v, k) => makeRequest(() => { idbData.set(k, v); return k; }),
+        delete: (k) => makeRequest(() => { idbData.delete(k); return undefined; }),
+      }),
+    }),
+  };
+
+  const prevWindow = globalThis.window;
+  globalThis.window = {
+    indexedDB: {
+      open: () => makeRequest(() => fakeDb),
+    },
+  };
+
+  try {
+    // Case 1: Legacy IDB cache with NO meta.baseSignature
+    const charLegacy = 'char-idb-legacy-1';
+    const newImg = 'https://cdn.example.com/new_pet_v3.png';
+    idbData.set(`@famlink_petmong_stages_${charLegacy}`, {
+      1: 'https://cdn.example.com/stale_idb_s1.png',
+      2: 'https://cdn.example.com/stale_idb_s2.png',
+    });
+
+    const res1 = await service.getPetmongStageImages(charLegacy, newImg);
+    assert.equal(res1[1], newImg);
+    assert.equal(res1[2], undefined);
+    assert.equal((await service.getPetmongMeta(charLegacy)).baseSignature, service.computeImageSignature(newImg));
+
+    // Case 2: Polluted IDB cache where meta.baseSignature matches newImg, but stages[1] is still an old non-managed URL
+    const charPolluted = 'char-idb-polluted-1';
+    idbData.set(`@famlink_petmong_meta_${charPolluted}`, {
+      baseSignature: service.computeImageSignature(newImg),
+    });
+    idbData.set(`@famlink_petmong_stages_${charPolluted}`, {
+      1: 'https://cdn.example.com/old_polluted_s1.png',
+      2: 'https://cdn.example.com/old_polluted_s2.png',
+    });
+
+    const res2 = await service.getPetmongStageImages(charPolluted, newImg);
+    assert.equal(res2[1], newImg);
+    assert.equal(res2[2], undefined);
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
+});
+
+test('managed Supabase Storage stage 1 URL is preserved across repeated getPetmongStageImages calls when meta.baseSignature matches', async () => {
+  const charId = 'char-managed-storage-1';
+  const dbBaseImg = 'https://cdn.example.com/db_avatar_v5.png?token=abc';
+
+  storageFiles.set(`${charId}_stage_1.png`, {
+    name: `${charId}_stage_1.png`,
+    updated_at: '2026-12-22T01:00:00.000Z',
+    body: new Uint8Array([1]),
+  });
+  storageFiles.set(`${charId}_stage_2.png`, {
+    name: `${charId}_stage_2.png`,
+    updated_at: '2026-12-22T01:00:01.000Z',
+    body: new Uint8Array([2]),
+  });
+
+  const first = await service.getPetmongStageImages(charId, dbBaseImg);
+  assert.ok(first[1]?.includes(`petmong_stages/${charId}_stage_1.png?v=`));
+  assert.ok(first[2]?.includes(`petmong_stages/${charId}_stage_2.png?v=`));
+
+  // Wait a microtask for async meta persistence on fresh cloud sync
+  await new Promise((r) => setTimeout(r, 10));
+
+  // Clear remote storage to prove second call hits valid RAM cache without false invalidation
+  storageFiles.clear();
+  const second = await service.getPetmongStageImages(charId, dbBaseImg);
+  assert.equal(second[1], first[1]);
+  assert.equal(second[2], first[2]);
+});
+
+test('immediate back-to-back getPetmongStageImages after fresh cloud sync does not self-invalidate before meta persists', async () => {
+  const charId = 'char-immediate-cloud-sync-1';
+  const dbBaseImg = 'https://cdn.example.com/db_avatar_immediate.png';
+
+  storageFiles.set(`${charId}_stage_1.png`, {
+    name: `${charId}_stage_1.png`,
+    updated_at: '2026-12-22T02:00:00.000Z',
+    body: new Uint8Array([1]),
+  });
+  storageFiles.set(`${charId}_stage_2.png`, {
+    name: `${charId}_stage_2.png`,
+    updated_at: '2026-12-22T02:00:01.000Z',
+    body: new Uint8Array([2]),
+  });
+
+  const first = await service.getPetmongStageImages(charId, dbBaseImg);
+  assert.ok(first[1]?.includes(`petmong_stages/${charId}_stage_1.png?v=`));
+  assert.ok(first[2]?.includes(`petmong_stages/${charId}_stage_2.png?v=`));
+
+  // NO setTimeout: immediately clear remote storage and call again
+  storageFiles.clear();
+  const second = await service.getPetmongStageImages(charId, dbBaseImg);
+  assert.equal(second[1], first[1]);
+  assert.equal(second[2], first[2]);
+});
+
+test('locally transparentized stage 1 saved under matching baseSignature is NOT falsely invalidated while Storage upload is offline/pending', async () => {
+  const charId = 'char-transparent-offline-1';
+  const origDbImg = 'https://cdn.example.com/original_opaque_pet.jpg';
+  const transparentStage1 = `data:image/png;base64,${Buffer.from('transparent-stage-1-png-bytes').toString('base64')}`;
+  const stage2Img = `data:image/png;base64,${Buffer.from('generated-stage-2-png-bytes').toString('base64')}`;
+
+  // Simulate Storage upload failure (offline) so stage 1 stays a local data:image/png URI
+  nextUploadImpl = async () => ({ error: new Error('network offline') });
+
+  await service.savePetmongMeta(charId, {
+    baseSignature: service.computeImageSignature(origDbImg),
+  });
+  await service.savePetmongStageImage(charId, 1, transparentStage1);
+  nextUploadImpl = async () => ({ error: new Error('network offline') });
+  await service.savePetmongStageImage(charId, 2, stage2Img);
+
+  const stages = await service.getPetmongStageImages(charId, origDbImg);
+  assert.equal(stages[1], transparentStage1);
+  assert.equal(stages[2], stage2Img);
+});
+
+test('corrupt "null" JSON in AsyncStorage bulk stages key recovers safely without throwing', async () => {
+  const charId = 'char-corrupt-null-1';
+  const freshImg = 'https://cdn.example.com/fresh_after_null.png';
+  asyncStore.set(`@famlink_petmong_stages_${charId}`, 'null');
+
+  const stages = await service.getPetmongStageImages(charId, freshImg);
+  assert.equal(stages[1], freshImg);
+});

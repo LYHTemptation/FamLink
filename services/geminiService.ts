@@ -27,8 +27,8 @@ export const GEMINI_TEXT_FALLBACK_MODELS = [
   'gemini-2.5-flash',
 ] as const;
 export const GEMINI_IMAGE_MODELS = [
-  'gemini-2.5-flash-image',
   'gemini-3.1-flash-image',
+  'gemini-2.5-flash-image',
 ] as const;
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -274,7 +274,7 @@ export async function generateImageWithGeminiModels(
   if (usedCount >= maxDailyLimit) {
     logAiUsage({
       featureType: 'image_generation',
-      model: models[0] || 'gemini-2.5-flash-image',
+      model: models[0] || 'gemini-3.1-flash-image',
       status: 'rate_limited',
       errorMessage: `일일 AI 이미지 생성 한도 초과 (${usedCount}/${maxDailyLimit})`,
       metadata: { usedCount, maxDailyLimit },

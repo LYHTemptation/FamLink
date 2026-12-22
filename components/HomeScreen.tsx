@@ -16,6 +16,10 @@ import {
   getStageNameWithPet,
   getRequiredExpForLevel,
 } from '../lib/petmongEvolution';
+import {
+  getPetmongStageImages,
+  subscribePetmongStageUpdates,
+} from '../lib/petmongEvolutionService';
 import { stripEmojis } from '../utils/topics';
 import { getKoreanHoliday } from '../utils/koreanHolidays';
 import { useTransparentImage } from '../lib/imageTransparencyService';
@@ -343,7 +347,50 @@ function HomeScreenComponent({
     return null;
   }, [petmongCharacters]);
 
-  const transparentAvatarUrl = useTransparentImage(activePetmong?.image_url);
+  const petLevel = activePetmong?.level || 1;
+  const stageInfo = useMemo(() => getEvolutionStage(petLevel), [petLevel]);
+  const currentStageNum = stageInfo?.stage || 1;
+  const [activeStageImageUrl, setActiveStageImageUrl] = useState<string | null>(
+    activePetmong?.image_url || null
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    let unsubscribe: (() => void) | null = null;
+    if (activePetmong?.id && activePetmong?.image_url) {
+      setActiveStageImageUrl(activePetmong.image_url);
+      unsubscribe = subscribePetmongStageUpdates(activePetmong.id, (evt) => {
+        if (isMounted && evt.stage === currentStageNum && evt.url) {
+          setActiveStageImageUrl(evt.url);
+        }
+      });
+      getPetmongStageImages(activePetmong.id, activePetmong.image_url)
+        .then((stages) => {
+          if (!isMounted) return;
+          if (stages && stages[currentStageNum]) {
+            setActiveStageImageUrl(stages[currentStageNum]);
+          } else if (stages && stages[1]) {
+            setActiveStageImageUrl(stages[1]);
+          } else {
+            setActiveStageImageUrl(activePetmong.image_url || null);
+          }
+        })
+        .catch(() => {
+          if (isMounted) setActiveStageImageUrl(activePetmong.image_url || null);
+        });
+    } else {
+      setActiveStageImageUrl(activePetmong?.image_url || null);
+    }
+    return () => {
+      isMounted = false;
+      if (unsubscribe) unsubscribe();
+    };
+  }, [activePetmong?.id, activePetmong?.level, activePetmong?.image_url, currentStageNum]);
+
+  const resolvedPetImageUrl = activePetmong?.image_url
+    ? activeStageImageUrl || activePetmong.image_url
+    : null;
+  const transparentAvatarUrl = useTransparentImage(resolvedPetImageUrl);
 
   // ⚡ 가족 대화 온기 산출 (한국어 timestamp 포맷 "오후 3:20" 파싱 폴백 추가로 NaN 누락 방지)
   const todayStart = useMemo(() => {
@@ -382,8 +429,6 @@ function HomeScreenComponent({
 
   const canHarvestFruit = todayMessagesCount > 0 || todayResponsesCount > 0;
 
-  const petLevel = activePetmong?.level || 1;
-  const stageInfo = useMemo(() => getEvolutionStage(petLevel), [petLevel]);
   const stageTitle = useMemo(
     () => getStageNameWithPet(stageInfo?.stage || 1, activePetmong?.name || '우리 몽이'),
     [stageInfo, activePetmong?.name]
@@ -909,11 +954,11 @@ function HomeScreenComponent({
 
             <View style={styles.petCardInnerRow}>
               <View style={styles.petEmojiBox}>
-                {activePetmong?.image_url ? (
+                {resolvedPetImageUrl ? (
                   Platform.OS === 'web' ? (
                     <img
-                      src={transparentAvatarUrl || activePetmong.image_url}
-                      alt={activePetmong.name || '반려몽'}
+                      src={transparentAvatarUrl || resolvedPetImageUrl}
+                      alt={activePetmong?.name || '반려몽'}
                       style={{
                         width: 56,
                         height: 56,
@@ -925,7 +970,7 @@ function HomeScreenComponent({
                     />
                   ) : (
                     <Image
-                      source={{ uri: transparentAvatarUrl || activePetmong.image_url }}
+                      source={{ uri: transparentAvatarUrl || resolvedPetImageUrl }}
                       style={styles.petAvatarImage}
                       resizeMode="contain"
                     />

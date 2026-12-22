@@ -10,6 +10,7 @@ const IDB_STORE = 'stage_images';
 
 export interface PetmongStageMeta {
   baseSignature?: string;
+  stage1Signature?: string;
   stylePreset?: string;
   updatedAt?: number;
 }
@@ -270,42 +271,29 @@ export async function getPetmongStageImages(
 ): Promise<Record<number, string>> {
   if (!characterId) return {};
 
-  // Check if the character's base image in DB changed (e.g. reincarnated on another device or session)
-  if (expectedBaseImageUrl) {
-    const expectedSig = computeImageSignature(expectedBaseImageUrl);
-    const meta = await getPetmongMeta(characterId);
-    const cachedMem = stageMemoryCache.get(characterId);
-    const memStage1Sig = cachedMem?.[1] ? computeImageSignature(cachedMem[1]) : '';
-    const isDifferentMeta = Boolean(meta.baseSignature && expectedSig && meta.baseSignature !== expectedSig);
-    const isDifferentRawBase64 = Boolean(
-      !meta.baseSignature &&
-      expectedBaseImageUrl.startsWith('data:image/') &&
-      cachedMem?.[1]?.startsWith('data:image/') &&
-      memStage1Sig !== expectedSig
-    );
+  const expectedSig = expectedBaseImageUrl ? computeImageSignature(expectedBaseImageUrl) : '';
 
-    if (isDifferentMeta || isDifferentRawBase64) {
-      await clearLocalPetmongStageCache(characterId);
-      await savePetmongMeta(characterId, { baseSignature: expectedSig });
-      // Fall through so Supabase Storage sync can fetch newly generated stages from another device
-    }
-  }
-
-  let stages: Record<number, string> = stageMemoryCache.get(characterId) || {};
-  if (!stages || Object.keys(stages).length === 0) {
-    // 1. Try Web IndexedDB (Unlimited quota, persists perfectly across page reloads)
+  // 1. Restore local cache from RAM -> Web IndexedDB -> AsyncStorage before signature verification
+  let loadedFromRam = false;
+  const cachedRam = stageMemoryCache.get(characterId);
+  let stages: Record<number, string> = cachedRam ? { ...cachedRam } : {};
+  if (Object.keys(stages).length > 0) {
+    loadedFromRam = true;
+  } else {
+    // 1a. Try Web IndexedDB (Unlimited quota, persists perfectly across page reloads)
     try {
       const fromIdb = await getIdbItem(`${STAGE_IMAGES_PREFIX}${characterId}`);
-      if (fromIdb && typeof fromIdb === 'object' && Object.keys(fromIdb).length > 0) {
+      if (fromIdb && typeof fromIdb === 'object' && !Array.isArray(fromIdb) && Object.keys(fromIdb).length > 0) {
         stages = { ...fromIdb };
       }
     } catch (_) {}
 
-    // 2. Try individual stage keys from AsyncStorage (Fallback)
+    // 1b. Try bulk & individual stage keys from AsyncStorage (Fallback)
     if (!stages || Object.keys(stages).length === 0) {
       try {
         const raw = await AsyncStorage.getItem(`${STAGE_IMAGES_PREFIX}${characterId}`);
-        stages = raw ? JSON.parse(raw) : {};
+        const parsed = raw ? JSON.parse(raw) : {};
+        stages = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : {};
       } catch (err) {
         stages = {};
       }
@@ -322,8 +310,49 @@ export async function getPetmongStageImages(
         }
       }
     }
+  }
 
-    // 3. CLOUD STORAGE SYNC: Check Supabase Storage for stages generated on OTHER devices (e.g. PC -> Mobile)
+  const hasLocalStages = Object.keys(stages).length > 0;
+  let wasInvalidated = false;
+
+  // 2. Verify RAM / IndexedDB / AsyncStorage local cache against expectedBaseImageUrl signature
+  if (expectedBaseImageUrl && expectedSig) {
+    const meta = await getPetmongMeta(characterId);
+    const stage1Url = stages[1];
+    const stage1Sig = stage1Url ? computeImageSignature(stage1Url) : '';
+    const isManagedStorageStage1 =
+      typeof stage1Url === 'string' &&
+      new RegExp(`/petmong_stages/${escapeRegExp(characterId)}_stage_1\\.`).test(stage1Url);
+    const isVerifiedSavedStage1 = Boolean(
+      meta.baseSignature &&
+      meta.baseSignature === expectedSig &&
+      meta.stage1Signature &&
+      stage1Sig &&
+      meta.stage1Signature === stage1Sig
+    );
+
+    const isMissingMetaSignature = Boolean(!meta.baseSignature && hasLocalStages);
+    const isDifferentMeta = Boolean(meta.baseSignature && meta.baseSignature !== expectedSig);
+    const isStage1SignatureMismatch = Boolean(
+      stage1Url &&
+      !isManagedStorageStage1 &&
+      !isVerifiedSavedStage1 &&
+      stage1Sig &&
+      stage1Sig !== expectedSig
+    );
+
+    if (isMissingMetaSignature || isDifferentMeta || isStage1SignatureMismatch) {
+      await clearLocalPetmongStageCache(characterId);
+      await savePetmongMeta(characterId, { baseSignature: expectedSig });
+      stages = {};
+      loadedFromRam = false;
+      wasInvalidated = true;
+      // Fall through so Supabase Storage sync can fetch newly generated stages from another device
+    }
+  }
+
+  // 3. CLOUD STORAGE SYNC: Check Supabase Storage for stages generated on OTHER devices (e.g. PC -> Mobile)
+  if (!loadedFromRam || wasInvalidated) {
     try {
       const { data: remoteFiles } = await supabase.storage
         .from('family-photos')
@@ -353,26 +382,34 @@ export async function getPetmongStageImages(
     }
 
     if (!stages) stages = {};
-    stageMemoryCache.set(characterId, stages);
+
+    // If freshly synced from cloud with no prior local cache, persist baseSignature BEFORE populating RAM
+    // so immediate back-to-back calls never observe RAM stages without a matching baseSignature.
+    if (!hasLocalStages && !wasInvalidated && expectedSig && Object.keys(stages).length > 0) {
+      try {
+        const currentMeta = await getPetmongMeta(characterId);
+        if (!currentMeta.baseSignature) {
+          await savePetmongMeta(characterId, { baseSignature: expectedSig });
+        }
+      } catch (_) {}
+    }
+
+    stageMemoryCache.set(characterId, { ...stages });
   }
 
-  // Only populate Stage 1 if missing, and persist baseSignature so future changes are always detected
-  if (expectedBaseImageUrl) {
-    const expectedSig = computeImageSignature(expectedBaseImageUrl);
-    if (!stages[1]) {
-      stages[1] = expectedBaseImageUrl;
-      stageMemoryCache.set(characterId, stages);
-      savePetmongMeta(characterId, { baseSignature: expectedSig }).catch(() => {});
-      savePetmongStageImage(characterId, 1, expectedBaseImageUrl).catch(() => {});
-    } else if (expectedSig) {
-      getPetmongMeta(characterId)
-        .then((meta) => {
-          if (!meta.baseSignature) {
-            savePetmongMeta(characterId, { baseSignature: expectedSig }).catch(() => {});
-          }
-        })
-        .catch(() => {});
+  // Only populate Stage 1 if missing, and persist baseSignature before populating RAM
+  if (expectedBaseImageUrl && !stages[1]) {
+    stages[1] = expectedBaseImageUrl;
+    if (expectedSig) {
+      try {
+        await savePetmongMeta(characterId, {
+          baseSignature: expectedSig,
+          stage1Signature: expectedSig,
+        });
+      } catch (_) {}
     }
+    stageMemoryCache.set(characterId, { ...stages });
+    savePetmongStageImage(characterId, 1, expectedBaseImageUrl).catch(() => {});
   }
 
   return stages || {};
@@ -403,6 +440,20 @@ export async function savePetmongStageImage(
     // 1. Always keep in high-speed RAM memory cache (unlimited size, 0ms latency)
     stageMemoryCache.set(characterId, current);
     cacheHooks.onStageSaved?.(characterId, stageNum, imageUrl);
+
+    // Track verified Stage 1 signature only when baseSignature already exists
+    // (preserves transparentized Stage 1 PNGs during offline/pending Storage upload without weakening legacy invalidation)
+    if (stageNum === 1) {
+      try {
+        const existingMeta = await getPetmongMeta(characterId);
+        if (getCurrentEpoch(characterId) !== startEpoch) return {};
+        if (existingMeta.baseSignature) {
+          await savePetmongMeta(characterId, {
+            stage1Signature: computeImageSignature(imageUrl),
+          });
+        }
+      } catch (_) {}
+    }
 
     // 2. Persist to Web IndexedDB (Unlimited quota, completely immune to localStorage limits)
     try {
