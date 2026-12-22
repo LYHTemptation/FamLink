@@ -152,6 +152,11 @@ export default function App() {
     [auth.profile, auth.currentUser]
   );
 
+  const homeModeUserId = useMemo(
+    () => auth.profile?.id || auth.profile?.role || auth.currentUser || null,
+    [auth.profile?.id, auth.profile?.role, auth.currentUser]
+  );
+
   // Loading indicator for database syncing
   if (auth.appLoading) {
     return (
@@ -212,6 +217,8 @@ export default function App() {
           isSupabaseReady={isSupabaseReady}
           activeMember={activeMember}
           profileName={auth.profile.name}
+          userId={homeModeUserId}
+          currentScreen={currentScreen}
           onPressProfile={handleNavigateFamily}
         />
 
@@ -354,6 +361,7 @@ export default function App() {
                       onAddEvent={actions.handleAddEvent}
                       onUpdateEvent={actions.handleUpdateEvent}
                       onDeleteEvent={actions.handleDeleteEvent}
+                      onNavigateScreen={setCurrentScreen}
                     />
                   </View>
                 )}
@@ -391,6 +399,7 @@ export default function App() {
                       familyCode={auth.profile?.family_code}
                       familyMembersList={sync.familyMembersList}
                       currentUserProfile={auth.profile}
+                      currentUser={auth.currentUser}
                       onUpdateMood={actions.handleUpdateMood}
                       onUpdateProfile={actions.handleUpdateProfile}
                       onlineUsers={sync.onlineUsers}
@@ -429,6 +438,7 @@ export default function App() {
         <MemoAppBottomTabbar
           currentScreen={currentScreen}
           onSelectScreen={setCurrentScreen}
+          userId={homeModeUserId}
         />
 
         {/* Global Simulator User Switcher & Mission Complete Celebration Modals */}

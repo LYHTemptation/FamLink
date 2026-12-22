@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { colors } from '../../theme';
 
 export default StyleSheet.create({
   container: {
@@ -75,7 +76,7 @@ export default StyleSheet.create({
   dateText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
     letterSpacing: 1,
     marginBottom: 4,
   },
@@ -132,9 +133,9 @@ export default StyleSheet.create({
     justifyContent: 'center',
   },
   memberNameText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   addMemberBtn: {
     width: 44,
@@ -189,8 +190,40 @@ export default StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: '#F5F0E8',
   },
+  smallTalkHomeCardParentsHero: {
+    backgroundColor: '#FFFDF9',
+    borderWidth: 2,
+    borderColor: colors.primaryAccentBorder,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 20,
+    shadowColor: colors.primaryText,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  smallTalkParentsHeroBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryAccentBorder,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginBottom: 10,
+  },
+  smallTalkParentsHeroBannerText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.primaryText,
+    letterSpacing: -0.2,
+  },
   smallTalkSubLabel: {
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   smallTalkBadgeRow: {
     flexDirection: 'row',
@@ -207,19 +240,19 @@ export default StyleSheet.create({
     borderColor: '#FFE8E0',
   },
   smallTalkPointsPillText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   smallTalkCategoryText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
   },
   smallTalkLinkText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   smallTalkQuestionBox: {
     marginTop: 10,
@@ -261,12 +294,12 @@ export default StyleSheet.create({
   myAnswerCheckIcon: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#16A34A',
+    color: '#15803D',
   },
   myAnswerBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#16A34A',
+    color: '#15803D',
     flexShrink: 1,
   },
   myAnswerEditTouch: {
@@ -275,9 +308,9 @@ export default StyleSheet.create({
     paddingVertical: 2,
   },
   myAnswerEditBtn: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   myAnswerContentText: {
     fontSize: 13.5,
@@ -307,7 +340,7 @@ export default StyleSheet.create({
   quickAnswerSubmitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -320,6 +353,9 @@ export default StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
+  quickAnswerSubmitBtnTextDisabled: {
+    color: colors.text.secondary,
+  },
   smallTalkFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -327,14 +363,14 @@ export default StyleSheet.create({
     paddingTop: 2,
   },
   smallTalkParticipationText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   smallTalkBonusHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -349,19 +385,19 @@ export default StyleSheet.create({
     fontWeight: '700',
     marginBottom: 4,
     letterSpacing: -0.2,
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   scheduleSubLabel: {
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   questSubLabel: {
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   petSubLabel: {
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   albumSubLabel: {
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   cardMainTitle: {
     fontSize: 20,
@@ -376,7 +412,7 @@ export default StyleSheet.create({
   questTitleTotal: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
   },
   cardHeaderPillBtn: {
     backgroundColor: '#FAF8F3',
@@ -398,7 +434,7 @@ export default StyleSheet.create({
   cardHeaderPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
     letterSpacing: -0.2,
   },
   cardActionLink: {
@@ -408,7 +444,7 @@ export default StyleSheet.create({
   scheduleLinkText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   questPillBtn: {
     backgroundColor: '#FAF8F3',
@@ -427,7 +463,7 @@ export default StyleSheet.create({
   questPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   cardDivider: {
     height: 1,
@@ -482,7 +518,7 @@ export default StyleSheet.create({
   scheduleEventMemberText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   scheduleDot: {
     width: 8,
@@ -503,7 +539,7 @@ export default StyleSheet.create({
   scheduleEmptyText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
   },
 
   // 3.1 오늘의 퀘스트 전용 스타일
@@ -527,7 +563,7 @@ export default StyleSheet.create({
   questRemainingText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   questPercentText: {
     fontSize: 13,
@@ -550,9 +586,9 @@ export default StyleSheet.create({
     borderColor: '#F59E0B',
   },
   harvestFruitChipText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#92400E',
   },
   petTitleRow: {
     flexDirection: 'row',
@@ -562,7 +598,7 @@ export default StyleSheet.create({
   petTitleSub: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
     marginLeft: 4,
   },
   petPillBtn: {
@@ -581,7 +617,7 @@ export default StyleSheet.create({
   petPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   petCardInnerRow: {
     flexDirection: 'row',
@@ -630,11 +666,11 @@ export default StyleSheet.create({
     gap: 8,
   },
   petStatLabel: {
-    minWidth: 74,
+    minWidth: 78,
     flexShrink: 0,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   petStatBarBg: {
     flex: 1,
@@ -648,10 +684,10 @@ export default StyleSheet.create({
     borderRadius: 3,
   },
   petStatValText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1C1917',
-    minWidth: 36,
+    minWidth: 38,
     flexShrink: 0,
     textAlign: 'right',
   },
@@ -665,9 +701,9 @@ export default StyleSheet.create({
     borderColor: '#F5F0E8',
   },
   petRoutineText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
 
   // 5. 우리 가족 앨범 전용 스타일
@@ -679,7 +715,7 @@ export default StyleSheet.create({
   albumTitleTotal: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
     marginLeft: 4,
   },
   albumPillBtn: {
@@ -698,7 +734,7 @@ export default StyleSheet.create({
   albumPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   albumInnerRow: {
     flexDirection: 'row',
@@ -730,7 +766,7 @@ export default StyleSheet.create({
   albumSubText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   albumDot: {
     width: 8,

@@ -70,6 +70,20 @@ export const getHomeModeLabel = (mode?: StoredHomeMode | null): string => {
   return '기본값';
 };
 
+/**
+ * 0P·1인 신규 가족의 첫 화면 집중도를 높이기 위해
+ * 보유 포인트 1,000P 이상이거나 가족 구성원이 2명 이상일 때만 포토북 프로모션 배너를 노출합니다.
+ */
+export const shouldShowPhotobookPromoBanner = (
+  points: number | null | undefined,
+  memberCount: number | null | undefined
+): boolean => {
+  const safePoints = typeof points === 'number' && Number.isFinite(points) ? points : 0;
+  const safeMemberCount =
+    typeof memberCount === 'number' && Number.isFinite(memberCount) ? memberCount : 0;
+  return safePoints >= 1000 || safeMemberCount >= 2;
+};
+
 type HomeModeListener = (userId: string, mode: StoredHomeMode) => void;
 const homeModeListeners = new Set<HomeModeListener>();
 

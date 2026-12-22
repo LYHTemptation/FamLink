@@ -112,7 +112,7 @@ export const commonStyles = StyleSheet.create({
   btnPrimary: {
     height: 52,
     borderRadius: 16,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCta,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -137,7 +137,7 @@ export const commonStyles = StyleSheet.create({
   btnSecondaryText: {
     fontSize: typography.size.body,
     fontWeight: typography.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   input: {
     height: 48,
@@ -205,7 +205,7 @@ export const commonStyles = StyleSheet.create({
   tagPrimaryText: {
     fontSize: typography.size.caption,
     fontWeight: typography.weight.bold,
-    color: colors.primary,
+    color: colors.primaryText,
   },
   tagPurple: {
     backgroundColor: colors.petmongPurpleLight,

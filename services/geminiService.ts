@@ -127,8 +127,44 @@ async function callGeminiModel(
         });
         return data;
       }
-    } catch (proxyErr) {
-      console.warn('[geminiService] Edge Function proxy note:', proxyErr);
+
+      let proxyStatus: number | undefined = (error as any)?.context?.status;
+      let proxyErrMsg =
+        (typeof data?.error === 'string'
+          ? data.error
+          : data?.error?.message) ||
+        error?.message ||
+        'Edge Function proxy returned an error';
+
+      if (error && (error as any)?.context && typeof (error as any).context.text === 'function') {
+        try {
+          const errBodyText = await (error as any).context.text();
+          if (errBodyText) {
+            proxyErrMsg = `${proxyErrMsg} | ${errBodyText.slice(0, 300)}`;
+          }
+        } catch (_) {}
+      }
+
+      console.warn(`[geminiService] gemini-proxy failed (${model}, status=${proxyStatus ?? 'unknown'}):`, proxyErrMsg);
+      logAiUsage({
+        featureType,
+        model,
+        status: 'error',
+        latencyMs: Date.now() - startMs,
+        errorMessage: proxyErrMsg,
+        metadata: { channel: 'edge_proxy', status: proxyStatus ?? null },
+      });
+    } catch (proxyErr: any) {
+      const proxyErrMsg = proxyErr?.message || String(proxyErr);
+      console.warn(`[geminiService] Edge Function proxy exception (${model}):`, proxyErrMsg);
+      logAiUsage({
+        featureType,
+        model,
+        status: 'error',
+        latencyMs: Date.now() - startMs,
+        errorMessage: proxyErrMsg,
+        metadata: { channel: 'edge_proxy', exception: true },
+      });
     }
   }
 

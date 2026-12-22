@@ -17,18 +17,39 @@ export const styles = StyleSheet.create({
   },
   subHeaderLeftGroup: {
     flex: 1,
-    minWidth: 110,
+    minWidth: 120,
     marginRight: 8,
+  },
+  subHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  backHomeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  backHomeBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.primary,
   },
   subHeaderTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#1C1917',
+    color: colors.text.primary,
   },
   subHeaderSub: {
-    fontSize: 12,
-    color: '#78716C',
-    marginTop: 2,
+    fontSize: 12.5,
+    color: colors.text.secondary,
+    marginTop: 4,
   },
   limitFullBadge: {
     backgroundColor: '#FFF1F0',
@@ -37,12 +58,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
-    marginLeft: 8,
   },
   limitFullBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#FF4D4F',
+    color: '#B91C1C',
   },
   subHeaderRightGroup: {
     flexDirection: 'row',
@@ -53,14 +73,14 @@ export const styles = StyleSheet.create({
   headerActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 12,
     flexShrink: 0,
-    shadowColor: '#FF6B47',
+    shadowColor: colors.primaryCta,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 4,
     elevation: 3,
   },
@@ -90,18 +110,18 @@ export const styles = StyleSheet.create({
   cardHeaderTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   codeText: {
     fontSize: 32,
     fontWeight: '900',
-    color: '#FF6B47',
+    color: colors.primaryText,
     letterSpacing: 2,
     marginVertical: 10,
   },
   codeDesc: {
-    fontSize: 12,
-    color: '#78716C',
+    fontSize: 12.5,
+    color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: 20,
@@ -124,8 +144,8 @@ export const styles = StyleSheet.create({
     borderColor: '#FFE8E0',
   },
   actionButtonText: {
-    fontSize: 12,
-    color: '#FF6B47',
+    fontSize: 12.5,
+    color: colors.primaryText,
     fontWeight: '700',
   },
   sectionCard: {
@@ -179,7 +199,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   meBadge: {
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -187,7 +207,7 @@ export const styles = StyleSheet.create({
   },
   meBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
   },
   moodBadgeRow: {
@@ -200,8 +220,8 @@ export const styles = StyleSheet.create({
     marginRight: 4,
   },
   moodStatusText: {
-    fontSize: 12,
-    color: '#78716C',
+    fontSize: 12.5,
+    color: colors.text.secondary,
     fontWeight: '500',
   },
   statusBox: {
@@ -233,14 +253,14 @@ export const styles = StyleSheet.create({
     backgroundColor: '#A8A29E',
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   statusTextOnline: {
-    color: '#2ECC71',
+    color: '#047857',
   },
   statusTextOffline: {
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   inviteGuideCard: {
     backgroundColor: '#FFF5F2',
@@ -288,14 +308,14 @@ export const styles = StyleSheet.create({
     borderColor: '#FFE8E0',
   },
   guideTagText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   guideDesc: {
-    fontSize: 11,
-    color: '#78716C',
-    lineHeight: 15,
+    fontSize: 12.5,
+    color: colors.text.secondary,
+    lineHeight: 18,
   },
   guideActionBtn: {
     width: 28,
@@ -323,7 +343,7 @@ export const styles = StyleSheet.create({
   accountHeaderTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   accountProfileRow: {
     flexDirection: 'row',
@@ -343,11 +363,11 @@ export const styles = StyleSheet.create({
   accountRoleTagText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   accountEmailText: {
-    fontSize: 11,
-    color: '#78716C',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 2,
   },
   accountEditBtn: {
@@ -361,9 +381,9 @@ export const styles = StyleSheet.create({
     borderColor: '#FFE8E0',
   },
   accountEditBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   accountPolicyBox: {
     backgroundColor: '#FAF8F3',
@@ -385,34 +405,34 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   homeModeHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   homeModeHeaderTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#1C1917',
+    color: colors.text.primary,
   },
   homeModeCurrentBadge: {
     backgroundColor: '#FFF5F2',
     borderWidth: 1,
     borderColor: '#FFE8E0',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 8,
   },
   homeModeCurrentBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   homeModeDescText: {
-    fontSize: 11,
-    color: '#78716C',
-    lineHeight: 16,
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 19,
     marginBottom: 10,
   },
   homeModeToggleRow: {
@@ -430,7 +450,7 @@ export const styles = StyleSheet.create({
   },
   homeModeToggleBtnActive: {
     backgroundColor: '#FFF5F2',
-    borderColor: '#FF6B47',
+    borderColor: colors.primaryCta,
   },
   homeModeToggleTopRow: {
     flexDirection: 'row',
@@ -439,20 +459,20 @@ export const styles = StyleSheet.create({
     marginBottom: 3,
   },
   homeModeToggleTitle: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#44403C',
   },
   homeModeToggleTitleActive: {
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   homeModeToggleSub: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#A8A29E',
+    color: colors.text.secondary,
   },
   homeModeToggleSubActive: {
-    color: '#78716C',
+    color: colors.text.primary,
   },
   accountPolicyRow: {
     flexDirection: 'row',
@@ -494,7 +514,7 @@ export const styles = StyleSheet.create({
   accountLogoutBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#78716C',
+    color: colors.text.secondary,
   },
   accountDeleteBtn: {
     flexDirection: 'row',
@@ -541,7 +561,7 @@ export const styles = StyleSheet.create({
   },
   policyTabBtnTextActive: {
     fontWeight: '800',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   policyContentCard: {
     backgroundColor: '#FAF8F3',
@@ -557,8 +577,8 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
   },
   policyMetaText: {
-    fontSize: 11,
-    color: '#A8A29E',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginBottom: 14,
     fontWeight: '500',
   },
@@ -576,7 +596,7 @@ export const styles = StyleSheet.create({
     fontWeight: '500',
   },
   policyModalCloseCta: {
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     height: 48,
     borderRadius: 14,
     justifyContent: 'center',
@@ -665,7 +685,7 @@ export const styles = StyleSheet.create({
   avatarUploadBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   avatarResetBtn: {
     flexDirection: 'row',
@@ -686,8 +706,8 @@ export const styles = StyleSheet.create({
     fontSize: 40,
   },
   avatarSubText: {
-    fontSize: 11,
-    color: '#78716C',
+    fontSize: 12,
+    color: colors.text.secondary,
     fontWeight: '500',
   },
   avatarGridWrap: {
@@ -739,8 +759,8 @@ export const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   emojiChip: {
-    width: 52,
-    height: 58,
+    minWidth: 56,
+    height: 60,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#F5F0E8',
@@ -749,15 +769,16 @@ export const styles = StyleSheet.create({
     marginRight: 8,
     backgroundColor: '#FFFFFF',
     paddingVertical: 4,
+    paddingHorizontal: 6,
   },
   emojiChipActive: {
-    borderColor: '#FF6B47',
+    borderColor: colors.primaryText,
     backgroundColor: '#FFF5F2',
   },
   moodChipLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#78716C',
+    color: colors.text.secondary,
     marginTop: 3,
   },
   modalInput: {
@@ -772,7 +793,7 @@ export const styles = StyleSheet.create({
   },
   modalConfirmBtn: {
     flexDirection: 'row',
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     padding: 14,
     borderRadius: 16,
     justifyContent: 'center',

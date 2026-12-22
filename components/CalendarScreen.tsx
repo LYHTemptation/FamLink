@@ -7,6 +7,7 @@ import {
   Alert,
 } from 'react-native';
 import {
+  ArrowLeft,
   Plus,
   Clock,
   Trash2,
@@ -15,6 +16,7 @@ import {
   PartyPopper,
   Edit3,
 } from 'lucide-react-native';
+import { colors } from '../theme';
 import UserAvatar from './UserAvatar';
 import {
   getKoreanHoliday,
@@ -54,6 +56,7 @@ export interface CalendarScreenProps {
   onAddEvent: (event: any) => void;
   onUpdateEvent?: (idOrEvent: any, maybeEvent?: any) => void;
   onDeleteEvent: (id: string) => void;
+  onNavigateScreen?: (screen: string) => void;
 }
 
 function CalendarScreenComponent({
@@ -64,6 +67,7 @@ function CalendarScreenComponent({
   onAddEvent,
   onUpdateEvent,
   onDeleteEvent,
+  onNavigateScreen,
 }: CalendarScreenProps) {
   // ⚡ O(1) 가족 구성원 해시 맵 인덱싱 (id, role, name 동시 매핑)
   const memberLookupMap = useMemo(() => {
@@ -395,6 +399,19 @@ function CalendarScreenComponent({
           <View style={[styles.blobCircle, styles.blobMint]} />
           <View style={[styles.blobRect, styles.blobLavender]} />
 
+          <View style={styles.backNavRow}>
+            <TouchableOpacity
+              style={styles.backHomeBtn}
+              onPress={() => onNavigateScreen && onNavigateScreen('home')}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="홈으로 돌아가기"
+            >
+              <ArrowLeft size={15} color={colors.text.primary} style={{ marginRight: 4 }} />
+              <Text style={styles.backHomeBtnText}>홈</Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.headerTopRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.headerDateBadge}>
@@ -718,7 +735,7 @@ function CalendarScreenComponent({
                       <View style={styles.eventMetaRow}>
                         <Clock
                           size={12}
-                          color="#A8A29E"
+                          color={colors.text.secondary}
                           style={{ marginRight: 4 }}
                         />
                         <Text style={styles.eventMetaText}>
@@ -779,7 +796,7 @@ function CalendarScreenComponent({
                           onPress={() => handleOpenEditModal(item)}
                           activeOpacity={0.7}
                         >
-                          <Edit3 size={15} color="#FF6B47" />
+                          <Edit3 size={15} color={colors.primaryText} />
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -787,7 +804,7 @@ function CalendarScreenComponent({
                           onPress={() => handleDeleteClick(item)}
                           activeOpacity={0.7}
                         >
-                          <Trash2 size={15} color="#A8A29E" />
+                          <Trash2 size={15} color={colors.text.secondary} />
                         </TouchableOpacity>
                       </View>
                     )}

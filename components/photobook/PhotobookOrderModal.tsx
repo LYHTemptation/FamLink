@@ -20,6 +20,8 @@ import {
   Search,
   Lock,
   Copy,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { colors } from '../../theme';
@@ -204,6 +206,14 @@ export default function PhotobookOrderModal({
   const [orderShippingMemo, setOrderShippingMemo] = useState('문 앞에 놓아주세요');
   const [orderAddCopy, setOrderAddCopy] = useState(false); // 부모님/선물용 추가 1권 (+12,000원 또는 +12,000 P)
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [termsExpanded, setTermsExpanded] = useState(false);
+
+  // 모달이 닫힐 때 약관 아코디언 상태를 초기화하여 재진입 시 깔끔한 요약 상태로 시작
+  useEffect(() => {
+    if (!visible) {
+      setTermsExpanded(false);
+    }
+  }, [visible]);
 
   // 비동기 로드된 currentUserProfile이 있을 때, 비어 있는 기본 배송지 필드만 안전하게 보완
   useEffect(() => {
@@ -488,7 +498,7 @@ export default function PhotobookOrderModal({
     if (isFullyCovered) {
       Alert.alert(
         '양장본 실물 포토북 무료 교환 완료! 📦',
-        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 16P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n이 권차는 발간 완료되어 원본이 안전하게 보존되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
+        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 16P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n주문 접수된 권차는 원본 보존을 위해 수정이 잠금 처리되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
         [
           { text: '소장본 감상하기', style: 'cancel' },
           { text: '다음 권차 시작하기 ✨', onPress: onStartNextVolume },
@@ -497,7 +507,7 @@ export default function PhotobookOrderModal({
     } else {
       Alert.alert(
         '양장본 인쇄 주문 접수 완료 (입금 대기) 📦',
-        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'} 주문이 접수되었습니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 할인: -${usedPoints.toLocaleString()} P\n• 입금하실 금액: ${cashDiff.toLocaleString()}원 (배송비 무료)\n• 입금 계좌: 카카오뱅크 3333-28-5683901 (예금주: FamLink)\n• 입금자명: ${orderName.trim()}\n\n입금 확인 즉시 정밀 POD 양장본 인쇄 제작이 시작됩니다! ✨\n\n이 권차는 발간 완료되어 원본이 보존되며, 다음 권차에서 새로운 이야기를 이어갈 수 있습니다!`,
+        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'} 주문이 접수되었습니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 할인: -${usedPoints.toLocaleString()} P\n• 입금하실 금액: ${cashDiff.toLocaleString()}원 (배송비 무료)\n• 입금 계좌: 카카오뱅크 3333-28-5683901 (예금주: FamLink)\n• 입금자명: ${orderName.trim()}\n\n입금 확인 즉시 정밀 POD 양장본 인쇄 제작이 시작됩니다! ✨\n\n주문 접수된 권차는 원본 보존을 위해 수정이 잠금 처리되며, 다음 권차에서 새로운 이야기를 이어갈 수 있습니다!`,
         [
           { text: '소장본 감상하기', style: 'cancel' },
           { text: '다음 권차 시작하기 ✨', onPress: onStartNextVolume },
@@ -514,7 +524,7 @@ export default function PhotobookOrderModal({
 
     Alert.alert(
       '실물 양장본 주문 확정 📦',
-      `[${bookTitle}] 총 ${orderAddCopy ? '2권' : '1권'}을 주문하시겠습니까?\n\n⚠️ 필수 확인 사항:\n주문이 접수되면 인쇄소 맞춤 제작이 즉시 시작되므로, 현재 권차(${currentVolObj.label})는 발간 완료되어 더 이상 사진과 글을 수정할 수 없습니다 (소장 모드 전환).\n\n완성된 내용에 이상이 없는지 확인하셨다면 주문을 확정해 주세요.`,
+      `[${bookTitle}] 총 ${orderAddCopy ? '2권' : '1권'}을 주문하시겠습니까?\n\n⚠️ 필수 확인 사항:\n주문 접수 후 인쇄가 시작되면 현재 권차(${currentVolObj.label})는 원본 보존을 위해 더 이상 사진과 글을 수정할 수 없습니다(소장 모드 전환).\n\n완성된 내용에 이상이 없는지 확인하셨다면 주문을 확정해 주세요.`,
       [
         { text: '다시 확인하기', style: 'cancel' },
         {
@@ -554,9 +564,9 @@ export default function PhotobookOrderModal({
           <View style={styles.orderSummaryCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
               <Text style={[styles.orderBookTitle, { flex: 1, marginRight: 8 }]} numberOfLines={1}>{bookTitle}</Text>
-              <View style={{ backgroundColor: '#FFEDD5', paddingHorizontal: 6, paddingVertical: 2.5, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                <Lock size={10} color="#EA580C" strokeWidth={2.4} />
-                <Text style={{ fontSize: 10, fontWeight: '800', color: '#C2410C' }}>주문 시 수정 잠금</Text>
+              <View style={{ backgroundColor: '#FFEDD5', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Lock size={11} color="#EA580C" strokeWidth={2.4} />
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#C2410C' }}>인쇄 시작 시 잠금</Text>
               </View>
             </View>
             <Text style={styles.orderBookSub}>
@@ -601,7 +611,7 @@ export default function PhotobookOrderModal({
               </Text>
             </View>
             {!preflightCheck.isAllReady && (
-              <Text style={{ fontSize: 11, color: '#B45309', lineHeight: 16 }}>
+              <Text style={{ fontSize: 12, color: '#B45309', lineHeight: 18 }}>
                 {preflightCheck.emptyPhotoPages.length > 0
                   ? `• 사진이 비어 있는 페이지: ${preflightCheck.emptyPhotoPages.map((p) => (p === 0 ? '겉표지' : `P.${p}`)).join(', ')}\n`
                   : ''}
@@ -736,7 +746,7 @@ export default function PhotobookOrderModal({
               <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700', marginTop: 2 }}>
                 카카오뱅크 3333-28-5683901 (FamLink)
               </Text>
-              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 3, lineHeight: 15 }}>
+              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4, lineHeight: 18 }}>
                 • 입금자명을 아래 받는 분 성함('{orderName.trim() || '홍길동'}')과 동일하게 입금해 주시면 확인 후 즉시 제작에 들어갑니다.
               </Text>
             </View>
@@ -851,16 +861,16 @@ export default function PhotobookOrderModal({
                             marginRight: 6,
                           }}
                         >
-                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>
+                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
                             {item.zonecode}
                           </Text>
                         </View>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#1C1917', flex: 1 }} numberOfLines={1}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#1C1917', flex: 1 }} numberOfLines={1}>
                           {item.fullAddress}
                         </Text>
                       </View>
                       {Boolean(item.jibunAddress) && (
-                        <Text style={{ fontSize: 10, color: '#78716C' }} numberOfLines={1}>
+                        <Text style={{ fontSize: 11.5, color: '#78716C' }} numberOfLines={1}>
                           지번: {item.jibunAddress}
                         </Text>
                       )}
@@ -895,49 +905,65 @@ export default function PhotobookOrderModal({
             placeholder="배송 요청사항 (예: 문 앞에 놓아주세요)"
           />
 
-          {/* POD 주문제작 청약철회(환불) 규정 및 사업자 고지 박스 */}
-          <View
-            style={{
-              backgroundColor: '#FAF8F3',
-              borderWidth: 1,
-              borderColor: '#E7E5E4',
-              borderRadius: 12,
-              padding: 12,
-              marginBottom: 10,
-            }}
-          >
-            <Text style={{ fontSize: 11, fontWeight: '800', color: '#44403C', marginBottom: 4 }}>
-              📦 맞춤 제작(POD) 청약철회 및 품질 보증 안내
-            </Text>
-            <Text style={{ fontSize: 11, color: '#78716C', lineHeight: 16 }}>
-              • 주문 접수 후 1시간 이내(인쇄 준비 전)에는 100% 즉시 취소 및 포인트·결제액 전액 복구가 가능합니다.{'\n'}
-              • 전자상거래법 제17조 제2항 제6호에 따라 인쇄소 제작 착수 이후에는 1:1 맞춤 도서 특성상 단순 변심 환불이 불가합니다.{'\n'}
-              • 파본·인쇄 불량·배송 파손 시 100% 무료 재제작 및 재배송해 드립니다. (상호: 팸링크(FamLink) | 사업자등록번호: 302-42-01661)
-            </Text>
-          </View>
-
-          {/* 🔒 실물 주문 시 권차 발간 완료(수정 불가) 사전 안내 배너 */}
-          <View
-            style={{
-              backgroundColor: '#FFF7ED',
-              borderWidth: 1,
-              borderColor: '#FED7AA',
-              borderRadius: 12,
-              padding: 12,
-              marginBottom: 10,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5, gap: 6 }}>
-              <Lock size={14} color="#EA580C" strokeWidth={2.4} />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#9A3412' }}>
-                주문 전 확인: 실물 주문 시 내용 수정이 제한됩니다
-              </Text>
+          {/* 🔒 주문 전 안내 · 청약철회 및 품질 보증 아코디언 요약 카드 (12px+ 가독성) */}
+          <View style={styles.orderNoticeAccordion}>
+            <View style={styles.orderNoticeSummaryHeader}>
+              <View style={styles.orderNoticeSummaryTitleRow}>
+                <Lock size={15} color="#EA580C" strokeWidth={2.4} />
+                <Text style={styles.orderNoticeSummaryTitle}>
+                  주문 접수 후 인쇄가 시작되면 수정할 수 없습니다
+                </Text>
+              </View>
             </View>
-            <Text style={{ fontSize: 11, color: '#C2410C', lineHeight: 16 }}>
-              • 실물 도서 주문이 접수되면 인쇄소 제작 공정에 즉시 전달되므로, <Text style={{ fontWeight: '800' }}>현재 권차({currentVolObj.label})는 발간 완료되어 더 이상 사진과 글을 수정할 수 없습니다 (소장 모드 전환)</Text>.{'\n'}
-              • 오탈자나 사진 배치가 올바른지 마지막으로 꼼꼼히 확인하신 후 주문해 주세요.{'\n'}
-              • 주문 완료 후에는 새로운 추억을 담을 수 있는 <Text style={{ fontWeight: '800' }}>다음 권차(Vol. 2, Vol. 3...)</Text>가 자동으로 활성화됩니다.
+            <Text style={styles.orderNoticeSummarySub}>
+              1시간 이내 무료 취소 · 파본 100% 무료 재제작 · 주문 후 다음 권차 자동 생성
             </Text>
+
+            <TouchableOpacity
+              style={styles.orderNoticeToggleRow}
+              onPress={() => setTermsExpanded((prev) => !prev)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: termsExpanded }}
+            >
+              <Text style={styles.orderNoticeToggleText}>
+                {termsExpanded
+                  ? '청약철회 · 품질 보증 및 주의사항 접기'
+                  : '청약철회 · 품질 보증 및 주의사항 자세히 보기'}
+              </Text>
+              {termsExpanded ? (
+                <ChevronUp size={16} color="#9A3412" />
+              ) : (
+                <ChevronDown size={16} color="#9A3412" />
+              )}
+            </TouchableOpacity>
+
+            {termsExpanded && (
+              <View style={styles.orderNoticeBody}>
+                <View>
+                  <Text style={styles.orderNoticeSectionTitle}>
+                    1. 수정 잠금 및 다음 권차 안내
+                  </Text>
+                  <Text style={styles.orderNoticeBodyText}>
+                    • 주문 접수 후 인쇄가 시작되면 현재 권차({currentVolObj.label})의 사진과 글은 원본 보존을 위해 수정할 수 없습니다(소장 모드 전환).{'\n'}
+                    • 오탈자나 사진 배치가 올바른지 마지막으로 확인하신 후 주문해 주세요.{'\n'}
+                    • 주문 완료 후에는 새로운 추억을 담을 수 있는 다음 권차(Vol. 2, Vol. 3...)가 자동으로 열립니다.
+                  </Text>
+                </View>
+
+                <View>
+                  <Text style={styles.orderNoticeSectionTitle}>
+                    2. 맞춤 제작(POD) 청약철회 및 품질 보증
+                  </Text>
+                  <Text style={styles.orderNoticeBodyText}>
+                    • 주문 접수 후 1시간 이내(인쇄 준비 전)에는 100% 즉시 취소 및 포인트·결제액 전액 복구가 가능합니다.{'\n'}
+                    • 전자상거래법 제17조 제2항 제6호에 따라 인쇄소 제작 착수 이후에는 1:1 맞춤 도서 특성상 단순 변심 환불이 불가합니다.{'\n'}
+                    • 파본·인쇄 불량·배송 파손 시 100% 무료 재제작 및 재배송해 드립니다.{'\n'}
+                    • 상호: 팸링크(FamLink) | 사업자등록번호: 302-42-01661
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
 
           {!isFullyCovered && (
@@ -956,10 +982,10 @@ export default function PhotobookOrderModal({
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#C2410C', marginBottom: 2 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#C2410C', marginBottom: 2 }}>
                   무통장 입금 계좌 안내
                 </Text>
-                <Text style={{ fontSize: 11, color: '#9A3412', fontWeight: '600' }}>
+                <Text style={{ fontSize: 12, color: '#9A3412', fontWeight: '600' }}>
                   {FAMLINK_BANK_LABEL}
                 </Text>
               </View>
@@ -971,7 +997,7 @@ export default function PhotobookOrderModal({
                   borderWidth: 1,
                   borderColor: '#FDBA74',
                   paddingHorizontal: 10,
-                  paddingVertical: 6,
+                  paddingVertical: 7,
                   borderRadius: 8,
                 }}
                 onPress={async () => {
@@ -984,8 +1010,8 @@ export default function PhotobookOrderModal({
                 }}
                 activeOpacity={0.8}
               >
-                <Copy size={12} color="#C2410C" style={{ marginRight: 4 }} />
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#C2410C' }}>계좌 복사</Text>
+                <Copy size={13} color="#C2410C" style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#C2410C' }}>계좌 복사</Text>
               </TouchableOpacity>
             </View>
           )}

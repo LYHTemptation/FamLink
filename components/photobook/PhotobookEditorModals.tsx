@@ -820,13 +820,19 @@ export default function PhotobookEditorModals({
                     {isGeneratingAiEssay ? 'Gemini AI 작가가 집필 중...' : 'Gemini AI 감성 작가 자동 집필'}
                   </Text>
                   <View style={styles.aiModelBadge}>
-                    <Text style={styles.aiModelBadgeText}>AI 2.5</Text>
+                    <Text style={styles.aiModelBadgeText}>AI 3.5</Text>
                   </View>
                 </View>
                 <Text style={styles.aiGenerateCtaDesc}>
-                  {smallTalkArchiveList.length > 0
-                    ? `가족 스몰톡 ${smallTalkArchiveList.length}개 답변을 분석해 문학 수필로 승화합니다.`
-                    : '가족들의 따뜻한 일상을 문학적 에세이로 빚어냅니다.'}
+                  {(() => {
+                    const answeredCount = (smallTalkArchiveList || []).filter(
+                      (item: any) =>
+                        item?.isAnswered && Array.isArray(item?.answers) && item.answers.length > 0
+                    ).length;
+                    return answeredCount > 0
+                      ? `가족 스몰톡 ${answeredCount}개 문답을 바탕으로 따뜻한 에세이를 씁니다.`
+                      : '가족들의 따뜻한 일상을 문학적 에세이로 빚어냅니다.';
+                  })()}
                 </Text>
               </View>
             </TouchableOpacity>

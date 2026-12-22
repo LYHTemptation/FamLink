@@ -4,9 +4,11 @@
  */
 export const colors = {
   // Brand Primary (Warm Coral & Peach)
-  primary: '#FF6B47',
+  primary: '#FF6B47',             // 장식, 아이콘, 프로그레스 바, 소프트 브랜드 포인트
+  primaryText: '#C2410C',         // WCAG AA 고대비 강조 텍스트 (5.18:1 on #FFFFFF)
+  primaryCta: '#C2410C',          // WCAG AA 고대비 핵심 CTA 버튼 배경 (5.18:1 with #FFFFFF)
   primaryLight: '#FFF5F2',
-  primaryDark: '#E05330',
+  primaryDark: '#C2410C',
   primaryBorder: '#FFE8E0',
   primaryAccentBorder: '#FED7AA',
   brandCoral: '#FF6B47',
@@ -50,12 +52,13 @@ export const colors = {
   borderLight: '#FAF5ED',
   borderDark: '#E8E0D0',
 
-  // Warm Stone Text Hierarchy
+  // Warm Stone Text Hierarchy (WCAG AA 4.5:1+ 준수)
   text: {
-    primary: '#1C1917',   // Stone 900
-    secondary: '#78716C', // Stone 500
-    muted: '#A8A29E',     // Stone 400
-    light: '#D6D3D1',     // Stone 300
+    primary: '#1C1917',   // Stone 900 (17.7:1 on #FFFFFF)
+    secondary: '#57534E', // Stone 600 (7.63:1 on #FFFFFF)
+    muted: '#57534E',     // Stone 600 (WCAG AA 보강, 기존 #A8A29E 대체)
+    subtle: '#78716C',    // Stone 500 (4.74:1 on #FFFFFF)
+    light: '#D6D3D1',     // Stone 300 (비활성 보더/구분선 전용)
     inverse: '#FFFFFF',
   },
 

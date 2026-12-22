@@ -29,6 +29,7 @@ import {
   HomeNicknameModal,
   HomeModeSelectModal,
 } from './home/HomeSubComponents';
+import { colors } from '../theme';
 import {
   getHomeModeStorageKey,
   getHomeSectionOrder,
@@ -36,6 +37,7 @@ import {
   notifyHomeModeChanged,
   parseStoredHomeMode,
   scaleHomeFont,
+  shouldShowPhotobookPromoBanner,
   subscribeHomeModeChanges,
   type HomeMode,
   type HomeSectionKey,
@@ -721,74 +723,86 @@ function HomeScreenComponent({
     [homeMode]
   );
 
+  const showPhotobookPromo = shouldShowPhotobookPromoBanner(
+    points,
+    displayFamilyMembers.length
+  );
+
   const renderHomeSection = (sectionKey: HomeSectionKey) => {
     if (sectionKey === 'photobook') {
       return (
         <View key="photobook">
-          {/* 🎁 런칭 기념 선착순 10가족 한정 포토북 교환 프로모션 배지 */}
-          <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
-            <TouchableOpacity
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: '#FFF5F2',
-                borderWidth: 1,
-                borderColor: '#FFE8E0',
-                borderRadius: 14,
-                paddingHorizontal: 14,
-                paddingVertical: isParentsMode ? 12 : 10,
-              }}
-              onPress={() => onNavigateScreen && onNavigateScreen('album')}
-              activeOpacity={0.85}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                <View
-                  style={{
-                    backgroundColor: '#FF6B47',
-                    borderRadius: 6,
-                    paddingHorizontal: 6,
-                    paddingVertical: 2,
-                    marginRight: 8,
-                  }}
-                >
-                  <Text
+          {/* 🎁 런칭 기념 선착순 10가족 한정 포토북 교환 프로모션 배지 (1,000P+ 또는 2인+ 가족에게만 노출) */}
+          {showPhotobookPromo && (
+            <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: '#FFF5F2',
+                  borderWidth: 1,
+                  borderColor: '#FFE8E0',
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: isParentsMode ? 12 : 10,
+                }}
+                onPress={() => onNavigateScreen && onNavigateScreen('album')}
+                activeOpacity={0.85}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <View
                     style={{
-                      fontSize: fs(10),
-                      fontWeight: '800',
-                      color: '#FFFFFF',
+                      backgroundColor: colors.primaryCta,
+                      borderRadius: 6,
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      marginRight: 8,
                     }}
                   >
-                    선착순 10가족
+                    <Text
+                      style={{
+                        fontSize: fs(12),
+                        fontWeight: '800',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      선착순 10가족
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: fs(12.5),
+                      fontWeight: '700',
+                      color: '#1C1917',
+                      flex: 1,
+                    }}
+                    numberOfLines={isParentsMode ? 2 : 1}
+                  >
+                    가족 포인트 12,000P로 실물 양장본 무료 교환하기
                   </Text>
                 </View>
                 <Text
                   style={{
                     fontSize: fs(12),
-                    fontWeight: '700',
-                    color: '#1C1917',
-                    flex: 1,
+                    fontWeight: '800',
+                    color: colors.primaryText,
+                    marginLeft: 6,
                   }}
-                  numberOfLines={isParentsMode ? 2 : 1}
                 >
-                  가족 포인트 12,000P로 실물 양장본 무료 교환하기
+                  스튜디오 →
                 </Text>
-              </View>
-              <Text
-                style={{
-                  fontSize: fs(11),
-                  fontWeight: '800',
-                  color: '#FF6B47',
-                  marginLeft: 6,
-                }}
-              >
-                스튜디오 →
-              </Text>
-            </TouchableOpacity>
-          </View>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* 우리 가족 앨범 / 추억 티저 */}
-          <View style={[styles.cardSection, { marginTop: 12 }]}>
+          <View
+            style={[
+              styles.cardSection,
+              { marginTop: showPhotobookPromo ? 12 : 18 },
+            ]}
+          >
             <TouchableOpacity
               style={[styles.dashboardCard, styles.albumCardTheme]}
               onPress={() => onNavigateScreen && onNavigateScreen('album')}
@@ -1184,7 +1198,7 @@ function HomeScreenComponent({
                 <Text
                   style={[
                     styles.petStatLabel,
-                    isParentsMode && { fontSize: fs(11), minWidth: 84 },
+                    isParentsMode && { fontSize: fs(12), minWidth: 92 },
                   ]}
                   numberOfLines={1}
                 >
@@ -1201,8 +1215,8 @@ function HomeScreenComponent({
                 <Text
                   style={[
                     styles.petStatValText,
-                    { color: '#E11D48' },
-                    isParentsMode && { fontSize: fs(11), minWidth: 42 },
+                    { color: '#BE123C' },
+                    isParentsMode && { fontSize: fs(12), minWidth: 44 },
                   ]}
                   numberOfLines={1}
                 >
@@ -1214,7 +1228,7 @@ function HomeScreenComponent({
                 <Text
                   style={[
                     styles.petStatLabel,
-                    isParentsMode && { fontSize: fs(11), minWidth: 84 },
+                    isParentsMode && { fontSize: fs(12), minWidth: 92 },
                   ]}
                   numberOfLines={1}
                 >
@@ -1231,8 +1245,8 @@ function HomeScreenComponent({
                 <Text
                   style={[
                     styles.petStatValText,
-                    { color: '#4338CA' },
-                    isParentsMode && { fontSize: fs(11), minWidth: 42 },
+                    { color: '#3730A3' },
+                    isParentsMode && { fontSize: fs(12), minWidth: 44 },
                   ]}
                   numberOfLines={1}
                 >
@@ -1244,7 +1258,7 @@ function HomeScreenComponent({
                 <Text
                   style={[
                     styles.petRoutineText,
-                    isParentsMode && { fontSize: fs(11), lineHeight: fs(16) },
+                    isParentsMode && { fontSize: fs(12), lineHeight: fs(18) },
                   ]}
                   numberOfLines={isParentsMode ? 2 : 1}
                 >
@@ -1284,7 +1298,7 @@ function HomeScreenComponent({
               style={{
                 fontSize: fs(12),
                 fontWeight: '700',
-                color: '#FF6B47',
+                color: colors.primaryText,
                 lineHeight: fs(17),
               }}
             >
@@ -1341,7 +1355,7 @@ function HomeScreenComponent({
                     alignItems: 'center',
                   }}
                 >
-                  <Edit3 size={11} color="#FF6B47" />
+                  <Edit3 size={12} color={colors.primaryText} />
                 </View>
               </TouchableOpacity>
             </View>
@@ -1399,7 +1413,7 @@ function HomeScreenComponent({
                     <Text
                       style={[
                         styles.memberNameText,
-                        isParentsMode && { fontSize: fs(11) },
+                        isParentsMode && { fontSize: fs(12) },
                       ]}
                     >
                       {member.name || member.role || '가족'} {isMe ? '(나)' : ''}
@@ -1414,7 +1428,7 @@ function HomeScreenComponent({
                 onPress={() => onNavigateScreen && onNavigateScreen('family')}
                 activeOpacity={0.7}
               >
-                <Plus size={18} color="#A8A29E" />
+                <Plus size={18} color={colors.text.secondary} />
               </TouchableOpacity>
             </ScrollView>
           </View>

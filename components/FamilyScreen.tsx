@@ -10,6 +10,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import {
+  ArrowLeft,
   Users,
   Heart,
   Award,
@@ -66,6 +67,7 @@ export interface FamilyScreenProps {
   familyCode?: string | null;
   familyMembersList: FamilyMember[];
   currentUserProfile?: UserProfile | null;
+  currentUser?: string | null;
   onUpdateMood?: (mood: string, statusText?: string) => void;
   onUpdateProfile?: (updated: any) => void;
   onlineUsers?: any;
@@ -82,6 +84,7 @@ function FamilyScreen({
   familyCode,
   familyMembersList = [],
   currentUserProfile,
+  currentUser,
   onUpdateMood,
   onUpdateProfile,
   onlineUsers,
@@ -103,8 +106,13 @@ function FamilyScreen({
 
   // 개인별 홈 화면 모드 설정 ('kids' | 'parents' | 'default')
   const homeModeUserId = useMemo(
-    () => normalizeHomeModeUserId(currentUserProfile?.id || currentUserProfile?.role || null),
-    [currentUserProfile?.id, currentUserProfile?.role]
+    () =>
+      normalizeHomeModeUserId(
+        currentUserProfile?.id ||
+          currentUserProfile?.role ||
+          (typeof currentUser === 'string' ? currentUser : null)
+      ),
+    [currentUserProfile?.id, currentUserProfile?.role, currentUser]
   );
   const homeModeStorageKey = useMemo(
     () => getHomeModeStorageKey(homeModeUserId),
@@ -288,8 +296,18 @@ function FamilyScreen({
       {/* Sub-header Bar */}
       <View style={styles.subHeaderBar}>
         <View style={styles.subHeaderLeftGroup}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={styles.subHeaderTitle}>가족</Text>
+          <View style={styles.subHeaderTitleRow}>
+            <TouchableOpacity
+              style={styles.backHomeBtn}
+              onPress={() => onNavigateScreen && onNavigateScreen('home')}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="홈으로 돌아가기"
+            >
+              <ArrowLeft size={15} color={colors.text.primary} style={{ marginRight: 3 }} />
+              <Text style={styles.backHomeBtnText}>홈</Text>
+            </TouchableOpacity>
+            <Text style={styles.subHeaderTitle}>내 가족</Text>
             {isFamilyFull && (
               <View style={styles.limitFullBadge}>
                 <Text style={styles.limitFullBadgeText}>정원 마감 (10/10)</Text>
@@ -332,7 +350,7 @@ function FamilyScreen({
               style={styles.actionButton}
               onPress={handleCopyCode}
             >
-              <IconCopy size={14} color="#FF6B47" style={{ marginRight: 4 }} />
+              <IconCopy size={14} color={colors.primaryText} style={{ marginRight: 4 }} />
               <Text style={styles.actionButtonText}>코드 복사</Text>
             </TouchableOpacity>
 
@@ -340,7 +358,7 @@ function FamilyScreen({
               style={styles.actionButton}
               onPress={handleCopyInviteMessage}
             >
-              <IconShare size={14} color="#FF6B47" style={{ marginRight: 4 }} />
+              <IconShare size={14} color={colors.primaryText} style={{ marginRight: 4 }} />
               <Text style={styles.actionButtonText}>초대 링크 복사</Text>
             </TouchableOpacity>
           </View>
@@ -565,7 +583,7 @@ function FamilyScreen({
               onPress={openEditModal}
               activeOpacity={0.8}
             >
-              <Edit3 size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+              <Edit3 size={13} color={colors.primaryText} style={{ marginRight: 4 }} />
               <Text style={styles.accountEditBtnText}>프로필 수정</Text>
             </TouchableOpacity>
           </View>
@@ -575,8 +593,8 @@ function FamilyScreen({
             <View style={styles.homeModeHeaderRow}>
               <View style={styles.homeModeHeaderLeft}>
                 <SlidersHorizontal
-                  size={14}
-                  color={colors.primary}
+                  size={15}
+                  color={colors.primaryText}
                   style={{ marginRight: 6 }}
                 />
                 <Text style={styles.homeModeHeaderTitle}>홈 화면 모드</Text>
@@ -605,7 +623,7 @@ function FamilyScreen({
                     size={15}
                     color={
                       homeMode === 'kids'
-                        ? colors.primary
+                        ? colors.primaryText
                         : colors.text.secondary
                     }
                   />
@@ -641,7 +659,7 @@ function FamilyScreen({
                     size={15}
                     color={
                       homeMode === 'parents'
-                        ? colors.primary
+                        ? colors.primaryText
                         : colors.text.secondary
                     }
                   />
@@ -766,15 +784,15 @@ function FamilyScreen({
           >
             <Text
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: '700',
-                color: '#78716C',
-                marginBottom: 2,
+                color: colors.text.secondary,
+                marginBottom: 4,
               }}
             >
               팸링크(FamLink) | 맞춤형 가족 포토북 & 라이프스타일
             </Text>
-            <Text style={{ fontSize: 10, color: '#A8A29E', lineHeight: 15 }}>
+            <Text style={{ fontSize: 12, color: colors.text.secondary, lineHeight: 17 }}>
               사업자등록번호: 302-42-01661 | 업종: 전자상거래 소매업 (525101) | 고객센터: 카카오톡 @팸링크FamLink{'\n'}
               실물 포토북은 1:1 주문 제작(POD) 상품으로 인쇄 착수 후 단순 변심 환불이 제한되며, 파본·불량 시 100% 무료 재제작됩니다.
             </Text>

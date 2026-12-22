@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { commonStyles } from '../../theme';
+import { colors, commonStyles } from '../../theme';
 
 export default StyleSheet.create({
   container: {
@@ -63,6 +63,27 @@ export default StyleSheet.create({
     backgroundColor: '#DDA0DD',
     opacity: 0.18,
   },
+  backNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    zIndex: 2,
+  },
+  backHomeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  backHomeBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
   headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -75,7 +96,7 @@ export default StyleSheet.create({
   headerDateBadge: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
     letterSpacing: 0.8,
     marginBottom: 4,
     textTransform: 'uppercase',
@@ -83,19 +104,19 @@ export default StyleSheet.create({
   headerMainTitle: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#1C1917',
+    color: colors.text.primary,
     letterSpacing: -0.4,
   },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 22,
-    shadowColor: '#FF6B47',
+    shadowColor: colors.primaryCta,
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 6,
     elevation: 3,
   },
@@ -148,7 +169,7 @@ export default StyleSheet.create({
   summaryBigNumber: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#FF6B47',
+    color: colors.primaryText,
     letterSpacing: -0.5,
   },
   summaryUnitText: {
@@ -302,7 +323,7 @@ export default StyleSheet.create({
     borderRadius: 14,
   },
   selectedDayCell: {
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
   },
   dayNumber: {
     fontSize: 14,
@@ -367,7 +388,7 @@ export default StyleSheet.create({
   eventSectionSub: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
     marginBottom: 2,
   },
   eventSectionTitle: {
@@ -384,7 +405,7 @@ export default StyleSheet.create({
   eventCountBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   holidayBannerCard: {
     flexDirection: 'row',
@@ -465,7 +486,7 @@ export default StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    color: '#A8A29E',
+    color: colors.text.secondary,
     fontWeight: '600',
     marginBottom: 12,
   },
@@ -480,7 +501,7 @@ export default StyleSheet.create({
   emptyAddBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B47',
+    color: colors.primaryText,
   },
   eventCard: {
     flexDirection: 'row',
@@ -675,7 +696,7 @@ export default StyleSheet.create({
   rangeTabText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
   },
   rangeTabTextActive: {
     color: '#1C1917',
@@ -708,7 +729,7 @@ export default StyleSheet.create({
   dateSeparator: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#A8A29E',
+    color: colors.text.secondary,
     marginHorizontal: 8,
     marginTop: 16,
   },
@@ -736,7 +757,7 @@ export default StyleSheet.create({
   },
   quickChipText: {
     fontSize: 12,
-    color: '#FF6B47',
+    color: colors.primaryText,
     fontWeight: '700',
   },
   cancelButton: {
@@ -756,14 +777,14 @@ export default StyleSheet.create({
   },
   confirmButton: {
     flex: 2,
-    backgroundColor: '#FF6B47',
+    backgroundColor: colors.primaryCta,
     padding: 14,
     borderRadius: 16,
     alignItems: 'center',
     marginLeft: 8,
-    shadowColor: '#FF6B47',
+    shadowColor: colors.primaryCta,
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 6,
     elevation: 3,
   },

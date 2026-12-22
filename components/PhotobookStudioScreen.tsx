@@ -275,11 +275,20 @@ export default function PhotobookStudioScreen({
   const viewerScrollRef = useRef<any>(null);
   const isProgrammaticScrollRef = useRef(false);
   const programmaticScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const overviewJumpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const layoutScrollSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingLayoutScrollPageRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (programmaticScrollTimerRef.current) {
         clearTimeout(programmaticScrollTimerRef.current);
+      }
+      if (overviewJumpTimerRef.current) {
+        clearTimeout(overviewJumpTimerRef.current);
+      }
+      if (layoutScrollSettleTimerRef.current) {
+        clearTimeout(layoutScrollSettleTimerRef.current);
       }
     };
   }, []);
@@ -354,6 +363,46 @@ export default function PhotobookStudioScreen({
     [effectivePageWidth]
   );
 
+  const flushPendingLayoutScroll = useCallback(
+    (widthOverride?: number) => {
+      const target = pendingLayoutScrollPageRef.current;
+      if (target === null) return;
+      const w = widthOverride && widthOverride > 0 ? widthOverride : effectivePageWidth;
+      if (w <= 0 || !pageScrollRef.current) return;
+
+      isProgrammaticScrollRef.current = true;
+      pageScrollRef.current.scrollTo({ x: target * w, animated: false });
+
+      if (layoutScrollSettleTimerRef.current) {
+        clearTimeout(layoutScrollSettleTimerRef.current);
+      }
+      layoutScrollSettleTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+        pendingLayoutScrollPageRef.current = null;
+      }, 120);
+    },
+    [effectivePageWidth]
+  );
+
+  // 전체 보기 2열 썸네일 탭 -> 해당 페이지 편집 모드로 즉시 이동
+  const handleSelectOverviewPage = useCallback(
+    (pNum: number) => {
+      const target = Math.max(0, Math.min(TOTAL_PHOTOBOOK_PAGES, pNum));
+      setCurrentPageNum(target);
+      pendingLayoutScrollPageRef.current = target;
+      isProgrammaticScrollRef.current = true;
+      setStudioViewMode('layout');
+
+      if (overviewJumpTimerRef.current) {
+        clearTimeout(overviewJumpTimerRef.current);
+      }
+      overviewJumpTimerRef.current = setTimeout(() => {
+        flushPendingLayoutScroll();
+      }, 60);
+    },
+    [flushPendingLayoutScroll]
+  );
+
   const handleOpenFullViewer = (pNum: number = currentPageNum) => {
     const target = Math.max(0, Math.min(TOTAL_PHOTOBOOK_PAGES, pNum));
     setViewerPageNum(target);
@@ -378,6 +427,12 @@ export default function PhotobookStudioScreen({
   const maxCanvasW = Math.min(currentScreenWidth - 36, 332);
   const a5CanvasWidth = Math.round(Math.min(maxCanvasW, maxCanvasH / 1.4));
   const a5CanvasHeight = Math.round(a5CanvasWidth * 1.4);
+
+  // 전체 보기 2열 썸네일 그리드 반응형 규격 (표지 + 1~16P 스프레드 한눈에 보기)
+  const overviewGridGap = 10;
+  const overviewGridMaxWidth = Math.min(currentScreenWidth - 28, WEB_APP_MAX_WIDTH - 28);
+  const overviewThumbWidth = Math.max(120, Math.floor((overviewGridMaxWidth - overviewGridGap) / 2));
+  const overviewThumbHeight = Math.round(overviewThumbWidth * 1.28);
 
   // 실물 책 1:1 감상 뷰어 전용 반응형 캔버스
   const isCompactViewerHeight = currentScreenHeight < 720;
@@ -1587,6 +1642,171 @@ export default function PhotobookStudioScreen({
     else setFullViewerVisible(false);
   };
 
+  // =========================================================
+  // 🗂️ 전체 보기 2열 그리드 썸네일 카드 렌더러 (탭 시 즉시 편집 이동)
+  // =========================================================
+  const renderOverviewThumbnail = (
+    pageNum: number,
+    sIdx: number,
+    side: 'left' | 'right' | 'cover'
+  ) => {
+    const isActive = currentPageNum === pageNum;
+    const label = pageNum === 0 ? '겉표지' : `P.${pageNum}`;
+
+    if (pageNum === 0 || side === 'cover') {
+      return (
+        <TouchableOpacity
+          key="overview-cover"
+          style={[
+            styles.overviewThumbCard,
+            {
+              width: overviewThumbWidth,
+              height: overviewThumbHeight,
+              backgroundColor: currentTheme.bg,
+              borderColor: isActive ? colors.primary : currentTheme.border,
+            },
+            isActive && styles.overviewThumbCardActive,
+          ]}
+          onPress={() => handleSelectOverviewPage(0)}
+          activeOpacity={0.82}
+          accessibilityRole="button"
+          accessibilityLabel="겉표지 편집으로 이동"
+        >
+          <View style={[styles.coverSpineBand, { width: 8, backgroundColor: currentTheme.accent }]} />
+          <View style={[styles.overviewThumbTopRow, { left: 13 }]}>
+            <View style={[styles.overviewThumbBadge, isActive && styles.overviewThumbBadgeActive]}>
+              <Text style={styles.overviewThumbBadgeText}>{label}</Text>
+            </View>
+            {isActive && (
+              <View style={styles.overviewThumbEditPill}>
+                <Text style={styles.overviewThumbEditPillText}>현재</Text>
+              </View>
+            )}
+          </View>
+          <View style={[styles.overviewThumbCoverInner, { paddingLeft: 14 }]}>
+            <View style={styles.overviewThumbCoverPhotoBox}>
+              {effectiveCoverPhoto ? (
+                <Image source={{ uri: effectiveCoverPhoto }} style={styles.overviewThumbPhoto} resizeMode="cover" />
+              ) : (
+                <Camera size={22} color="#A8A29E" />
+              )}
+            </View>
+            <View style={{ alignItems: 'center', width: '100%' }}>
+              <Text
+                style={[styles.overviewThumbTitle, { color: currentTheme.text, textAlign: 'center', marginBottom: 2 }]}
+                numberOfLines={2}
+              >
+                {bookTitle}
+              </Text>
+              <Text style={[styles.overviewThumbFootHint, { marginTop: 0 }]} numberOfLines={1}>
+                Vol. {currentVolumeSeqNum}
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
+    const sDef = SPREAD_DEFINITIONS[sIdx] || SPREAD_DEFINITIONS[0];
+    const format = getPageFormat(sIdx, side);
+    const sPhotos = getSpreadPhotos(sIdx);
+    const sTopics = getSpreadInterviewTopics(sIdx);
+    const sCaption = spreadCaptions[sIdx];
+
+    const isPhotoPage = format === 'photo';
+    const photoUri = side === 'right' ? sPhotos[2] || sPhotos[1] : sPhotos[0];
+
+    let kicker = '이야기';
+    let title = '';
+    let excerpt = '';
+
+    if (sDef.category === 'prologue' && side === 'left') {
+      kicker = 'PROLOGUE';
+      title = bookTitle;
+      excerpt = prologueEssay;
+    } else if (sDef.category === 'epilogue' && side === 'left') {
+      kicker = 'WORD INDEX';
+      title = '우리 가족 낱말 사전';
+      excerpt =
+        familyWordIndexList.length > 0
+          ? familyWordIndexList
+              .slice(0, 5)
+              .map((w: any) => `#${typeof w === 'string' ? w : w?.word || ''}`)
+              .filter((w) => w.length > 1)
+              .join(' ')
+          : `메시지 ${realMessageCount} · 문답 ${answeredSmallTalkCount} · 사진 ${realPhotoCount}`;
+    } else if (sDef.category === 'epilogue' && side === 'right') {
+      kicker = 'EPILOGUE';
+      title = '끝나지 않을 이야기';
+      excerpt = epilogueEssay;
+    } else if (!isPhotoPage) {
+      kicker = `CHAPTER ${String(sIdx).padStart(2, '0')}`;
+      title = sTopics[0]?.topic || '우리 가족 스몰톡';
+      excerpt = sCaption || '가족의 답변과 이야기가 담긴 페이지입니다.';
+    }
+
+    return (
+      <TouchableOpacity
+        key={`overview-p-${pageNum}`}
+        style={[
+          styles.overviewThumbCard,
+          {
+            width: overviewThumbWidth,
+            height: overviewThumbHeight,
+            backgroundColor: currentTheme.bg,
+            borderColor: isActive ? colors.primary : currentTheme.border,
+          },
+          isActive && styles.overviewThumbCardActive,
+        ]}
+        onPress={() => handleSelectOverviewPage(pageNum)}
+        activeOpacity={0.82}
+        accessibilityRole="button"
+        accessibilityLabel={`${pageNum}페이지 편집으로 이동`}
+      >
+        <View style={styles.overviewThumbTopRow}>
+          <View style={[styles.overviewThumbBadge, isActive && styles.overviewThumbBadgeActive]}>
+            <Text style={styles.overviewThumbBadgeText}>{label}</Text>
+          </View>
+          {isActive && (
+            <View style={styles.overviewThumbEditPill}>
+              <Text style={styles.overviewThumbEditPillText}>현재</Text>
+            </View>
+          )}
+        </View>
+
+        {isPhotoPage ? (
+          photoUri ? (
+            <Image source={{ uri: photoUri }} style={styles.overviewThumbPhoto} resizeMode="cover" />
+          ) : (
+            <View style={styles.overviewThumbEmpty}>
+              <Camera size={22} color="#A8A29E" />
+              <Text style={styles.overviewThumbEmptyText}>
+                {isVolumeLocked ? '사진 없음' : '탭하여 사진 추가'}
+              </Text>
+            </View>
+          )
+        ) : (
+          <View style={styles.overviewThumbTextBody}>
+            <View>
+              <Text style={[styles.overviewThumbKicker, { color: currentTheme.accent }]} numberOfLines={1}>
+                {kicker}
+              </Text>
+              <Text style={[styles.overviewThumbTitle, { color: currentTheme.text }]} numberOfLines={2}>
+                {title}
+              </Text>
+              <Text style={[styles.overviewThumbExcerpt, { color: themeSubBodyColor }]} numberOfLines={4}>
+                {excerpt}
+              </Text>
+            </View>
+            <Text style={styles.overviewThumbFootHint}>
+              {isVolumeLocked ? '탭하여 보기 →' : '탭하여 편집 →'}
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <View style={styles.container}>
       {/* ========================================================= */}
@@ -1605,51 +1825,50 @@ export default function PhotobookStudioScreen({
               <Bookmark size={12} color="#FF6B47" strokeWidth={2.6} />
             )}
           </View>
-          <Text style={styles.headerBookTitle}>{currentVolObj.label}</Text>
+          <Text style={styles.headerBookTitle} numberOfLines={1}>
+            {currentVolObj.label}
+          </Text>
           {saveStatus === 'saving' ? (
-            <View style={{ backgroundColor: '#F5F5F4', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6, marginLeft: 4 }}>
-              <Text style={{ fontSize: 9, fontWeight: '700', color: '#78716C' }}>저장 중</Text>
+            <View style={[styles.headerStatusBadge, { backgroundColor: '#F5F5F4' }]}>
+              <Text style={[styles.headerStatusBadgeText, { color: '#78716C' }]}>저장 중</Text>
             </View>
           ) : saveStatus === 'saved' ? (
-            <View style={{ backgroundColor: '#F0FDF4', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6, marginLeft: 4 }}>
-              <Text style={{ fontSize: 9, fontWeight: '700', color: '#15803D' }}>저장됨 ✓</Text>
+            <View style={[styles.headerStatusBadge, { backgroundColor: '#F0FDF4' }]}>
+              <Text style={[styles.headerStatusBadgeText, { color: '#15803D' }]}>저장됨 ✓</Text>
             </View>
           ) : null}
           {isVolumeLocked && (
-            <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6, marginLeft: 4 }}>
-              <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#15803D' }}>발간 완료</Text>
+            <View style={[styles.headerStatusBadge, { backgroundColor: '#DCFCE7' }]}>
+              <Text style={[styles.headerStatusBadgeText, { fontWeight: '800', color: '#15803D' }]}>
+                발간 완료
+              </Text>
             </View>
           )}
-          <ChevronDown size={13} color="#78716C" style={{ marginLeft: 2 }} />
+          <ChevronDown size={14} color="#78716C" style={{ marginLeft: 2, flexShrink: 0 }} />
         </TouchableOpacity>
 
         {/* 우측 컨트롤: 주문내역 + 한 장씩 / 전체 보기 전환 */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View style={styles.headerRightControls}>
           <TouchableOpacity
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#E7E5E4',
-              paddingHorizontal: 7,
-              paddingVertical: 5,
-              borderRadius: 9,
-            }}
+            style={styles.headerOrderBtn}
             onPress={handleOpenOrderHistory}
             activeOpacity={0.8}
           >
-            <Package size={11} color="#1C1917" style={{ marginRight: 3 }} />
-            <Text style={{ fontSize: 10, fontWeight: '700', color: '#1C1917' }}>주문</Text>
+            <Package size={12} color="#1C1917" style={{ marginRight: 3 }} />
+            <Text style={styles.headerOrderBtnText}>주문</Text>
           </TouchableOpacity>
 
           <View style={styles.headerModeSwitcher}>
             <TouchableOpacity
               style={[styles.headerModeTab, studioViewMode === 'layout' && styles.headerModeTabActive]}
-              onPress={() => setStudioViewMode('layout')}
+              onPress={() => {
+                if (studioViewMode !== 'layout') {
+                  handleSelectOverviewPage(currentPageNum);
+                }
+              }}
               activeOpacity={0.8}
             >
-              <BookOpen size={11} color={studioViewMode === 'layout' ? colors.primary : colors.text.secondary} style={{ marginRight: 2 }} />
+              <BookOpen size={12} color={studioViewMode === 'layout' ? colors.primary : colors.text.secondary} style={{ marginRight: 3 }} />
               <Text style={[styles.headerModeTabText, studioViewMode === 'layout' && styles.headerModeTabTextActive]}>
                 한 장씩
               </Text>
@@ -1660,7 +1879,7 @@ export default function PhotobookStudioScreen({
               onPress={() => setStudioViewMode('scroll')}
               activeOpacity={0.8}
             >
-              <Scroll size={11} color={studioViewMode === 'scroll' ? colors.primary : colors.text.secondary} style={{ marginRight: 2 }} />
+              <Scroll size={12} color={studioViewMode === 'scroll' ? colors.primary : colors.text.secondary} style={{ marginRight: 3 }} />
               <Text style={[styles.headerModeTabText, studioViewMode === 'scroll' && styles.headerModeTabTextActive]}>
                 전체 보기
               </Text>
@@ -1684,13 +1903,67 @@ export default function PhotobookStudioScreen({
       {/* ========================================================= */}
       {studioViewMode === 'layout' ? (
         <>
-          {/* 통합 스마트 컨트롤 HUD 바 */}
+          {/* 통합 스마트 컨트롤 HUD 바 (520px 폭에서도 우측 잘림 없는 flexWrap 2줄 이내 배치) */}
           <View style={styles.canvasHudBar}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.canvasHudScrollContent}
-            >
+            <View style={styles.canvasHudWrap}>
+              {/* 낱장 페이지 선택 드롭다운 & 1페이지씩 넘김 화살표 */}
+              <View style={styles.hudPageGroup}>
+                <TouchableOpacity
+                  style={[styles.hudArrowMini, currentPageNum === 0 && { opacity: 0.3 }]}
+                  disabled={currentPageNum === 0}
+                  onPress={() => handleGoToPage(currentPageNum - 1)}
+                  activeOpacity={0.7}
+                  accessibilityLabel="이전 페이지"
+                >
+                  <ChevronLeft size={14} color="#1C1917" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.hudPageDropdown}
+                  onPress={() => setPagePickerModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.hudPageDropdownText}>
+                    {currentPageNum === 0 ? '겉표지' : `P.${currentPageNum}/${TOTAL_PHOTOBOOK_PAGES}`}
+                  </Text>
+                  <ChevronDown size={11} color="#78716C" style={{ marginLeft: 3 }} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.hudArrowMini, currentPageNum === TOTAL_PHOTOBOOK_PAGES && { opacity: 0.3 }]}
+                  disabled={currentPageNum === TOTAL_PHOTOBOOK_PAGES}
+                  onPress={() => handleGoToPage(currentPageNum + 1)}
+                  activeOpacity={0.7}
+                  accessibilityLabel="다음 페이지"
+                >
+                  <ChevronRight size={14} color="#1C1917" />
+                </TouchableOpacity>
+              </View>
+
+              {/* 테마 선택 칩 */}
+              <TouchableOpacity
+                style={styles.hudChip}
+                onPress={() => (isVolumeLocked ? showLockedAlert() : setThemePickerModalVisible(true))}
+                activeOpacity={0.8}
+              >
+                <Palette size={13} color={currentTheme.accent} style={{ marginRight: 4 }} />
+                <Text style={styles.hudChipText}>{currentTheme.name}</Text>
+                <ChevronDown size={11} color="#78716C" style={{ marginLeft: 3 }} />
+              </TouchableOpacity>
+
+              {/* 폰트 & 크기 선택 칩 */}
+              <TouchableOpacity
+                style={styles.hudChip}
+                onPress={() => (isVolumeLocked ? showLockedAlert() : setFontPickerModalVisible(true))}
+                activeOpacity={0.8}
+              >
+                <Type size={13} color="#FF6B47" style={{ marginRight: 4 }} />
+                <Text style={styles.hudChipText}>
+                  {bookFontFamily === 'serif' ? '명조' : bookFontFamily === 'sans' ? '고딕' : '손글씨'}·{bookFontSize === 'small' ? '소' : bookFontSize === 'large' ? '대' : '중'}
+                </Text>
+                <ChevronDown size={11} color="#78716C" style={{ marginLeft: 3 }} />
+              </TouchableOpacity>
+
               {/* 완성도 칩 + 원터치 자동 채우기 */}
               {!isVolumeLocked && (
                 <>
@@ -1712,7 +1985,7 @@ export default function PhotobookStudioScreen({
                     activeOpacity={0.8}
                   >
                     <CheckCircle2
-                      size={12}
+                      size={13}
                       color={photoCompletionInfo.filledCount === photoCompletionInfo.totalCount ? '#16A34A' : '#FF6B47'}
                       style={{ marginRight: 4 }}
                     />
@@ -1722,7 +1995,7 @@ export default function PhotobookStudioScreen({
                         photoCompletionInfo.filledCount === photoCompletionInfo.totalCount && { color: '#15803D' },
                       ]}
                     >
-                      완성도 {photoCompletionInfo.filledCount}/{photoCompletionInfo.totalCount}
+                      사진 {photoCompletionInfo.filledCount}/{photoCompletionInfo.totalCount}
                     </Text>
                   </TouchableOpacity>
 
@@ -1731,67 +2004,11 @@ export default function PhotobookStudioScreen({
                     onPress={handleAutoFillEmptyPhotos}
                     activeOpacity={0.8}
                   >
-                    <Wand2 size={11} color="#FF6B47" style={{ marginRight: 4 }} />
-                    <Text style={[styles.hudChipText, { color: '#FF6B47', fontWeight: '800' }]}>사진 자동 채우기</Text>
+                    <Wand2 size={12} color="#FF6B47" style={{ marginRight: 4 }} />
+                    <Text style={[styles.hudChipText, { color: '#FF6B47', fontWeight: '800' }]}>자동 채우기</Text>
                   </TouchableOpacity>
                 </>
               )}
-
-              {/* 테마 선택 칩 */}
-              <TouchableOpacity
-                style={styles.hudChip}
-                onPress={() => (isVolumeLocked ? showLockedAlert() : setThemePickerModalVisible(true))}
-                activeOpacity={0.8}
-              >
-                <Palette size={12} color={currentTheme.accent} style={{ marginRight: 4 }} />
-                <Text style={styles.hudChipText}>{currentTheme.name}</Text>
-                <ChevronDown size={11} color="#78716C" style={{ marginLeft: 3 }} />
-              </TouchableOpacity>
-
-              {/* 폰트 & 크기 선택 칩 */}
-              <TouchableOpacity
-                style={styles.hudChip}
-                onPress={() => (isVolumeLocked ? showLockedAlert() : setFontPickerModalVisible(true))}
-                activeOpacity={0.8}
-              >
-                <Type size={12} color="#FF6B47" style={{ marginRight: 4 }} />
-                <Text style={styles.hudChipText}>
-                  {bookFontFamily === 'serif' ? '명조' : bookFontFamily === 'sans' ? '고딕' : '손글씨'} · {bookFontSize === 'small' ? '소' : bookFontSize === 'large' ? '대' : '중'}
-                </Text>
-                <ChevronDown size={11} color="#78716C" style={{ marginLeft: 3 }} />
-              </TouchableOpacity>
-
-              {/* 낱장 페이지 선택 드롭다운 & 1페이지씩 넘김 화살표 */}
-              <View style={styles.hudPageGroup}>
-                <TouchableOpacity
-                  style={[styles.hudArrowMini, currentPageNum === 0 && { opacity: 0.3 }]}
-                  disabled={currentPageNum === 0}
-                  onPress={() => handleGoToPage(currentPageNum - 1)}
-                  activeOpacity={0.7}
-                >
-                  <ChevronLeft size={13} color="#1C1917" />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.hudPageDropdown}
-                  onPress={() => setPagePickerModalVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.hudPageDropdownText}>
-                    {currentPageNum === 0 ? '📘 겉표지' : `P.${currentPageNum} / ${TOTAL_PHOTOBOOK_PAGES}P`}
-                  </Text>
-                  <ChevronDown size={10} color="#78716C" style={{ marginLeft: 3 }} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.hudArrowMini, currentPageNum === TOTAL_PHOTOBOOK_PAGES && { opacity: 0.3 }]}
-                  disabled={currentPageNum === TOTAL_PHOTOBOOK_PAGES}
-                  onPress={() => handleGoToPage(currentPageNum + 1)}
-                  activeOpacity={0.7}
-                >
-                  <ChevronRight size={13} color="#1C1917" />
-                </TouchableOpacity>
-              </View>
 
               {/* 크게 보기 (1:1 전체화면 뷰어) 버튼 */}
               <TouchableOpacity
@@ -1799,10 +2016,10 @@ export default function PhotobookStudioScreen({
                 onPress={() => handleOpenFullViewer(currentPageNum)}
                 activeOpacity={0.8}
               >
-                <Eye size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
+                <Eye size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
                 <Text style={styles.singlePageViewerJumpBtnText}>크게 보기</Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           </View>
 
           {/* 가로 스크롤 페이징 캔버스 */}
@@ -1818,6 +2035,9 @@ export default function PhotobookStudioScreen({
                 if (measured > 0 && Math.abs(measured - pageViewportWidth) >= 1) {
                   setPageViewportWidth(measured);
                 }
+                if (measured > 0 && pendingLayoutScrollPageRef.current !== null) {
+                  flushPendingLayoutScroll(measured);
+                }
               }}
             >
               <ScrollView
@@ -1826,6 +2046,7 @@ export default function PhotobookStudioScreen({
                 pagingEnabled
                 scrollEventThrottle={16}
                 showsHorizontalScrollIndicator={false}
+                onContentSizeChange={() => flushPendingLayoutScroll()}
                 onScroll={handlePageScroll}
                 onMomentumScrollEnd={handleMomentumScrollEnd}
                 onScrollEndDrag={handleMomentumScrollEnd}
@@ -2128,80 +2349,138 @@ export default function PhotobookStudioScreen({
           </ScrollView>
         </>
       ) : (
-        /* 스크롤 형식: 표지부터 16P까지 세로 연속 피드로 완독 감상 */
+        /* 전체 보기: 표지 + 1~16P 스프레드 2열 썸네일 그리드 (탭하여 즉시 편집 이동) */
         <ScrollView
           style={styles.previewScrollFeed}
           contentContainerStyle={styles.previewScrollFeedContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.previewCoverCard, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border, width: a5CanvasWidth, height: a5CanvasHeight }]}>
-            {renderCoverPage(true)}
-          </View>
-
-          {SPREAD_DEFINITIONS.map((sDef, sIdx) => (
-            <View key={sDef.spreadIndex} style={styles.previewSpreadFeedBlock}>
-              <View style={styles.previewSpreadSectionHeader}>
-                <View style={styles.previewSpreadTag}>
-                  <Text style={styles.previewSpreadTagText}>P.{sDef.leftPage} - P.{sDef.rightPage}</Text>
-                </View>
+          <View style={{ width: overviewGridMaxWidth }}>
+            <View style={styles.overviewGridHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.overviewGridTitle}>전체 페이지 한눈에 보기 (표지 + 16P)</Text>
+                <Text style={styles.overviewGridSub}>원하는 페이지 썸네일을 탭하면 바로 편집으로 이동합니다.</Text>
               </View>
+            </View>
 
-              <View style={[styles.previewPageSingleCard, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border, width: a5CanvasWidth, height: a5CanvasHeight }]}>
-                <View style={styles.previewPageNumBadge}>
-                  <Text style={styles.previewPageNumBadgeText}>P.{sDef.leftPage}</Text>
+            {/* 1행: 겉표지 썸네일 + 권차 요약/빠른 액션 카드 */}
+            <View style={styles.overviewSpreadBlock}>
+              <View style={styles.overviewSpreadHeader}>
+                <View style={styles.overviewSpreadBadge}>
+                  <Text style={styles.overviewSpreadBadgeText}>COVER</Text>
                 </View>
-                <View style={styles.previewPageSingleInner}>
-                  {renderPage(sIdx, 'left', true)}
-                </View>
+                <Text style={styles.overviewSpreadCaption} numberOfLines={1}>
+                  표지 & 권차 구성 요약
+                </Text>
               </View>
-
-              <View style={[styles.previewPageSingleCard, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border, width: a5CanvasWidth, height: a5CanvasHeight }]}>
-                <View style={styles.previewPageNumBadge}>
-                  <Text style={styles.previewPageNumBadgeText}>P.{sDef.rightPage}</Text>
-                </View>
-                <View style={styles.previewPageSingleInner}>
-                  {renderPage(sIdx, 'right', true)}
+              <View style={styles.overviewRow}>
+                {renderOverviewThumbnail(0, -1, 'cover')}
+                <View
+                  style={[
+                    styles.overviewSummaryCard,
+                    { width: overviewThumbWidth, height: overviewThumbHeight },
+                  ]}
+                >
+                  <View>
+                    <Text style={styles.overviewSummaryTitle} numberOfLines={2}>
+                      {bookTitle}
+                    </Text>
+                    <Text style={styles.overviewSummaryMeta} numberOfLines={3}>
+                      {currentVolObj.label} · 16P 양장본{'\n'}
+                      테마: {currentTheme.name}{'\n'}
+                      사진: {photoCompletionInfo.filledCount}/{photoCompletionInfo.totalCount}장
+                    </Text>
+                  </View>
+                  <View>
+                    {!isVolumeLocked && photoCompletionInfo.emptySlots.length > 0 && (
+                      <TouchableOpacity
+                        style={styles.overviewSummaryActionBtn}
+                        onPress={handleAutoFillEmptyPhotos}
+                        activeOpacity={0.8}
+                      >
+                        <Wand2 size={12} color="#FF6B47" style={{ marginRight: 4 }} />
+                        <Text style={styles.overviewSummaryActionBtnText}>빈 사진 자동 채우기</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[
+                        styles.overviewSummaryActionBtn,
+                        { backgroundColor: '#FAF8F3', borderColor: '#E7E5E4' },
+                      ]}
+                      onPress={() => handleOpenFullViewer(currentPageNum)}
+                      activeOpacity={0.8}
+                    >
+                      <Eye size={12} color="#1C1917" style={{ marginRight: 4 }} />
+                      <Text style={[styles.overviewSummaryActionBtnText, { color: '#1C1917' }]}>
+                        크게 보기 뷰어
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
             </View>
-          ))}
 
-          <View style={styles.previewBottomCtaCard}>
-            <Text style={styles.previewBottomCtaTitle}>
-              {isVolumeLocked ? '우리 가족의 소중한 완성본 도서 📖' : '우리 가족만의 15×21cm A5 이야기책 📖'}
-            </Text>
-            <Text style={styles.previewBottomCtaSub}>
-              {isVolumeLocked
-                ? '이 책은 실물 양장본 발간 및 인쇄 주문이 완료되어 영구 보존 모드로 열람됩니다.\n새로운 가족의 추억은 다음 권차에서 계속 만들어보세요!'
-                : '매일 나눈 스몰톡과 소중한 사진이 영구 보존용 양장 하드커버 도서로 완성됩니다.'}
-            </Text>
-            {isVolumeLocked ? (
-              <TouchableOpacity
-                style={[styles.previewBottomOrderBtn, { backgroundColor: '#FF6B47' }]}
-                onPress={handleStartNextVolume}
-                activeOpacity={0.85}
-              >
-                <BookOpen size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.previewBottomOrderBtnText}>
-                  다음 권차(이야기책) 시작하기 ✨
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.previewBottomOrderBtn}
-                onPress={handleOpenOrderModalWithCheck}
-                activeOpacity={0.85}
-              >
-                <Gift size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.previewBottomOrderBtnText}>
-                  {isFullyCovered
-                    ? '가족 포인트 12,000 P로 실물 포토북 무료 교환하기 🎁'
-                    : usedPoints > 0
-                    ? `포인트 -${usedPoints.toLocaleString()} P 할인받고 ${cashDiff.toLocaleString()}원 주문하기 📦`
-                    : '12,000원으로 실물 양장 포토북 주문하기 📦'}
-                </Text>
-              </TouchableOpacity>
-            )}
+            {/* 2~9행: 1~16P 8개 스프레드 2열 썸네일 그리드 */}
+            {SPREAD_DEFINITIONS.map((sDef, sIdx) => (
+              <View key={sDef.spreadIndex} style={styles.overviewSpreadBlock}>
+                <View style={styles.overviewSpreadHeader}>
+                  <View style={styles.overviewSpreadBadge}>
+                    <Text style={styles.overviewSpreadBadgeText}>
+                      P.{sDef.leftPage} - P.{sDef.rightPage}
+                    </Text>
+                  </View>
+                  <Text style={styles.overviewSpreadCaption} numberOfLines={1}>
+                    {sDef.category === 'prologue'
+                      ? '프롤로그 & 대표 사진'
+                      : sDef.category === 'epilogue'
+                      ? '낱말 사전 & 에필로그'
+                      : `챕터 ${String(sIdx).padStart(2, '0')} · 이야기 & 사진`}
+                  </Text>
+                </View>
+                <View style={styles.overviewRow}>
+                  {renderOverviewThumbnail(sDef.leftPage, sIdx, 'left')}
+                  {renderOverviewThumbnail(sDef.rightPage, sIdx, 'right')}
+                </View>
+              </View>
+            ))}
+
+            <View style={[styles.previewBottomCtaCard, { width: '100%' }]}>
+              <Text style={styles.previewBottomCtaTitle}>
+                {isVolumeLocked ? '우리 가족의 소중한 완성본 도서 📖' : '우리 가족만의 15×21cm A5 이야기책 📖'}
+              </Text>
+              <Text style={styles.previewBottomCtaSub}>
+                {isVolumeLocked
+                  ? '이 책은 실물 양장본 인쇄 주문이 접수되어 영구 보존 모드로 열람됩니다.\n새로운 가족의 추억은 다음 권차에서 계속 만들어보세요!'
+                  : '매일 나눈 스몰톡과 소중한 사진이 영구 보존용 양장 하드커버 도서로 완성됩니다.'}
+              </Text>
+              {isVolumeLocked ? (
+                <TouchableOpacity
+                  style={[styles.previewBottomOrderBtn, { backgroundColor: '#FF6B47' }]}
+                  onPress={handleStartNextVolume}
+                  activeOpacity={0.85}
+                >
+                  <BookOpen size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text style={styles.previewBottomOrderBtnText}>
+                    다음 권차(이야기책) 시작하기 ✨
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={styles.previewBottomOrderBtn}
+                  onPress={handleOpenOrderModalWithCheck}
+                  activeOpacity={0.85}
+                >
+                  <Gift size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text style={styles.previewBottomOrderBtnText}>
+                    {isFullyCovered
+                      ? '가족 포인트 12,000 P로 실물 포토북 무료 교환하기 🎁'
+                      : usedPoints > 0
+                      ? `포인트 -${usedPoints.toLocaleString()} P 할인받고 ${cashDiff.toLocaleString()}원 주문하기 📦`
+                      : '12,000원으로 실물 양장 포토북 주문하기 📦'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </ScrollView>
       )}

@@ -85,7 +85,22 @@ function HomeSmallTalkCardComponent({
 
   return (
     <View style={styles.cardSection}>
-      <View style={[styles.dashboardCard, styles.smallTalkHomeCard]}>
+      <View
+        style={[
+          styles.dashboardCard,
+          styles.smallTalkHomeCard,
+          isParentsMode && styles.smallTalkHomeCardParentsHero,
+        ]}
+      >
+        {isParentsMode && (
+          <View style={styles.smallTalkParentsHeroBanner}>
+            <Heart size={14} color={colors.primaryText} fill={colors.primaryLight} />
+            <Text style={styles.smallTalkParentsHeroBannerText}>
+              오늘 안부 한 줄
+            </Text>
+          </View>
+        )}
+
         {/* 상단 헤더: 라벨 + 포인트 뱃지 + 스몰톡 전체 보기 */}
         <View style={styles.cardHeaderRow}>
           <View style={styles.cardHeaderLeftCol}>
@@ -103,7 +118,7 @@ function HomeSmallTalkCardComponent({
                 <Text
                   style={[
                     styles.smallTalkPointsPillText,
-                    isParentsMode && { fontSize: fs(10) },
+                    isParentsMode && { fontSize: fs(12) },
                   ]}
                 >
                   +5 P
@@ -145,7 +160,7 @@ function HomeSmallTalkCardComponent({
           <Text
             style={[
               styles.smallTalkQuestionText,
-              isParentsMode && { fontSize: fs(16), lineHeight: fs(23) },
+              isParentsMode && { fontSize: fs(18), lineHeight: fs(25) },
             ]}
           >
             {topicTitle}
@@ -164,7 +179,7 @@ function HomeSmallTalkCardComponent({
                 <Text
                   style={[
                     styles.myAnswerBadgeText,
-                    isParentsMode && { fontSize: fs(11) },
+                    isParentsMode && { fontSize: fs(12) },
                   ]}
                   numberOfLines={1}
                 >
@@ -191,7 +206,7 @@ function HomeSmallTalkCardComponent({
             <Text
               style={[
                 styles.myAnswerContentText,
-                isParentsMode && { fontSize: fs(14), lineHeight: fs(20) },
+                isParentsMode && { fontSize: fs(14), lineHeight: fs(21) },
               ]}
               numberOfLines={2}
             >
@@ -203,37 +218,46 @@ function HomeSmallTalkCardComponent({
             <TextInput
               style={[
                 styles.quickAnswerInput,
-                isParentsMode && { fontSize: fs(13.5), paddingVertical: 10 },
+                isParentsMode && { fontSize: fs(14), paddingVertical: 11 },
               ]}
               placeholder="답변을 남겨보세요... (+5P)"
-              placeholderTextColor="#A8A29E"
+              placeholderTextColor={colors.text.secondary}
               value={smallTalkInputText}
               onChangeText={setSmallTalkInputText}
               multiline={false}
               returnKeyType="send"
               onSubmitEditing={handleQuickSubmitSmallTalk}
             />
-            <TouchableOpacity
-              style={[
-                styles.quickAnswerSubmitBtn,
-                isParentsMode && { paddingHorizontal: 14, paddingVertical: 10 },
-                (!smallTalkInputText.trim() || isSubmittingAnswer) &&
-                  styles.quickAnswerSubmitBtnDisabled,
-              ]}
-              onPress={handleQuickSubmitSmallTalk}
-              disabled={!smallTalkInputText.trim() || isSubmittingAnswer}
-              activeOpacity={0.85}
-            >
-              <Send size={isParentsMode ? 16 : 14} color="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text
-                style={[
-                  styles.quickAnswerSubmitBtnText,
-                  isParentsMode && { fontSize: fs(12.5) },
-                ]}
-              >
-                등록
-              </Text>
-            </TouchableOpacity>
+            {(() => {
+              const isSubmitDisabled = !smallTalkInputText.trim() || isSubmittingAnswer;
+              return (
+                <TouchableOpacity
+                  style={[
+                    styles.quickAnswerSubmitBtn,
+                    isParentsMode && { paddingHorizontal: 15, paddingVertical: 11 },
+                    isSubmitDisabled && styles.quickAnswerSubmitBtnDisabled,
+                  ]}
+                  onPress={handleQuickSubmitSmallTalk}
+                  disabled={isSubmitDisabled}
+                  activeOpacity={0.85}
+                >
+                  <Send
+                    size={isParentsMode ? 16 : 14}
+                    color={isSubmitDisabled ? colors.text.secondary : '#FFFFFF'}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text
+                    style={[
+                      styles.quickAnswerSubmitBtnText,
+                      isSubmitDisabled && styles.quickAnswerSubmitBtnTextDisabled,
+                      isParentsMode && { fontSize: fs(13) },
+                    ]}
+                  >
+                    등록
+                  </Text>
+                </TouchableOpacity>
+              );
+            })()}
           </View>
         )}
 
@@ -247,7 +271,7 @@ function HomeSmallTalkCardComponent({
           <Text
             style={[
               styles.smallTalkParticipationText,
-              isParentsMode && { fontSize: fs(11.5) },
+              isParentsMode && { fontSize: fs(12) },
             ]}
           >
             가족 참여:{' '}
@@ -259,7 +283,7 @@ function HomeSmallTalkCardComponent({
           <Text
             style={[
               styles.smallTalkBonusHint,
-              isParentsMode && { fontSize: fs(11) },
+              isParentsMode && { fontSize: fs(12) },
             ]}
           >
             {allAnswered
@@ -326,10 +350,10 @@ function HomeNicknameModalComponent({
 
           <Text
             style={{
-              fontSize: 12,
-              color: '#78716C',
+              fontSize: 13,
+              color: colors.text.secondary,
               marginBottom: 12,
-              lineHeight: 17,
+              lineHeight: 19,
             }}
           >
             홈 화면 상단에 표시될 우리 집만의 다정한 별칭을 지어보세요. 온 가족의 홈
@@ -338,9 +362,9 @@ function HomeNicknameModalComponent({
 
           <Text
             style={{
-              fontSize: 12,
+              fontSize: 12.5,
               fontWeight: '700',
-              color: '#78716C',
+              color: colors.text.secondary,
               marginBottom: 8,
             }}
           >
@@ -366,15 +390,15 @@ function HomeNicknameModalComponent({
                     paddingVertical: 7,
                     borderRadius: 14,
                     borderWidth: 1.5,
-                    borderColor: isSelected ? '#FF6B47' : '#F5F0E8',
+                    borderColor: isSelected ? colors.primaryCta : '#F5F0E8',
                     backgroundColor: isSelected ? '#FFF5F2' : '#FFFFFF',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: 12.5,
                       fontWeight: isSelected ? '800' : '600',
-                      color: isSelected ? '#FF6B47' : '#78716C',
+                      color: isSelected ? colors.primaryText : colors.text.secondary,
                     }}
                   >
                     {preset}
@@ -386,9 +410,9 @@ function HomeNicknameModalComponent({
 
           <Text
             style={{
-              fontSize: 12,
+              fontSize: 12.5,
               fontWeight: '700',
-              color: '#78716C',
+              color: colors.text.secondary,
               marginBottom: 6,
             }}
           >
@@ -406,7 +430,7 @@ function HomeNicknameModalComponent({
               marginBottom: 14,
             }}
             placeholder="예: 행복한 김씨네 가족, 우당탕탕 우리집"
-            placeholderTextColor="#AEAEB2"
+            placeholderTextColor={colors.text.secondary}
             value={tempNickname}
             onChangeText={setTempNickname}
             maxLength={16}
@@ -415,7 +439,7 @@ function HomeNicknameModalComponent({
           <TouchableOpacity
             style={{
               flexDirection: 'row',
-              backgroundColor: '#FF6B47',
+              backgroundColor: colors.primaryCta,
               padding: 14,
               borderRadius: 16,
               justifyContent: 'center',
@@ -517,14 +541,14 @@ function HomeModeSelectModalComponent({
 
           <Text
             style={{
-              fontSize: 13,
+              fontSize: 13.5,
               color: colors.text.secondary,
-              lineHeight: 19,
+              lineHeight: 20,
               marginBottom: 16,
             }}
           >
             내 계정에 맞춰 홈 화면 카드 순서와 글씨 크기를 맞춤 구성해 드려요.
-            가족 탭에서 언제든 바꿀 수 있어요.
+            우상단 내 가족 메뉴에서 언제든 바꿀 수 있어요.
           </Text>
 
           {/* 선택지 1: 아이와 함께 */}
@@ -553,12 +577,12 @@ function HomeModeSelectModalComponent({
                 marginRight: 12,
               }}
             >
-              <Smile size={22} color={colors.primary} />
+              <Smile size={22} color={colors.primaryText} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  fontSize: 15,
+                  fontSize: 15.5,
                   fontWeight: '800',
                   color: colors.text.primary,
                   marginBottom: 3,
@@ -568,15 +592,15 @@ function HomeModeSelectModalComponent({
               </Text>
               <Text
                 style={{
-                  fontSize: 12,
+                  fontSize: 13,
                   color: colors.text.secondary,
-                  lineHeight: 17,
+                  lineHeight: 19,
                 }}
               >
                 반려몽 · 오늘의 집안일 · 스몰톡 · 일정 · 포토북 순
               </Text>
             </View>
-            <ChevronRight size={18} color={colors.primary} />
+            <ChevronRight size={18} color={colors.primaryText} />
           </TouchableOpacity>
 
           {/* 선택지 2: 부모님과 함께 */}
@@ -605,12 +629,12 @@ function HomeModeSelectModalComponent({
                 marginRight: 12,
               }}
             >
-              <Heart size={22} color={colors.pointDark} />
+              <Heart size={22} color="#92400E" />
             </View>
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  fontSize: 15,
+                  fontSize: 15.5,
                   fontWeight: '800',
                   color: colors.text.primary,
                   marginBottom: 3,
@@ -620,15 +644,15 @@ function HomeModeSelectModalComponent({
               </Text>
               <Text
                 style={{
-                  fontSize: 12,
+                  fontSize: 13,
                   color: colors.text.secondary,
-                  lineHeight: 17,
+                  lineHeight: 19,
                 }}
               >
                 오늘의 스몰톡 · 포토북 · 일정 우선 + 큰 글씨 가독성
               </Text>
             </View>
-            <ChevronRight size={18} color={colors.pointDark} />
+            <ChevronRight size={18} color="#92400E" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -643,7 +667,7 @@ function HomeModeSelectModalComponent({
           >
             <Text
               style={{
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: '700',
                 color: colors.text.secondary,
               }}
