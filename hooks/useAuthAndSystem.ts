@@ -12,6 +12,7 @@ import {
   AppSystemConfig,
 } from '../utils/errorHandler';
 import { registerForPushNotificationsAsync } from '../utils/notifications';
+import { isValidUuid } from '../utils/dateValidation';
 import type { FamilyMember, UserProfile } from '../types/domain';
 import { useStableCallback } from './useStableCallback';
 
@@ -40,24 +41,27 @@ export function useAuthAndSystem({
   const applyAppleReviewerSeedRef = useRef(onApplyAppleReviewerSeed);
   applyAppleReviewerSeedRef.current = onApplyAppleReviewerSeed;
 
-  // 에러 로거 컨텍스트 동기화
+  // 에러 로거 컨텍스트 동기화 (프로필 미생성 상태에서 auth.uid만 전달되어 app_error_logs FK 409 발생하는 것 방지)
   useEffect(() => {
     setErrorLoggerContext({
       familyId: profile?.family_id || null,
-      userId: profile?.id || session?.user?.id || null,
+      userId: profile?.id || null,
       userName: profile?.name || currentUser || null,
       screen: currentScreen,
     });
-  }, [profile?.family_id, profile?.id, profile?.name, session?.user?.id, currentUser, currentScreen]);
+  }, [profile?.family_id, profile?.id, profile?.name, currentUser, currentScreen]);
 
   // Load Real Supabase Profile on Login (로컬 캐시 선반영으로 초기 대기 제거)
   const handleRealUserLogin = async (currentSession: Session) => {
-    const cacheKey = `@famlink_cached_profile_${currentSession.user.id}`;
+    const authUserId = currentSession?.user?.id;
+    if (!authUserId) return;
+
+    const cacheKey = `@famlink_cached_profile_${authUserId}`;
     try {
       const cachedRaw = await AsyncStorage.getItem(cacheKey);
       if (cachedRaw) {
         const cachedProfile = JSON.parse(cachedRaw);
-        if (cachedProfile?.id) {
+        if (cachedProfile?.id && cachedProfile.id === authUserId && cachedProfile.family_code !== 'MOCKED-CODE') {
           setProfile(cachedProfile);
           setCurrentUser(cachedProfile.role || 'mom');
         }
@@ -65,16 +69,39 @@ export function useAuthAndSystem({
     } catch (_) {}
 
     try {
-      const { data: userProfile, error } = await supabase
+      let userProfile: any = null;
+      const { data: joinedProfile, error } = await supabase
         .from('profiles')
         .select('*, families(family_code, created_at)')
-        .eq('id', currentSession.user.id)
-        .single();
+        .eq('id', authUserId)
+        .maybeSingle();
 
-      if (error) throw error;
+      if (!error && joinedProfile?.id) {
+        userProfile = joinedProfile;
+      } else {
+        // families 조인 오류 시 profiles 단건 재조회로 복구
+        const { data: fallbackProfile, error: fallbackError } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', authUserId)
+          .maybeSingle();
+
+        if (fallbackError) throw fallbackError;
+        if (fallbackProfile?.id) {
+          userProfile = fallbackProfile;
+        }
+      }
+
+      if (!userProfile?.id) {
+        // 프로필이 DB에 존재하지 않는 고아 세션: 가짜 프로필 진입 차단
+        await AsyncStorage.removeItem(cacheKey).catch(() => {});
+        setProfile(null);
+        return;
+      }
 
       const formatted: UserProfile = {
         ...userProfile,
+        id: userProfile.id || authUserId,
         email: currentSession.user.email,
         family_code: userProfile.families?.family_code || 'FAM-NONE',
         family_created_at:
@@ -84,17 +111,19 @@ export function useAuthAndSystem({
       setCurrentUser(formatted.role || 'mom');
       AsyncStorage.setItem(cacheKey, JSON.stringify(formatted)).catch(() => {});
 
-      // 활성 유저 지표(DAU/MAU) 및 접속 플랫폼 비동기 기록
-      Promise.resolve(
-        supabase
-          .from('profiles')
-          .update({
-            last_active_at: new Date().toISOString(),
-            platform: Platform.OS,
-            app_version: '1.0.4',
-          })
-          .eq('id', currentSession.user.id)
-      ).catch(() => {});
+      // 활성 유저 지표(DAU/MAU) 및 접속 플랫폼 비동기 기록 (유효한 UUID 프로필일 때만)
+      if (isValidUuid(formatted.id)) {
+        Promise.resolve(
+          supabase
+            .from('profiles')
+            .update({
+              last_active_at: new Date().toISOString(),
+              platform: Platform.OS,
+              app_version: '1.0.4',
+            })
+            .eq('id', formatted.id)
+        ).catch(() => {});
+      }
     } catch (e) {
       console.log('Error fetching user profile from database', e);
     }
@@ -175,9 +204,15 @@ export function useAuthAndSystem({
 
   // Push Notification Token Registration
   useEffect(() => {
-    if (!isSupabaseReady || !session?.user?.id || !profile?.family_id) return;
+    if (
+      !isSupabaseReady ||
+      !isValidUuid(session?.user?.id) ||
+      !isValidUuid(profile?.family_id)
+    ) {
+      return;
+    }
     let isCancelled = false;
-    const userId = session.user.id;
+    const userId = session!.user.id;
     registerForPushNotificationsAsync()
       .then(async (token) => {
         if (token && !isCancelled) {
@@ -210,18 +245,39 @@ export function useAuthAndSystem({
 
   // Auth Completed trigger from AuthScreen
   const handleAuthComplete = useStableCallback(async (newSession: any, newProfile: any) => {
+    const resolvedId = newProfile?.id || newSession?.user?.id;
+    const isReviewerMock = newProfile?.family_code === 'FAM-APPLE01';
+
+    if (isSupabaseReady && !isReviewerMock && (!resolvedId || newProfile?.family_code === 'MOCKED-CODE')) {
+      await supabase.auth.signOut().catch(() => {});
+      setSession(null);
+      setProfile(null);
+      Alert.alert(
+        '프로필 확인 필요',
+        '유효한 프로필 정보를 불러오지 못했습니다. 다시 로그인해 주세요.'
+      );
+      return;
+    }
+
+    const safeProfile = newProfile
+      ? {
+          ...newProfile,
+          id: resolvedId,
+        }
+      : null;
+
     setSession(newSession);
-    setProfile(newProfile);
-    setCurrentUser(newProfile?.role || 'mom');
+    setProfile(safeProfile);
+    setCurrentUser(safeProfile?.role || 'mom');
 
     // 🍎 Apple Reviewer Account (FAM-APPLE01): 10 스몰톡 문답 및 5장 앨범 사진 사전 장전
-    if (newProfile?.family_code === 'FAM-APPLE01') {
+    if (safeProfile?.family_code === 'FAM-APPLE01') {
       applyAppleReviewerSeedRef.current();
     }
 
     if (!isSupabaseReady) {
       await AsyncStorage.setItem('MOCK_SESSION', JSON.stringify(newSession));
-      await AsyncStorage.setItem('MOCK_PROFILE', JSON.stringify(newProfile));
+      await AsyncStorage.setItem('MOCK_PROFILE', JSON.stringify(safeProfile));
       await loadLocalMockStateRef.current();
     }
   });
@@ -239,27 +295,27 @@ export function useAuthAndSystem({
 
   // Apple Guideline 5.1.1(v) 회원 탈퇴 (Account Deletion - auth.users & profiles 완전 삭제)
   const handleDeleteAccount = useStableCallback(async () => {
-    if (isSupabaseReady && profile?.id) {
+    if (isSupabaseReady && (profile?.id || session?.user?.id)) {
       try {
-        const userId = profile.id;
-        // 1. 프로필 삭제 (profiles -> cascade 로 messages, small_talk_responses 등 삭제됨)
-        const { error: profileDelError } = await supabase
-          .from('profiles')
-          .delete()
-          .eq('id', userId);
-
-        if (profileDelError) {
-          console.warn('Profile delete error:', profileDelError.message);
-        }
-
-        // 2. auth.users 계정 자체 완전 삭제 RPC 호출 (동일 이메일 재가입 보장)
+        // 1. delete_user_account RPC로 profiles + auth.users를 원자적으로 완전 삭제
         const { error: rpcError } = await supabase.rpc('delete_user_account');
         if (rpcError) {
-          console.warn('delete_user_account RPC note (fallback to signOut):', rpcError.message);
+          console.error('delete_user_account RPC failed:', rpcError);
+          const isMissingRpc =
+            rpcError.code === 'PGRST202' ||
+            String(rpcError.message || '').toLowerCase().includes('could not find the function');
+          showError(
+            rpcError,
+            isMissingRpc
+              ? '회원 탈퇴 서버 기능(delete_user_account)이 아직 적용되지 않았습니다. 관리자에게 문의해 주세요.'
+              : '회원 탈퇴 처리에 실패했습니다. 계정이 삭제되지 않았으니 잠시 후 다시 시도해 주세요.',
+            'delete_account_rpc'
+          );
+          return;
         }
 
-        // 3. Auth 세션 로그아웃 및 로컬 캐시 정리
-        await supabase.auth.signOut();
+        // 2. RPC 성공 시에만 Auth 세션 로그아웃 및 로컬 캐시 정리
+        await supabase.auth.signOut().catch(() => {});
         await AsyncStorage.clear();
         setSession(null);
         setProfile(null);
@@ -269,7 +325,7 @@ export function useAuthAndSystem({
         );
       } catch (e) {
         console.error('Account deletion failed:', e);
-        showError(e, '회원 탈퇴 처리 중 오류가 발생했습니다.');
+        showError(e, '회원 탈퇴 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'delete_account');
       }
     } else {
       // 로컬/시뮬레이션 모드 탈퇴

@@ -1,5 +1,5 @@
 import { StyleSheet, Platform } from 'react-native';
-import { colors } from '../../theme';
+import { colors, MODAL_SHEET_MAX_WIDTH } from '../../theme';
 
 const styles = StyleSheet.create({
   container: {
@@ -667,6 +667,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   contextMenuCard: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -823,6 +826,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(28, 25, 23, 0.45)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   modalCard: {
     backgroundColor: '#FFFFFF',
@@ -830,6 +834,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     padding: 24,
     width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     maxHeight: '85%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
@@ -1553,6 +1559,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.12,
@@ -2024,6 +2032,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     maxHeight: '82%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },

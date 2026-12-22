@@ -13,6 +13,7 @@ import * as Clipboard from 'expo-clipboard';
 import { X, Package, Truck, Copy, RefreshCw, CreditCard } from 'lucide-react-native';
 import { PhotobookOrderSummary } from '../../services/photobookService';
 import { getVolumeSequenceNumber } from './photobookConstants';
+import { MODAL_SHEET_MAX_WIDTH } from '../../theme';
 
 export const FAMLINK_BANK_ACCOUNT = '3333-28-5683901';
 export const FAMLINK_BANK_LABEL = '카카오뱅크 3333-28-5683901 (예금주: FamLink)';
@@ -184,8 +185,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(28, 25, 23, 0.5)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FAF8F3',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

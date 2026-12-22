@@ -4,6 +4,7 @@ import {
   View,
   TouchableOpacity,
   Dimensions,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,7 +13,7 @@ import PhotobookStudioScreen from './PhotobookStudioScreen';
 import { getTopicForToday, stripEmojis } from '../utils/topics';
 import { fetchSmallTalkTopicsFromDB, getTopicForDateFromList } from '../services/smallTalkService';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme';
+import { colors, WEB_APP_MAX_WIDTH } from '../theme';
 import { styles } from './album/PhotoAlbumStyles';
 import { SmallTalkArchiveView } from './album/SmallTalkArchiveView';
 import type {
@@ -74,7 +75,8 @@ function PhotoAlbumScreen({
   petCharacter = null,
 }: PhotoAlbumScreenProps): React.ReactElement {
   const { width: windowWidth } = useWindowDimensions();
-  const screenWidth = windowWidth || Dimensions.get('window').width;
+  const rawWindowWidth = windowWidth || Dimensions.get('window').width;
+  const screenWidth = Platform.OS === 'web' ? Math.min(rawWindowWidth, WEB_APP_MAX_WIDTH) : rawWindowWidth;
   const isSmallScreen = screenWidth < 380;
 
   // Navigation Tabs: 'photobook' (포토북 스튜디오) | 'smalltalk-archive' (스몰톡 아카이브)

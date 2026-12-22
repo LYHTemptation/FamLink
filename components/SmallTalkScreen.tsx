@@ -43,6 +43,7 @@ import {
 } from '../services/minigameService';
 import { useTransparentImage } from '../lib/imageTransparencyService';
 import { stripEmojis } from '../utils/topics';
+import { withKoreanParticle } from '../utils/koreanParticles';
 
 import {
   getChoreIconMeta,
@@ -79,7 +80,7 @@ export interface SmallTalkScreenProps {
   currentUserProfile?: UserProfile | null;
   points?: number;
   pointHistory?: any[];
-  onAddResponse?: (targetOrText: any, text?: string) => Promise<boolean> | boolean | void;
+  onAddResponse?: (targetOrText: any, text?: string) => Promise<boolean | { ok: boolean; awardedPoints: number }> | boolean | void;
   familyMembers?: FamilyMember[];
   messages?: ChatMessage[];
   onSendOrderNotice?: (orderInfo: any) => Promise<void> | void;
@@ -244,7 +245,7 @@ function SmallTalkScreen({
       const left = DAILY_GAME_REWARD_LIMIT - nextCount;
       Alert.alert(
         '🎉 미니게임 완료!',
-        `${gameTitle}을(를) 멋지게 마쳤어요!\n\n🌱 반려몽이 +${finalExp} EXP를 획득하여 쑥쑥 성장했습니다!\n🎁 오늘 내 남은 성장 보상: ${left > 0 ? `${left}회` : '모두 달성 (이후 자유 연습)'}`
+        `${withKoreanParticle(gameTitle, '을/를')} 멋지게 마쳤어요!\n\n🌱 반려몽이 +${finalExp} EXP를 획득하여 쑥쑥 성장했습니다!\n🎁 오늘 내 남은 성장 보상: ${left > 0 ? `${left}회` : '모두 달성 (이후 자유 연습)'}`
       );
     } else {
       Alert.alert(

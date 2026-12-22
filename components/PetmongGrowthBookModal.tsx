@@ -543,6 +543,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   modalContainer: {
     backgroundColor: '#FFFFFF',
@@ -559,7 +560,7 @@ const styles = StyleSheet.create({
     elevation: 10,
     width: '100%',
     alignSelf: 'center',
-    maxWidth: 620,
+    maxWidth: 520,
   },
   modalContainerMobile: {
     paddingHorizontal: 12,

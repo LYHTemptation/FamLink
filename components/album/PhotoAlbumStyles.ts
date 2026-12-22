@@ -1,7 +1,8 @@
 import { StyleSheet, Dimensions, Platform } from 'react-native';
-import { colors } from '../../theme';
+import { colors, WEB_APP_MAX_WIDTH, MODAL_SHEET_MAX_WIDTH } from '../../theme';
 
-const { width } = Dimensions.get('window');
+const rawWindowWidth = Dimensions.get('window').width;
+const width = Platform.OS === 'web' ? Math.min(rawWindowWidth, WEB_APP_MAX_WIDTH) : rawWindowWidth;
 
 export const styles = StyleSheet.create({
   container: {
@@ -520,6 +521,9 @@ export const styles = StyleSheet.create({
   },
   monthPickerContainer: {
     flex: 1,
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: colors.background,
   },
   monthPickerQuickRow: {

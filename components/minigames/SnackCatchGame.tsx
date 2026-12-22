@@ -10,7 +10,8 @@ import {
   SafeAreaView,
   ScrollView,
 } from 'react-native';
-import { colors } from '../../theme';
+import { colors, WEB_APP_MAX_WIDTH } from '../../theme';
+import { withKoreanParticle } from '../../utils/koreanParticles';
 import {
   Trophy,
   Sparkles,
@@ -315,6 +316,7 @@ export default function SnackCatchGame({
       statusBarTranslucent={true}
       onRequestClose={handleExitPress}
     >
+      <View style={styles.webOuter}>
       <SafeAreaView style={styles.container}>
         {/* --------------------------------------------------------- */}
         {/* TOP HUD BAR (Warm Cozy Living) */}
@@ -549,7 +551,7 @@ export default function SnackCatchGame({
 
                 <Text style={styles.resultTitle}>{gradeInfo.title}</Text>
                 <Text style={styles.resultSubtitle}>
-                  {character?.name || '반려몽'}과(와) {formatSliceTime(stats.survivedSec)} 동안 과일을 베었어요!
+                  {withKoreanParticle(character?.name || '반려몽', '과/와')} {formatSliceTime(stats.survivedSec)} 동안 과일을 베었어요!
                 </Text>
 
                 {/* Stats Grid */}
@@ -697,14 +699,31 @@ export default function SnackCatchGame({
           </View>
         )}
       </SafeAreaView>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  webOuter: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: Platform.OS === 'web' ? '#F3EFE7' : colors.background,
+    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
+  },
   container: {
     flex: 1,
+    width: '100%',
     backgroundColor: colors.background,
+    ...(Platform.OS === 'web'
+      ? {
+          maxWidth: WEB_APP_MAX_WIDTH,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderColor: '#EAE3D6',
+          overflow: 'hidden' as const,
+        }
+      : {}),
   },
   topHud: {
     flexDirection: 'row',

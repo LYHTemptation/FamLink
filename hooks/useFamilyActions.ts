@@ -6,6 +6,8 @@ import { supabase, isSupabaseReady } from '../lib/supabase';
 import { getRequiredExpForLevel, getEvolutionStage } from '../lib/petmongEvolution';
 import { parsePhotobookOrderData } from '../components/ChatScreen';
 import { stripEmojis } from '../utils/topics';
+import { isValidCalendarDate, isValidUuid } from '../utils/dateValidation';
+import { withKoreanParticle } from '../utils/koreanParticles';
 import { showError } from '../utils/errorHandler';
 import { sendExpoPushNotification } from '../utils/notifications';
 import {
@@ -101,9 +103,12 @@ export function useFamilyActions({
   const vitalsSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const petmongCharactersRef = useRef<PetmongCharacter[]>(petmongCharacters);
   petmongCharactersRef.current = petmongCharacters;
+  const smallTalkSubmittingRef = useRef<boolean>(false);
+  const smallTalkAwardedKeysRef = useRef<Set<string>>(new Set());
 
   // 언마운트 및 가족 전환/로그아웃 시 반려몽 생체 게이지 디바운스 타이머 클린업 보장
   useEffect(() => {
+    smallTalkAwardedKeysRef.current.clear();
     return () => {
       if (vitalsSyncTimerRef.current) {
         clearTimeout(vitalsSyncTimerRef.current);
@@ -324,7 +329,7 @@ export function useFamilyActions({
       if (newStage.stage > oldStage.stage) {
         Alert.alert(
           '✨ 축하합니다! 우리 반려몽 진화! ✨',
-          `우리 가족의 수호 반려몽 ${targetChar.name}이(가) [${newStage.stageTitle}] 단계로 멋지게 진화했습니다! 온 가족의 사랑이 결실을 맺었어요! 🐾💖`
+          `우리 가족의 수호 반려몽 ${withKoreanParticle(targetChar.name, '이/가')} [${newStage.stageTitle}] 단계로 멋지게 진화했습니다! 온 가족의 사랑이 결실을 맺었어요! 🐾💖`
         );
       } else {
         Alert.alert(
@@ -1071,18 +1076,55 @@ export function useFamilyActions({
   );
 
   // Calendar Actions
-  const handleAddEvent = async (eventData: any) => {
+  const handleAddEvent = async (
+    eventData: any
+  ): Promise<{ added: boolean; duplicate?: boolean; invalidDate?: boolean }> => {
+    const normalizedTitle = String(eventData?.title || '').trim();
+    const normalizedDate = String(eventData?.date || '').trim();
+    const normalizedEndDate = String(eventData?.endDate || eventData?.date || '').trim();
+    const normalizedTime = String(eventData?.time || '18:00').trim() || '18:00';
+    const normalizedCategory = eventData?.category || '가족';
+
+    if (!normalizedTitle) {
+      return { added: false };
+    }
+
+    if (!isValidCalendarDate(normalizedDate) || !isValidCalendarDate(normalizedEndDate)) {
+      Alert.alert(
+        '날짜 확인',
+        '존재하지 않는 날짜입니다. 올바른 YYYY-MM-DD 형식의 날짜를 입력해 주세요.\n(예: 2026-08-03)'
+      );
+      return { added: false, invalidDate: true };
+    }
+
+    if (normalizedDate > normalizedEndDate) {
+      Alert.alert('날짜 확인', '종료일은 시작일보다 빠를 수 없습니다.');
+      return { added: false, invalidDate: true };
+    }
+
+    // 채팅 일정 공유 자동 등록과 '캘린더에 바로 등록' 버튼 간 중복 등록 방지
+    const isDuplicate = events.some(
+      (e) =>
+        String(e?.title || '').trim() === normalizedTitle &&
+        String(e?.date || '').trim() === normalizedDate &&
+        String(e?.endDate || e?.end_date || e?.date || '').trim() === normalizedEndDate &&
+        String(e?.time || '18:00').trim() === normalizedTime
+    );
+    if (isDuplicate) {
+      return { added: false, duplicate: true };
+    }
+
     const tempId = `evt-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
     const newEvent = {
       id: tempId,
       profile_id: session?.user?.id || profile?.id,
       creatorObj: profile,
       creator: profile?.name || profile?.role || currentUser || '나',
-      title: eventData.title,
-      date: eventData.date,
-      endDate: eventData.endDate || eventData.date,
-      time: eventData.time || '18:00',
-      category: eventData.category || '가족',
+      title: normalizedTitle,
+      date: normalizedDate,
+      endDate: normalizedEndDate,
+      time: normalizedTime,
+      category: normalizedCategory,
     };
 
     // 🚀 Optimistic Instant UI Update (0ms delay) - Calendar reflects instantly
@@ -1094,11 +1136,11 @@ export function useFamilyActions({
         const payload: any = {
           family_id: profile.family_id,
           profile_id: session.user.id,
-          title: eventData.title,
-          date: eventData.date,
-          end_date: eventData.endDate || eventData.date,
-          time: eventData.time || '18:00',
-          category: eventData.category || '가족',
+          title: normalizedTitle,
+          date: normalizedDate,
+          end_date: normalizedEndDate,
+          time: normalizedTime,
+          category: normalizedCategory,
         };
 
         let { data, error } = await supabase
@@ -1149,35 +1191,58 @@ export function useFamilyActions({
     } else {
       saveLocalState(points, messages, updated, smallTalk);
     }
+    return { added: true, duplicate: false };
   };
 
   const handleDeleteEvent = async (id: string | number) => {
-    if (isSupabaseReady) {
+    const targetId = String(id);
+    const prevEvents = events;
+    const updated = events.filter((e) => String(e.id) !== targetId);
+    setEvents(updated);
+
+    // 임시/로컬 ID(evt-..., 숫자형 목업 ID 등)는 UUID 컬럼 조회 시 400(22P02) 오류를 유발하므로 원격 요청 생략
+    if (isSupabaseReady && isValidUuid(targetId)) {
       try {
-        const { error } = await supabase.from('events').delete().eq('id', id);
+        const { error } = await supabase.from('events').delete().eq('id', targetId);
         if (error) throw error;
       } catch (e) {
-        showError(e, '일정 삭제에 실패했습니다.');
+        setEvents(prevEvents);
+        showError(e, '일정 삭제에 실패했습니다.', 'delete_event');
       }
     } else {
-      const updated = events.filter((e) => e.id !== id);
-      setEvents(updated);
       saveLocalState(points, messages, updated, smallTalk);
     }
   };
 
   const handleUpdateEvent = async (id: string | number, eventData: any) => {
-    if (isSupabaseReady) {
+    const targetId = String(id);
+    const normalizedDate = String(eventData?.date || '').trim();
+    const normalizedEndDate = String(eventData?.endDate || eventData?.date || '').trim();
+
+    if (!isValidCalendarDate(normalizedDate) || !isValidCalendarDate(normalizedEndDate)) {
+      Alert.alert(
+        '날짜 확인',
+        '존재하지 않는 날짜입니다. 올바른 YYYY-MM-DD 형식의 날짜를 입력해 주세요.'
+      );
+      return;
+    }
+
+    if (normalizedDate > normalizedEndDate) {
+      Alert.alert('날짜 확인', '종료일은 시작일보다 빠를 수 없습니다.');
+      return;
+    }
+
+    if (isSupabaseReady && isValidUuid(targetId)) {
       try {
         const payload: any = {
           title: eventData.title,
-          date: eventData.date,
-          end_date: eventData.endDate || eventData.date,
+          date: normalizedDate,
+          end_date: normalizedEndDate,
           time: eventData.time,
           category: eventData.category,
         };
 
-        const { error } = await supabase.from('events').update(payload).eq('id', id);
+        const { error } = await supabase.from('events').update(payload).eq('id', targetId);
 
         if (error) {
           if (error.code === 'PGRST204' || (error.message && error.message.includes('end_date'))) {
@@ -1185,18 +1250,20 @@ export function useFamilyActions({
             const { error: fallbackError } = await supabase
               .from('events')
               .update(payload)
-              .eq('id', id);
+              .eq('id', targetId);
             if (fallbackError) throw fallbackError;
           } else {
             throw error;
           }
         }
       } catch (e) {
-        showError(e, '일정 수정에 실패했습니다.');
+        showError(e, '일정 수정에 실패했습니다.', 'update_event');
       }
     } else {
       const updated = events.map((e) =>
-        e.id === id ? { ...e, ...eventData, endDate: eventData.endDate || eventData.date } : e
+        String(e.id) === targetId
+          ? { ...e, ...eventData, date: normalizedDate, endDate: normalizedEndDate }
+          : e
       );
       setEvents(updated);
       saveLocalState(points, messages, updated, smallTalk);
@@ -1204,160 +1271,230 @@ export function useFamilyActions({
   };
 
   // Small Talk Actions
-  const handleAddResponse = async (user: any, answerText: string = ''): Promise<boolean> => {
-    if (isSupabaseReady && profile?.family_id) {
-      try {
-        const myId = session?.user?.id || profile?.id;
-        const isFirstAnswer = !smallTalk.responses?.[myId || user];
+  const handleAddResponse = async (
+    user: any,
+    answerText: string = ''
+  ): Promise<{ ok: boolean; awardedPoints: number }> => {
+    const trimmedAnswer = String(answerText || '').trim();
+    if (!trimmedAnswer) return { ok: false, awardedPoints: 0 };
+    if (smallTalkSubmittingRef.current) return { ok: false, awardedPoints: 0 };
 
-        const { error } = await supabase.from('small_talk_responses').insert({
-          family_id: profile.family_id,
-          profile_id: myId,
-          topic: stripEmojis(smallTalk.topic),
-          text: answerText,
-        });
-        if (error) throw error;
+    smallTalkSubmittingRef.current = true;
+    try {
+      const todayTopic = stripEmojis(smallTalk.topic);
+      const myId = session?.user?.id || profile?.id;
+      const myKey = myId || user;
+      const awardGuardKey = `${todayTopic}::${myKey}`;
 
-        const updatedResponses = {
-          ...smallTalk.responses,
-          ...(myId ? { [myId]: answerText } : { [user]: answerText }),
-        };
-        const totalMembers = familyMembersList.length || 4;
-        const answeredCount =
-          familyMembersList.length > 0
-            ? familyMembersList.filter((m) => updatedResponses[m.id]).length
-            : Object.keys(updatedResponses).length;
-        const complete = totalMembers > 0 && answeredCount >= totalMembers;
+      const hasLocalResponse = Boolean(
+        (myId && smallTalk.responses?.[myId]) ||
+          (profile?.id && smallTalk.responses?.[profile.id]) ||
+          (profile?.name && smallTalk.responses?.[profile.name]) ||
+          (user && smallTalk.responses?.[user]) ||
+          (typeof currentUser === 'string' && smallTalk.responses?.[currentUser]) ||
+          smallTalkAwardedKeysRef.current.has(awardGuardKey)
+      );
 
-        // Tokenomics: +5P for individual answer, +30P bonus if all family complete!
-        let addedPoints = 0;
-        if (isFirstAnswer) {
-          addedPoints += 5;
-        }
-        const willAwardAllBonus = complete && !smallTalk.pointsAwarded;
-        if (willAwardAllBonus) {
-          addedPoints += 30;
-        }
+      if (isSupabaseReady && profile?.family_id) {
+        try {
+          let isFirstAnswer = !hasLocalResponse;
+          let existingRowId: string | null = null;
 
-        if (addedPoints > 0) {
-          const myName = profile?.name || user;
-          let latestBalance = points;
+          // 함께 탭 -> 홈 탭 수정/재등록 시에도 +5P 중복 지급을 원천 차단하기 위해 DB 기응답 여부 확인
+          if (myId) {
+            const { data: existingRows } = await supabase
+              .from('small_talk_responses')
+              .select('id, topic')
+              .eq('family_id', profile.family_id)
+              .eq('profile_id', myId)
+              .order('created_at', { ascending: false })
+              .limit(20);
 
+            if (Array.isArray(existingRows)) {
+              const matched = existingRows.find(
+                (r: any) => r.topic === todayTopic || stripEmojis(r.topic) === todayTopic
+              );
+              if (matched?.id) {
+                isFirstAnswer = false;
+                existingRowId = matched.id;
+              }
+            }
+          }
+
+          if (existingRowId) {
+            const { error } = await supabase
+              .from('small_talk_responses')
+              .update({ text: trimmedAnswer })
+              .eq('id', existingRowId);
+            if (error) throw error;
+          } else {
+            const { error } = await supabase.from('small_talk_responses').insert({
+              family_id: profile.family_id,
+              profile_id: myId,
+              topic: todayTopic,
+              text: trimmedAnswer,
+            });
+            if (error) throw error;
+          }
+
+          smallTalkAwardedKeysRef.current.add(awardGuardKey);
+
+          const updatedResponses: Record<string, string> = {
+            ...smallTalk.responses,
+            [String(myKey)]: trimmedAnswer,
+          };
+          const totalMembers = familyMembersList.length || (profile ? 1 : 0);
+          const answeredCount =
+            familyMembersList.length > 0
+              ? familyMembersList.filter(
+                  (m) =>
+                    Boolean(
+                      (m.id && updatedResponses[m.id]) ||
+                        (m.name && updatedResponses[m.name])
+                    )
+                ).length
+              : Object.keys(updatedResponses).length;
+          const complete = totalMembers > 0 && answeredCount >= totalMembers;
+
+          // Tokenomics: +5P for individual first answer, +30P bonus if all family complete!
+          let addedPoints = 0;
           if (isFirstAnswer) {
-            const res1 = await adjustFamilyPointsWithFallback(supabase, {
-              familyId: profile.family_id,
-              delta: 5,
-              title: `${myName}님의 스몰톡 답변 (+5P)`,
-              category: 'smalltalk',
-              txType: 'earn',
-              userId: myId || null,
-              userName: myName,
-              fallbackCurrentBalance: latestBalance,
-            });
-            if (res1.ok) {
-              latestBalance = res1.newBalance;
-              setPoints(latestBalance);
-              logPointTransaction(
-                'earn',
-                5,
-                `${myName}님의 스몰톡 답변 (+5P)`,
-                latestBalance,
-                'smalltalk',
-                { skipRemoteInsert: true }
-              );
+            addedPoints += 5;
+          }
+          const willAwardAllBonus = complete && !smallTalk.pointsAwarded;
+          if (willAwardAllBonus) {
+            addedPoints += 30;
+          }
+
+          let actualAwardedPoints = 0;
+          if (addedPoints > 0) {
+            const myName = profile?.name || user;
+            let latestBalance = points;
+
+            if (isFirstAnswer) {
+              const res1 = await adjustFamilyPointsWithFallback(supabase, {
+                familyId: profile.family_id,
+                delta: 5,
+                title: `${myName}님의 스몰톡 답변 (+5P)`,
+                category: 'smalltalk',
+                txType: 'earn',
+                userId: myId || null,
+                userName: myName,
+                fallbackCurrentBalance: latestBalance,
+              });
+              if (res1.ok) {
+                actualAwardedPoints += 5;
+                latestBalance = res1.newBalance;
+                setPoints(latestBalance);
+                logPointTransaction(
+                  'earn',
+                  5,
+                  `${myName}님의 스몰톡 답변 (+5P)`,
+                  latestBalance,
+                  'smalltalk',
+                  { skipRemoteInsert: true }
+                );
+              }
+            }
+
+            if (willAwardAllBonus) {
+              const res2 = await adjustFamilyPointsWithFallback(supabase, {
+                familyId: profile.family_id,
+                delta: 30,
+                title: '스몰톡 가족 전원 완료 보너스 (+30P)',
+                category: 'smalltalk',
+                txType: 'earn',
+                userId: myId || null,
+                userName: myName,
+                fallbackCurrentBalance: latestBalance,
+              });
+              if (res2.ok) {
+                actualAwardedPoints += 30;
+                latestBalance = res2.newBalance;
+                setPoints(latestBalance);
+                setCelebrationVisible(true);
+                logPointTransaction(
+                  'earn',
+                  30,
+                  '스몰톡 가족 전원 완료 보너스 (+30P)',
+                  latestBalance,
+                  'smalltalk',
+                  { skipRemoteInsert: true }
+                );
+              }
             }
           }
 
-          if (willAwardAllBonus) {
-            const res2 = await adjustFamilyPointsWithFallback(supabase, {
-              familyId: profile.family_id,
-              delta: 30,
-              title: '스몰톡 가족 전원 완료 보너스 (+30P)',
-              category: 'smalltalk',
-              txType: 'earn',
-              userId: myId || null,
-              userName: myName,
-              fallbackCurrentBalance: latestBalance,
-            });
-            if (res2.ok) {
-              latestBalance = res2.newBalance;
-              setPoints(latestBalance);
-              setCelebrationVisible(true);
-              logPointTransaction(
-                'earn',
-                30,
-                '스몰톡 가족 전원 완료 보너스 (+30P)',
-                latestBalance,
-                'smalltalk',
-                { skipRemoteInsert: true }
-              );
-            }
-          }
+          setSmallTalk((prev) => ({
+            ...prev,
+            responses: updatedResponses,
+            pointsAwarded: complete || prev.pointsAwarded,
+          }));
+          return { ok: true, awardedPoints: actualAwardedPoints };
+        } catch (e) {
+          showError(e, '답변 등록에 실패했습니다.', 'smalltalk_answer');
+          return { ok: false, awardedPoints: 0 };
+        }
+      } else {
+        const isFirstAnswer = !hasLocalResponse;
+        smallTalkAwardedKeysRef.current.add(awardGuardKey);
+
+        const updatedResponses: Record<string, string> = {
+          ...smallTalk.responses,
+          [String(myKey)]: trimmedAnswer,
+        };
+
+        const totalMembers = familyMembersList.length || (profile ? 1 : 0);
+        const answeredCount = Object.keys(updatedResponses).length;
+        const isCompleted = totalMembers > 0 && answeredCount >= totalMembers;
+
+        let pointsEarned = 0;
+        let pointsAwardedStatus = smallTalk.pointsAwarded;
+
+        if (isFirstAnswer) {
+          pointsEarned += 5;
+        }
+        const willAwardAllBonus = isCompleted && !smallTalk.pointsAwarded;
+        if (willAwardAllBonus) {
+          pointsEarned += 30;
+          pointsAwardedStatus = true;
+          setCelebrationVisible(true);
         }
 
-        setSmallTalk((prev) => ({
-          ...prev,
+        const updatedSmallTalk = {
+          ...smallTalk,
           responses: updatedResponses,
-          pointsAwarded: complete || prev.pointsAwarded,
-        }));
-      } catch (e) {
-        showError(e, '답변 등록에 실패했습니다.');
-      }
-    } else {
-      const isFirstAnswer = !smallTalk.responses?.[user];
-      const updatedResponses = {
-        ...smallTalk.responses,
-        [user]: answerText,
-      };
+          pointsAwarded: pointsAwardedStatus,
+        };
 
-      const totalMembers = familyMembersList.length || 4;
-      const answeredCount = Object.keys(updatedResponses).length;
-      const isCompleted = answeredCount === totalMembers;
-
-      let pointsEarned = 0;
-      let pointsAwardedStatus = smallTalk.pointsAwarded;
-
-      if (isFirstAnswer) {
-        pointsEarned += 5;
+        const newPoints = points + pointsEarned;
+        const myName = profile?.name || user;
+        if (isFirstAnswer) {
+          logPointTransaction(
+            'earn',
+            5,
+            `${myName}님의 스몰톡 답변 (+5P)`,
+            newPoints - (willAwardAllBonus ? 30 : 0),
+            'smalltalk'
+          );
+        }
+        if (willAwardAllBonus) {
+          logPointTransaction(
+            'earn',
+            30,
+            '스몰톡 가족 전원 완료 보너스 (+30P)',
+            newPoints,
+            'smalltalk'
+          );
+        }
+        setPoints(newPoints);
+        setSmallTalk(updatedSmallTalk);
+        saveLocalState(newPoints, messages, events, updatedSmallTalk);
+        return { ok: true, awardedPoints: pointsEarned };
       }
-      const willAwardAllBonus = isCompleted && !smallTalk.pointsAwarded;
-      if (willAwardAllBonus) {
-        pointsEarned += 30;
-        pointsAwardedStatus = true;
-        setCelebrationVisible(true);
-      }
-
-      const updatedSmallTalk = {
-        ...smallTalk,
-        responses: updatedResponses,
-        pointsAwarded: pointsAwardedStatus,
-      };
-
-      const newPoints = points + pointsEarned;
-      const myName = profile?.name || user;
-      if (isFirstAnswer) {
-        logPointTransaction(
-          'earn',
-          5,
-          `${myName}님의 스몰톡 답변 (+5P)`,
-          newPoints - (willAwardAllBonus ? 30 : 0),
-          'smalltalk'
-        );
-      }
-      if (willAwardAllBonus) {
-        logPointTransaction(
-          'earn',
-          30,
-          '스몰톡 가족 전원 완료 보너스 (+30P)',
-          newPoints,
-          'smalltalk'
-        );
-      }
-      setPoints(newPoints);
-      setSmallTalk(updatedSmallTalk);
-      saveLocalState(newPoints, messages, events, updatedSmallTalk);
+    } finally {
+      smallTalkSubmittingRef.current = false;
     }
-    return true;
   };
 
   // Simulator Reset Data Action

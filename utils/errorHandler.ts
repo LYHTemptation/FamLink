@@ -222,22 +222,49 @@ export const reportError = (
     appendLocalErrorLog(localEntry);
 
     // 2. Supabase 원격 관제 테이블(app_error_logs)에 비동기 전송
+    // (프로필 미생성·삭제 직후 등 FK 23503 / 409 충돌 시 family_id/user_id를 null로 낮춰 안전 재전송)
     if (isSupabaseReady) {
-      Promise.resolve(
-        supabase.from('app_error_logs').insert({
-          family_id: familyId,
-          user_id: userId,
-          user_name: currentContext.userName || null,
-          severity,
-          source,
-          screen,
-          error_code: code,
-          error_message: message.slice(0, 1000),
-          stack_trace: stack ? stack.slice(0, 2500) : null,
-          platform: Platform.OS,
-          metadata: localEntry.metadata || {},
+      const basePayload = {
+        family_id: familyId,
+        user_id: userId,
+        user_name: currentContext.userName || null,
+        severity,
+        source,
+        screen,
+        error_code: code,
+        error_message: message.slice(0, 1000),
+        stack_trace: stack ? stack.slice(0, 2500) : null,
+        platform: Platform.OS,
+        metadata: localEntry.metadata || {},
+      };
+
+      Promise.resolve(supabase.from('app_error_logs').insert(basePayload))
+        .then((res: any) => {
+          const insertErr = res?.error;
+          const isFkOrPolicyConflict =
+            insertErr &&
+            (res?.status === 409 ||
+              insertErr.code === '23503' ||
+              insertErr.code === '42501') &&
+            (familyId !== null || userId !== null);
+
+          if (isFkOrPolicyConflict) {
+            return Promise.resolve(
+              supabase.from('app_error_logs').insert({
+                ...basePayload,
+                family_id: null,
+                user_id: null,
+                metadata: {
+                  ...(basePayload.metadata || {}),
+                  originalFamilyId: familyId,
+                  originalUserId: userId,
+                },
+              })
+            ).catch(() => {});
+          }
+          return undefined;
         })
-      ).catch(() => {});
+        .catch(() => {});
     }
   } catch (_) {}
 };

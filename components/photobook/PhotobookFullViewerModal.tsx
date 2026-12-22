@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Dimensions,
   Modal,
+  Platform,
 } from 'react-native';
 import {
   ShoppingBag,
@@ -13,7 +14,7 @@ import {
   ChevronRight,
   X,
 } from 'lucide-react-native';
-import { colors } from '../../theme';
+import { colors, WEB_APP_MAX_WIDTH } from '../../theme';
 import { TOTAL_PHOTOBOOK_PAGES } from './photobookConstants';
 import styles from './PhotobookStyles';
 
@@ -70,7 +71,9 @@ export default function PhotobookFullViewerModal({
   renderPage,
   overlayModals,
 }: PhotobookFullViewerModalProps) {
-  const effectiveWinW = windowWidth || Dimensions.get('window').width;
+  const rawWinW = windowWidth || Dimensions.get('window').width;
+  const effectiveWinW =
+    Platform.OS === 'web' ? Math.min(rawWinW, WEB_APP_MAX_WIDTH) : rawWinW;
 
   return (
     <Modal
@@ -80,6 +83,7 @@ export default function PhotobookFullViewerModal({
       statusBarTranslucent
       onRequestClose={onHardwareBackPress}
     >
+      <View style={styles.fullViewerWebOuter}>
       <View style={styles.fullViewerContainer}>
         {/* 상단 내비게이션 바: [편집으로 돌아가기], [P.X / 16P], [주문하기] */}
         <View style={styles.fullViewerHeader}>
@@ -239,6 +243,7 @@ export default function PhotobookFullViewerModal({
 
         {/* 인-뷰어 오버레이 모달들 (네이티브 중복 Modal 충돌 없이 즉시 표시) */}
         {overlayModals}
+      </View>
       </View>
     </Modal>
   );

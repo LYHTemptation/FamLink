@@ -583,12 +583,16 @@ export const FamilyFeedbackModal = React.memo(function FamilyFeedbackModal({
   );
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
 
+  const MIN_FEEDBACK_LENGTH = 5;
+  const trimmedFeedbackLength = feedbackText.trim().length;
+
   const handleSubmitFeedback = async (openStoreLink: boolean = false) => {
-    const finalNote = [selectedFeedbackChip, feedbackText.trim()]
-      .filter(Boolean)
-      .join(' | ');
-    if (!finalNote) {
-      Alert.alert('알림', '응원 한마디나 피드백 항목을 선택해 주세요.');
+    const trimmedText = feedbackText.trim();
+    if (trimmedText.length < MIN_FEEDBACK_LENGTH) {
+      Alert.alert(
+        '피드백 내용 입력',
+        `공백을 제외하고 ${MIN_FEEDBACK_LENGTH}자 이상의 소중한 의견을 남겨 주세요.`
+      );
       return;
     }
 
@@ -760,25 +764,37 @@ export const FamilyFeedbackModal = React.memo(function FamilyFeedbackModal({
           </View>
 
           <Text style={styles.modalLabel}>
-            자유로운 응원 또는 개선 의견 (선택)
+            자유로운 응원 또는 개선 의견 (필수 · 5자 이상)
           </Text>
           <TextInput
             style={[
               styles.modalInput,
               { minHeight: 76, textAlignVertical: 'top' },
             ]}
-            placeholder="더 추가되었으면 하는 기능이나 따뜻한 응원 한마디를 남겨주세요!"
+            placeholder="더 추가되었으면 하는 기능이나 따뜻한 응원 한마디를 5자 이상 남겨주세요!"
             placeholderTextColor="#AEAEB2"
             value={feedbackText}
             onChangeText={setFeedbackText}
             multiline
             maxLength={200}
           />
+          <Text
+            style={{
+              fontSize: 11,
+              color: trimmedFeedbackLength < MIN_FEEDBACK_LENGTH ? '#A8A29E' : '#059669',
+              textAlign: 'right',
+              marginTop: -6,
+              marginBottom: 8,
+              fontWeight: '600',
+            }}
+          >
+            {trimmedFeedbackLength}/{MIN_FEEDBACK_LENGTH}자 이상 필수
+          </Text>
 
           <TouchableOpacity
             style={[
               styles.modalConfirmBtn,
-              isSubmittingFeedback && { opacity: 0.6 },
+              (isSubmittingFeedback || trimmedFeedbackLength < MIN_FEEDBACK_LENGTH) && { opacity: 0.55 },
             ]}
             onPress={() => handleSubmitFeedback(false)}
             disabled={isSubmittingFeedback}

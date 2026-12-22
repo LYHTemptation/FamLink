@@ -15,6 +15,7 @@ import {
 } from '../../services/photobookService';
 import { VOLUME_OPTIONS } from './photobookConstants';
 import { UserProfile } from '../../types/domain';
+import { getKoreanParticle } from '../../utils/koreanParticles';
 
 export interface PhotobookVolumeOption {
   id: string;
@@ -477,7 +478,7 @@ export function usePhotobookSync({
     const currentNum = nextNumMatch ? parseInt(nextNumMatch[0], 10) : 1;
     Alert.alert(
       '발간 완료된 권차입니다 🔒',
-      `[${bookTitle}]은(는) 이미 실물 양장본 인쇄 제작에 들어간 권차로, 인쇄물과의 일치를 위해 내용 수정이 제한됩니다.\n\n새로운 가족 이야기는 다음 권차(Vol. ${currentNum + 1})에서 계속 만들어보세요! ✨`,
+      `[${bookTitle}]${getKoreanParticle(bookTitle, '은/는')} 이미 실물 양장본 인쇄 제작에 들어간 권차로, 인쇄물과의 일치를 위해 내용 수정이 제한됩니다.\n\n새로운 가족 이야기는 다음 권차(Vol. ${currentNum + 1})에서 계속 만들어보세요! ✨`,
       [
         { text: '닫기', style: 'cancel' },
         {

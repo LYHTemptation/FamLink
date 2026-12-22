@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme';
+import { colors, WEB_APP_MAX_WIDTH } from '../theme';
 import {
   Heart,
   Sparkles,
@@ -115,6 +115,26 @@ function PetmongGameEngine({
   onNavigateScreen = null,
 }: PetmongGameEngineProps) {
   const transparentCharImageUrl = useTransparentImage(character?.image_url);
+  const rawSpriteUri = useMemo(() => {
+    const candidate = (transparentCharImageUrl || character?.image_url || '').trim();
+    if (!candidate) return null;
+    if (
+      candidate.startsWith('http://') ||
+      candidate.startsWith('https://') ||
+      candidate.startsWith('data:image/') ||
+      candidate.startsWith('file://') ||
+      candidate.startsWith('blob:') ||
+      candidate.startsWith('/')
+    ) {
+      return candidate;
+    }
+    return null;
+  }, [transparentCharImageUrl, character?.image_url]);
+
+  const [spriteImageFailed, setSpriteImageFailed] = useState(false);
+  useEffect(() => {
+    setSpriteImageFailed(false);
+  }, [rawSpriteUri]);
 
   // -------------------------------------------------------------
   // 1. 가족 대화 흡수 & 온기 지수 (Sumone Family Warmth Analysis)
@@ -285,7 +305,8 @@ function PetmongGameEngine({
   }, []);
 
   const { width: windowWidth } = useWindowDimensions();
-  const roomWidth = windowWidth || SCREEN_WIDTH;
+  const rawRoomWidth = windowWidth || SCREEN_WIDTH;
+  const roomWidth = Platform.OS === 'web' ? Math.min(rawRoomWidth, WEB_APP_MAX_WIDTH) : rawRoomWidth;
 
   const [dialogue, setDialogue] = useState(
     unreadWhispers && unreadWhispers.length > 0
@@ -325,6 +346,16 @@ function PetmongGameEngine({
     });
     return () => petPosX.removeListener(id);
   }, [petPosX]);
+
+  // 뷰포트 리사이즈(데스크톱 -> 모바일 등) 시 캐릭터가 화면 밖으로 사라지지 않도록 X좌표 클램핑
+  useEffect(() => {
+    const maxPetX = Math.max(16, Math.round(roomWidth - 156));
+    if (currentPetXRef.current > maxPetX || currentPetXRef.current < 16) {
+      const clamped = Math.min(maxPetX, Math.max(16, Math.round(roomWidth * 0.5 - 70)));
+      currentPetXRef.current = clamped;
+      petPosX.setValue(clamped);
+    }
+  }, [roomWidth, petPosX]);
 
   // -------------------------------------------------------------
   // 3. Loops: Whisper & Fruit Floating Bob + Visitor Pet Wandering
@@ -1092,11 +1123,12 @@ function PetmongGameEngine({
                     transform: [{ scaleX: petScaleX }, { scale: stage.scale }],
                   }}
                 >
-                  {character.image_url ? (
+                  {rawSpriteUri && !spriteImageFailed ? (
                     Platform.OS === 'web' ? (
                       <img
-                        src={transparentCharImageUrl || character.image_url}
-                        alt={character.name}
+                        src={rawSpriteUri}
+                        alt={character.name || '반려몽'}
+                        onError={() => setSpriteImageFailed(true)}
                         style={{
                           width: 132,
                           height: 132,
@@ -1109,14 +1141,17 @@ function PetmongGameEngine({
                     ) : (
                       <Image
                         source={{
-                          uri: transparentCharImageUrl || character.image_url,
+                          uri: rawSpriteUri,
                         }}
+                        onError={() => setSpriteImageFailed(true)}
                         style={styles.petImageSprite}
                         resizeMode="contain"
                       />
                     )
                   ) : (
-                    <Text style={styles.petEmojiSprite}>{evolvedEmoji}</Text>
+                    <Text style={styles.petEmojiSprite}>
+                      {evolvedEmoji || character.emoji || '🐶'}
+                    </Text>
                   )}
                 </Animated.View>
 

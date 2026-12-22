@@ -552,13 +552,21 @@ function HomeScreenComponent({
     if (familyMembers && familyMembers.length > 0) {
       return familyMembers;
     }
-    return [
-      { id: 'm1', name: '엄마', role: '엄마', avatar: '👩', color: '#FFA500' },
-      { id: 'm2', name: '아빠', role: '아빠', avatar: '👨', color: '#87CEEB' },
-      { id: 'm3', name: '지수', role: '지수', avatar: '👧', color: '#DDA0DD' },
-      { id: 'm4', name: '민준', role: '민준', avatar: '👦', color: '#90EE90' },
-    ];
-  }, [familyMembers]);
+    if (currentUserProfile) {
+      return [
+        {
+          id: currentUserProfile.id,
+          name:
+            currentUserProfile.name ||
+            (typeof currentUser === 'string' ? currentUser : '나'),
+          role: currentUserProfile.role || '본인',
+          avatar: currentUserProfile.avatar || '😊',
+          color: currentUserProfile.color || '#FF6B47',
+        } as FamilyMember,
+      ];
+    }
+    return [];
+  }, [familyMembers, currentUserProfile, currentUser]);
 
   const { topic = '', responses = {} } = smallTalkState || {};
   const topicTitle = useMemo(() => {
@@ -580,18 +588,37 @@ function HomeScreenComponent({
   }, [topic]);
 
   const myId = currentUserProfile?.id;
-  const myResponse = myId
-    ? responses[myId] || responses[currentUser]
-    : responses[currentUser];
+  const myName =
+    currentUserProfile?.name ||
+    (typeof currentUser === 'string' ? currentUser : '');
+  const myResponse = useMemo(() => {
+    if (!responses) return undefined;
+    if (myId && responses[myId]) return responses[myId];
+    if (myName && responses[myName]) return responses[myName];
+    if (typeof currentUser === 'string' && responses[currentUser]) {
+      return responses[currentUser];
+    }
+    return undefined;
+  }, [responses, myId, myName, currentUser]);
 
   const answeredMembersCount = useMemo(() => {
-    return displayFamilyMembers.filter(
-      (m) =>
-        responses[m.id] ||
-        responses[m.name] ||
-        (m.role ? responses[m.role] : false)
-    ).length;
-  }, [displayFamilyMembers, responses]);
+    if (!responses) return 0;
+    if (displayFamilyMembers.length > 0) {
+      return displayFamilyMembers.filter((m) => {
+        const isMe = Boolean(
+          (myId && m.id && m.id === myId) ||
+            (myName && m.name && m.name === myName)
+        );
+        if (isMe && myResponse) return true;
+        return Boolean(
+          (m.id && responses[m.id]) ||
+            (m.name && responses[m.name]) ||
+            (m.role && !m.id && responses[m.role])
+        );
+      }).length;
+    }
+    return Object.keys(responses).length;
+  }, [displayFamilyMembers, responses, myId, myName, myResponse]);
 
   const allAnswered =
     displayFamilyMembers.length > 0 &&
@@ -989,7 +1016,7 @@ function HomeScreenComponent({
 
               <View style={styles.petInfoCol}>
                 <View style={styles.petStatRow}>
-                  <Text style={styles.petStatLabel}>🔥 대화 온기</Text>
+                  <Text style={styles.petStatLabel} numberOfLines={1}>🔥 대화 온기</Text>
                   <View style={styles.petStatBarBg}>
                     <View
                       style={[
@@ -998,13 +1025,13 @@ function HomeScreenComponent({
                       ]}
                     />
                   </View>
-                  <Text style={[styles.petStatValText, { color: '#E11D48' }]}>
+                  <Text style={[styles.petStatValText, { color: '#E11D48' }]} numberOfLines={1}>
                     {familyWarmth}%
                   </Text>
                 </View>
 
                 <View style={styles.petStatRow}>
-                  <Text style={styles.petStatLabel}>🌱 다음 진화</Text>
+                  <Text style={styles.petStatLabel} numberOfLines={1}>🌱 다음 진화</Text>
                   <View style={styles.petStatBarBg}>
                     <View
                       style={[
@@ -1013,7 +1040,7 @@ function HomeScreenComponent({
                       ]}
                     />
                   </View>
-                  <Text style={[styles.petStatValText, { color: '#4338CA' }]}>
+                  <Text style={[styles.petStatValText, { color: '#4338CA' }]} numberOfLines={1}>
                     {expRatio}%
                   </Text>
                 </View>

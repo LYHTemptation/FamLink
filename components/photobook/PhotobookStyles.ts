@@ -1,5 +1,5 @@
 import { StyleSheet, Platform, Dimensions } from 'react-native';
-import { colors } from '../../theme';
+import { colors, WEB_APP_MAX_WIDTH, MODAL_SHEET_MAX_WIDTH, MODAL_CARD_MAX_WIDTH } from '../../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -1616,8 +1616,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   pickerSheetCard: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -1728,6 +1732,9 @@ const styles = StyleSheet.create({
   },
   // 8. 가족 기록(권차) 선택 모달
   volumeSheetCard: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -2094,7 +2101,7 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '88%',
     width: '100%',
-    maxWidth: 540,
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
     alignSelf: 'center',
   },
   orderFormScroll: {
@@ -2363,10 +2370,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   editTitleModalCard: {
+    width: '90%',
+    maxWidth: MODAL_CARD_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
-    marginHorizontal: 24,
   },
   editTitleHeading: {
     fontSize: 17,
@@ -3227,12 +3236,24 @@ const styles = StyleSheet.create({
   // 📖 실물 책 1:1 감상 뷰어 (Full-screen Book Reader) 스타일
   //    (Figma Warm Cozy Living 디자인 시스템 토큰 준수)
   // =========================================================
+  fullViewerWebOuter: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: Platform.OS === 'web' ? '#F3EFE7' : colors.background,
+    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
+  },
   fullViewerContainer: {
     flex: 1,
     width: '100%',
     height: '100%',
     backgroundColor: colors.background,
     justifyContent: 'space-between',
+    ...(Platform.OS === 'web'
+      ? {
+          maxWidth: WEB_APP_MAX_WIDTH,
+          overflow: 'hidden' as const,
+        }
+      : {}),
   },
   inViewerModalOverlay: {
     position: 'absolute',

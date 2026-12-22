@@ -593,13 +593,17 @@ CREATE OR REPLACE FUNCTION public.delete_user_account()
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
+DECLARE
+  v_uid UUID := auth.uid();
 BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    DELETE FROM public.profiles WHERE id = auth.uid();
-    DELETE FROM auth.users WHERE id = auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION '인증된 사용자만 회원 탈퇴를 진행할 수 있습니다.';
   END IF;
+
+  DELETE FROM public.profiles WHERE id = v_uid;
+  DELETE FROM auth.users WHERE id = v_uid;
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.delete_user_account() TO authenticated;

@@ -42,6 +42,67 @@ const normalizeAuthEmail = (input: string): string => {
   return `${trimmed}@famlink.local`;
 };
 
+// Helper: Supabase/DB RLS 원문 에러를 친절한 한국어 안내로 변환
+const formatAuthErrorMessage = (
+  err: any,
+  context: 'login' | 'signup_family' | 'signup_profile' | 'general' = 'general'
+): string => {
+  const rawMsg = String(err?.message || err || '');
+  const code = String(err?.code || '');
+  const lower = rawMsg.toLowerCase();
+
+  if (
+    code === '42501' ||
+    lower.includes('row-level security') ||
+    lower.includes('violates row-level security') ||
+    lower.includes('permission denied')
+  ) {
+    if (context === 'signup_family') {
+      return '새 가족방을 생성하는 중 서버 권한 설정 문제가 발생했습니다. 잠시 후 다시 시도하거나 관리자에게 문의해 주세요.';
+    }
+    if (context === 'signup_profile') {
+      return '프로필 정보를 저장하는 중 서버 권한 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+    }
+    return '요청을 처리할 권한이 없습니다. 다시 로그인해 주세요.';
+  }
+
+  if (code === '23505' || lower.includes('duplicate key')) {
+    return '이미 등록된 계정 또는 가족 정보입니다. 다시 확인해 주세요.';
+  }
+
+  if (lower.includes('invalid login credentials')) {
+    return '아이디(이메일) 또는 비밀번호가 올바르지 않습니다.';
+  }
+
+  if (lower.includes('user already registered')) {
+    return '이미 사용 중인 아이디(또는 이메일)입니다. 다른 아이디를 입력하거나 로그인해 주세요.';
+  }
+
+  if (lower.includes('password should be at least 6 characters')) {
+    return '비밀번호는 최소 6자리 이상이어야 합니다.';
+  }
+
+  if (lower.includes('email not confirmed')) {
+    return '이메일 인증이 완료되지 않았습니다. 메일함을 확인해 주세요.';
+  }
+
+  if (lower.includes('network') || lower.includes('failed to fetch')) {
+    return '네트워크 연결이 불안정합니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+  }
+
+  // 이미 한국어 안내 메시지라면 그대로 반환, 영문 DB 원문이면 일반 한국어 안내로 대체
+  if (/[가-힣]/.test(rawMsg)) {
+    return rawMsg;
+  }
+  if (context === 'signup_family') {
+    return '새 가족방을 만드는 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  if (context === 'signup_profile') {
+    return '프로필 등록 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  return '인증 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+};
+
 export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
   const insets = useSafeAreaInsets();
   const [isLogin, setIsLogin] = useState(true);
@@ -81,6 +142,8 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
       };
 
       const mockProfile = {
+        id: mockSession.user.id,
+        family_id: 'mock-family-id',
         name: isLogin ? '엄마' : name || roleName,
         avatar: isLogin ? '👩‍🦰' : selectedAvatar,
         color: isLogin ? '#FF6B47' : selectedColor,
@@ -155,31 +218,42 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
 
         authData = data;
 
-        // 2. Fetch User Profile
+        // 2. Fetch User Profile (조인 실패 시 단건 재조회로 안전 복구, 유실 시 가짜 MOCKED-CODE 진입 차단)
+        let resolvedProfile: any = null;
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
           .select('*, families(family_code)')
           .eq('id', authData.user.id)
-          .single();
+          .maybeSingle();
 
-        if (profileError) {
-          // If profile fetch fails, user is logged in but profile is missing
-          Alert.alert('로그인 성공', '프로필 정보가 유실되어 기본값으로 복구합니다.');
-          onAuthComplete(authData.session, {
-            name: '가족',
-            avatar: '👦',
-            color: '#8E8E93',
-            role: 'son',
-            email: authEmail,
-            family_code: 'MOCKED-CODE',
-          });
-          return;
+        if (!profileError && profile?.id) {
+          resolvedProfile = profile;
+        } else {
+          // families 조인 RLS/일시 오류 가능성을 고려해 profiles 단건 안전 재조회
+          const { data: fallbackProfile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', authData.user.id)
+            .maybeSingle();
+
+          if (fallbackProfile?.id) {
+            resolvedProfile = fallbackProfile;
+          }
+        }
+
+        if (!resolvedProfile?.id) {
+          // 프로필이 실제로 없는 고아 계정: id=undefined 가짜 프로필로 진입하지 않고 세션 정리 후 재시도 안내
+          await supabase.auth.signOut().catch(() => {});
+          throw new Error(
+            '계정의 가족 프로필 정보를 찾을 수 없습니다. 회원가입이 완료되지 않았거나 탈퇴 처리된 계정일 수 있습니다. 다시 시도하거나 새 계정으로 가입해 주세요.'
+          );
         }
 
         const formattedProfile = {
-          ...profile,
+          ...resolvedProfile,
+          id: resolvedProfile.id || authData.user.id,
           email: authEmail,
-          family_code: profile.families?.family_code || 'FAM-NONE',
+          family_code: resolvedProfile.families?.family_code || 'FAM-NONE',
         };
 
         onAuthComplete(authData.session, formattedProfile);
@@ -271,7 +345,9 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
               .select()
               .single();
 
-            if (familyError) throw familyError;
+            if (familyError) {
+              throw new Error(formatAuthErrorMessage(familyError, 'signup_family'));
+            }
             targetFamilyId = newFamily.id;
             finalFamilyCode = newCode;
           }
@@ -290,7 +366,9 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
             .from('profiles')
             .insert(newProfile);
 
-          if (profileCreateError) throw profileCreateError;
+          if (profileCreateError) {
+            throw new Error(formatAuthErrorMessage(profileCreateError, 'signup_profile'));
+          }
         } catch (postSignUpErr) {
           // 프로필/가족 생성 실패 시 반쪽짜리 로그인 세션 잔류 방지
           await supabase.auth.signOut().catch(() => {});
@@ -301,7 +379,7 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
         setIsLogin(true);
       }
     } catch (err) {
-      Alert.alert('안내', (err as any)?.message || '인증 처리에 실패했습니다.');
+      Alert.alert('안내', formatAuthErrorMessage(err, isLogin ? 'login' : 'general'));
     } finally {
       setLoading(false);
     }

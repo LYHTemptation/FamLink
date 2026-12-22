@@ -164,7 +164,17 @@ function FamilyScreen({
     setModalVisible(true);
   }, []);
 
-  const isFamilyFull = (familyMembersList?.length || 0) >= 10;
+  const displayFamilyMembers = useMemo(() => {
+    if (familyMembersList && familyMembersList.length > 0) {
+      return familyMembersList;
+    }
+    if (currentUserProfile) {
+      return [currentUserProfile as unknown as FamilyMember];
+    }
+    return [];
+  }, [familyMembersList, currentUserProfile]);
+
+  const isFamilyFull = displayFamilyMembers.length >= 10;
 
   const handleCopyCode = useCallback(async () => {
     if (isFamilyFull) {
@@ -215,7 +225,7 @@ function FamilyScreen({
             )}
           </View>
           <Text style={styles.subHeaderSub}>
-            가족 멤버 {familyMembersList.length} / 10명
+            가족 멤버 {displayFamilyMembers.length} / 10명
           </Text>
         </View>
 
@@ -342,11 +352,11 @@ function FamilyScreen({
               style={{ marginRight: 6 }}
             />
             <Text style={styles.sectionTitle}>
-              가입된 가족 멤버 ({familyMembersList.length} / 10명)
+              가입된 가족 멤버 ({displayFamilyMembers.length} / 10명)
             </Text>
           </View>
 
-          {familyMembersList.map(
+          {displayFamilyMembers.map(
             (member: FamilyMember | any, index: number) => {
               const isDbProfile =
                 member && typeof member === 'object' && 'name' in member;

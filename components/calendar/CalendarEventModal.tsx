@@ -20,6 +20,7 @@ import {
   IconClose,
 } from '../icons';
 import styles from './CalendarStyles';
+import { isValidCalendarDate } from '../../utils/dateValidation';
 
 export interface CategoryInfoItem {
   label: string;
@@ -134,9 +135,11 @@ function CalendarEventModalComponent({
     const start = isRange ? startDateInput.trim() : selectedDate;
     const end = isRange ? endDateInput.trim() : selectedDate;
 
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (!dateRegex.test(start) || !dateRegex.test(end)) {
-      Alert.alert('알림', '날짜 형식이 올바르지 않습니다. (예: 2026-08-03)');
+    if (!isValidCalendarDate(start) || !isValidCalendarDate(end)) {
+      Alert.alert(
+        '날짜 확인',
+        '존재하지 않는 날짜입니다. 실제 달력에 존재하는 YYYY-MM-DD 형식으로 입력해 주세요.\n(예: 2026-08-03)'
+      );
       return;
     }
 

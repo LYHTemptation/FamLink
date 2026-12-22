@@ -1,10 +1,25 @@
 import { StyleSheet, Platform } from 'react-native';
-import { colors } from '../../theme';
+import { colors, WEB_APP_MAX_WIDTH, MODAL_CARD_MAX_WIDTH } from '../../theme';
 
 const styles = StyleSheet.create({
+  webViewportOuter: {
+    flex: 1,
+    backgroundColor: Platform.OS === 'web' ? '#F3EFE7' : '#FFFFFF',
+    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
+  },
   container: {
     flex: 1,
+    width: '100%',
     backgroundColor: '#FFFFFF',
+    ...(Platform.OS === 'web'
+      ? {
+          maxWidth: WEB_APP_MAX_WIDTH,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          borderColor: '#EAE3D6',
+          overflow: 'hidden' as const,
+        }
+      : {}),
   },
   loadingContainer: {
     flex: 1,
@@ -170,6 +185,7 @@ const styles = StyleSheet.create({
   },
   switcherModal: {
     width: '85%',
+    maxWidth: MODAL_CARD_MAX_WIDTH,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 24,
@@ -249,6 +265,7 @@ const styles = StyleSheet.create({
   },
   celebrationCard: {
     width: '80%',
+    maxWidth: MODAL_CARD_MAX_WIDTH,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 30,

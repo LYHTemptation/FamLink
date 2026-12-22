@@ -376,17 +376,33 @@ ${topicSnippets.join('\n')}
     }
   }
 
-  // Fallback 프리셋 에세이
+  // Fallback 프리셋 에세이 (구성원 이름에 '가족'이 포함될 때 '가족 가족이' 단어 중복 방지)
+  const trimmedNames = (memberNames || '').trim();
+  const isGenericFamilyLabel =
+    !trimmedNames || trimmedNames === '가족' || trimmedNames === '우리 가족';
+  const endsWithFamilyWord = trimmedNames.endsWith('가족');
+  const storybookPrologueSubject = isGenericFamilyLabel
+    ? '우리 가족이'
+    : endsWithFamilyWord
+    ? `${trimmedNames}이`
+    : `${trimmedNames} 가족이`;
+  const essayMemberPrefix = isGenericFamilyLabel ? '' : `${trimmedNames} `;
+  const essayPrologueSubject = isGenericFamilyLabel
+    ? '우리 가족의'
+    : endsWithFamilyWord
+    ? `${trimmedNames}의`
+    : `${trimmedNames} 우리 가족의`;
+
   if (isStorybook) {
     if (isPrologue) {
-      return `${memberNames} 가족이 함께 모여 이야기를 나눕니다.\n작은 웃음과 다정한 안부가 차곡차곡 쌓입니다.\n오늘의 평범한 하루가\n우리 가족의 소중한 그림책이 됩니다.`;
+      return `${storybookPrologueSubject} 함께 모여 이야기를 나눕니다.\n작은 웃음과 다정한 안부가 차곡차곡 쌓입니다.\n오늘의 평범한 하루가\n우리 가족의 소중한 그림책이 됩니다.`;
     }
-    return `함께 걸어온 계절의 페이지가 모두 채워졌습니다.\n${memberNames} 서로의 곁을 지켜준 모든 날에 감사합니다.\n우리 가족은 다음 권의 첫 장을\n설레는 마음으로 다시 엽니다.`;
+    return `함께 걸어온 계절의 페이지가 모두 채워졌습니다.\n${essayMemberPrefix}서로의 곁을 지켜준 모든 날에 감사합니다.\n우리 가족은 다음 권의 첫 장을\n설레는 마음으로 다시 엽니다.`;
   }
   if (isPrologue) {
-    return `가장 눈부신 순간은 언제나 멀리 있지 않았습니다. 함께 밥을 먹고, 사소한 농담을 주고받고, 문득 전해진 다정한 안부 속에 ${memberNames} 우리 가족의 가장 따뜻한 계절이 깃들어 있었습니다.\n\n지난 6개월간 매일 주고받은 스몰톡 문답과 카메라에 담긴 온기를 엮어, 우리들의 찬란했던 시간들을 이 한 권의 책에 고이 남깁니다.`;
+    return `가장 눈부신 순간은 언제나 멀리 있지 않았습니다. 함께 밥을 먹고, 사소한 농담을 주고받고, 문득 전해진 다정한 안부 속에 ${essayPrologueSubject} 가장 따뜻한 계절이 깃들어 있었습니다.\n\n지난 6개월간 매일 주고받은 스몰톡 문답과 카메라에 담긴 온기를 엮어, 우리들의 찬란했던 시간들을 이 한 권의 책에 고이 남깁니다.`;
   }
-  return `계절은 바뀌어도 우리가 함께 나눈 사랑의 온도는 변하지 않습니다. ${memberNames} 함께여서 눈부셨던 180일간의 발자취는 이제 우리 마음속 가장 깊은 보물이 되었습니다.\n\n다음 6개월 뒤에도 더 풍성하고 다정한 추억으로 이 자리를 채워나가길 소망하며, 서로의 든든한 버팀목이 되어준 온 가족에게 이 책을 바칩니다.`;
+  return `계절은 바뀌어도 우리가 함께 나눈 사랑의 온도는 변하지 않습니다. ${essayMemberPrefix}함께여서 눈부셨던 180일간의 발자취는 이제 우리 마음속 가장 깊은 보물이 되었습니다.\n\n다음 6개월 뒤에도 더 풍성하고 다정한 추억으로 이 자리를 채워나가길 소망하며, 서로의 든든한 버팀목이 되어준 온 가족에게 이 책을 바칩니다.`;
 }
 
 /**

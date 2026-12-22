@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Location from 'expo-location';
 import { uploadChatAttachmentToStorage } from '../../services/familyDataService';
+import { isValidCalendarDate } from '../../utils/dateValidation';
 
 export interface UseChatAttachmentsParams {
   selectedRoomId: string | null;
@@ -413,11 +414,10 @@ export function useChatAttachments({
       Alert.alert('입력 안내', '일정 제목을 입력해주세요.');
       return;
     }
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (!dateRegex.test(eventDate.trim())) {
+    if (!isValidCalendarDate(eventDate.trim())) {
       Alert.alert(
         '날짜 확인',
-        '날짜는 YYYY-MM-DD 형식의 숫자 8자리로 입력해주세요.\n(예: 2026-10-10)'
+        '존재하지 않는 날짜입니다. 실제 달력에 존재하는 YYYY-MM-DD 형식으로 입력해 주세요.\n(예: 2026-10-10)'
       );
       return;
     }

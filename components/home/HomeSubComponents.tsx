@@ -48,12 +48,24 @@ function HomeSmallTalkCardComponent({
     }
     if (onAddResponse) {
       setIsSubmittingAnswer(true);
+      const wasAlreadyAnswered = Boolean(myResponse);
       try {
-        await onAddResponse(actorId, trimmed);
+        const result = await onAddResponse(actorId, trimmed);
+        if (result === false || (result && typeof result === 'object' && result.ok === false)) {
+          return;
+        }
         setSmallTalkInputText('');
+        const earnedPoints =
+          result && typeof result === 'object' && typeof result.awardedPoints === 'number'
+            ? result.awardedPoints
+            : wasAlreadyAnswered
+            ? 0
+            : 5;
         Alert.alert(
-          '답변 등록 완료 🎉',
-          '스몰톡 답변이 등록되고 +5 가족 포인트가 적립되었습니다!'
+          earnedPoints > 0 ? '답변 등록 완료 🎉' : '답변 수정 완료 ✍️',
+          earnedPoints > 0
+            ? `스몰톡 답변이 등록되고 +${earnedPoints} 가족 포인트가 적립되었습니다!`
+            : '스몰톡 답변이 수정되었습니다. (오늘 답변 포인트는 이미 적립되었습니다)'
         );
       } catch (e) {
         console.error('Error submitting smalltalk answer from home:', e);
@@ -110,15 +122,17 @@ function HomeSmallTalkCardComponent({
             <View style={styles.myAnswerHeaderRow}>
               <View style={styles.myAnswerBadge}>
                 <Text style={styles.myAnswerCheckIcon}>✓</Text>
-                <Text style={styles.myAnswerBadgeText}>
+                <Text style={styles.myAnswerBadgeText} numberOfLines={1}>
                   내 답변 완료 (+5P 적립됨)
                 </Text>
               </View>
               <TouchableOpacity
+                style={styles.myAnswerEditTouch}
                 onPress={onNavigateSmallTalk}
                 activeOpacity={0.7}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
-                <Text style={styles.myAnswerEditBtn}>수정 ✍️</Text>
+                <Text style={styles.myAnswerEditBtn} numberOfLines={1}>수정 ✍️</Text>
               </TouchableOpacity>
             </View>
             <Text style={styles.myAnswerContentText} numberOfLines={2}>

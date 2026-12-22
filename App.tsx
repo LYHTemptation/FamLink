@@ -156,9 +156,11 @@ export default function App() {
   if (auth.appLoading) {
     return (
       <SafeAreaProvider>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#FF6B47" />
-          <Text style={styles.loadingText}>가족 데이터를 동기화하는 중...</Text>
+        <View style={styles.webViewportOuter}>
+          <View style={[styles.container, styles.loadingContainer]}>
+            <ActivityIndicator size="large" color="#FF6B47" />
+            <Text style={styles.loadingText}>가족 데이터를 동기화하는 중...</Text>
+          </View>
         </View>
       </SafeAreaProvider>
     );
@@ -168,9 +170,11 @@ export default function App() {
   if (!auth.session || !auth.profile) {
     return (
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
-          <AuthScreen onAuthComplete={auth.handleAuthComplete} />
-        </SafeAreaView>
+        <View style={styles.webViewportOuter}>
+          <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
+            <AuthScreen onAuthComplete={auth.handleAuthComplete} />
+          </SafeAreaView>
+        </View>
       </SafeAreaProvider>
     );
   }
@@ -179,24 +183,27 @@ export default function App() {
   if (auth.systemConfig.maintenance_mode && auth.profile.role !== 'admin') {
     return (
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
-          <View style={[styles.loadingContainer, { paddingHorizontal: 28 }]}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: '#1C1917', marginBottom: 10 }}>
-              시스템 점검 안내 🛠️
-            </Text>
-            <Text style={{ fontSize: 14, color: '#78716C', textAlign: 'center', lineHeight: 21 }}>
-              {auth.systemConfig.maintenance_message ||
-                '현재 서비스 안정화를 위한 시스템 점검 중입니다. 잠시 후 다시 이용해 주세요.'}
-            </Text>
-          </View>
-        </SafeAreaView>
+        <View style={styles.webViewportOuter}>
+          <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
+            <View style={[styles.loadingContainer, { paddingHorizontal: 28 }]}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#1C1917', marginBottom: 10 }}>
+                시스템 점검 안내 🛠️
+              </Text>
+              <Text style={{ fontSize: 14, color: '#78716C', textAlign: 'center', lineHeight: 21 }}>
+                {auth.systemConfig.maintenance_message ||
+                  '현재 서비스 안정화를 위한 시스템 점검 중입니다. 잠시 후 다시 이용해 주세요.'}
+              </Text>
+            </View>
+          </SafeAreaView>
+        </View>
       </SafeAreaProvider>
     );
   }
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <View style={styles.webViewportOuter}>
+        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <ExpoStatusBar style="dark" />
 
         {/* Top Navbar */}
@@ -436,7 +443,8 @@ export default function App() {
           celebrationVisible={celebrationVisible}
           setCelebrationVisible={setCelebrationVisible}
         />
-      </SafeAreaView>
+        </SafeAreaView>
+      </View>
     </SafeAreaProvider>
   );
 }

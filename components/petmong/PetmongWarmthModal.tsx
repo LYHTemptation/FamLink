@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import styles from './PetmongStyles';
+import { withKoreanParticle } from '../../utils/koreanParticles';
 
 export interface PetmongWarmthModalProps {
   visible: boolean;
@@ -63,7 +64,7 @@ export default function PetmongWarmthModal({
           </View>
 
           <Text style={styles.warmthModalSubtitle}>
-            {characterName}은(는) 가족들의 다정한 대화와 스몰톡을 먹고 자라요 🌱
+            {withKoreanParticle(characterName, '은/는')} 가족들의 다정한 대화와 스몰톡을 먹고 자라요 🌱
           </Text>
 
           <View style={styles.warmthProgressCard}>

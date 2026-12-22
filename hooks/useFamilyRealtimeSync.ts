@@ -255,7 +255,7 @@ export function useFamilyRealtimeSync({
       });
     }
 
-    const totalMembers = familyMembersListRef.current.length || 4;
+    const totalMembers = familyMembersListRef.current.length || (profileRef.current ? 1 : 0);
     const answeredCount = Object.keys(responsesMap).length;
     const complete = totalMembers > 0 && answeredCount >= totalMembers;
 
@@ -525,7 +525,7 @@ export function useFamilyRealtimeSync({
       if (isSupabaseReady) {
         petmongOptimisticGuardRef.current = null;
         setOnlineUsers([]);
-        setIsPetmongReady(false);
+        setIsPetmongReady(true);
         setMessages([]);
         setEvents([]);
         setFamilyMembersList([]);

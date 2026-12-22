@@ -16,6 +16,7 @@ import { Sparkles, Star, RotateCcw } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { GUARDIAN_CONSTELLATIONS } from './petmongConstants';
 import styles from './PetmongStyles';
+import { WEB_APP_MAX_WIDTH } from '../../theme';
 import type { PetmongCharacter } from '../../types/domain';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -65,7 +66,8 @@ export const PetmongConstellationCanvas = React.memo(
     const [isConstCompleted, setIsConstCompleted] = useState(false);
 
     const { width: windowWidth } = useWindowDimensions();
-    const activeRoomWidth = windowWidth || SCREEN_WIDTH;
+    const rawRoomWidth = windowWidth || SCREEN_WIDTH;
+    const activeRoomWidth = Platform.OS === 'web' ? Math.min(rawRoomWidth, WEB_APP_MAX_WIDTH) : rawRoomWidth;
     const [canvasLayout, setCanvasLayout] = useState({
       width: activeRoomWidth,
       height: 230,

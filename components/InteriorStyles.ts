@@ -1,5 +1,5 @@
 import { StyleSheet, Platform, Dimensions } from 'react-native';
-import { colors, typography, commonStyles } from '../theme';
+import { colors, typography, commonStyles, MODAL_SHEET_MAX_WIDTH } from '../theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -631,6 +631,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   modalOverlayCenter: {
     flex: 1,
@@ -640,6 +641,9 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalView: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

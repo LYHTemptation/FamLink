@@ -25,6 +25,7 @@ import {
 import styles from '../InteriorStyles';
 import UserAvatar from '../UserAvatar';
 import { getEvolvedEmoji, getStageNameWithPet } from '../../lib/petmongEvolution';
+import { withKoreanParticle } from '../../utils/koreanParticles';
 import {
   ROOM_THEMES,
   PERSONALITY_OPTIONS,
@@ -64,6 +65,7 @@ export interface InteriorModalsProps {
   newEmoji: string;
   setNewEmoji: (v: string) => void;
   isGenerating: boolean;
+  generatingMode?: 'idle' | 'emoji' | 'ai';
   handleCreateWithEmoji: () => void;
   handlePickImageAndCreate: () => void;
 
@@ -117,6 +119,7 @@ export default function InteriorModals({
   newEmoji,
   setNewEmoji,
   isGenerating,
+  generatingMode = 'idle',
   handleCreateWithEmoji,
   handlePickImageAndCreate,
   evolutionModalVisible,
@@ -427,12 +430,16 @@ export default function InteriorModals({
               )}
             </ScrollView>
 
-            {/* AI Generation Loading Overlay */}
+            {/* Loading Overlay (이모지 입주 vs AI 사진 생성 문구 분리) */}
             {isGenerating && (
               <View style={styles.generatingOverlay}>
                 <ActivityIndicator size="large" color="#FF6B47" />
                 <Text style={styles.generatingText}>
-                  {displayedCharacter
+                  {generatingMode === 'emoji'
+                    ? displayedCharacter
+                      ? '새로운 캐릭터 모습으로\n반려몽을 단장하고 있습니다... ✨'
+                      : '우리 가족 거실에\n반려몽이 입주하고 있습니다... 🏡'
+                    : displayedCharacter
                     ? `AI가 사진을 분석하여 [${STYLE_PRESET_OPTIONS.find((s) => s.id === selectedStylePreset)?.title || '새로운 스타일'}]으로\n멋지게 새 단장하고 있습니다... 🪄`
                     : `AI가 사진을 분석하여 [${STYLE_PRESET_OPTIONS.find((s) => s.id === selectedStylePreset)?.title || '특별한 스타일'}]의\n사랑스러운 반려몽을 그리는 중입니다... 🎨`}
                 </Text>
@@ -508,7 +515,7 @@ export default function InteriorModals({
                 )}
 
                 <Text style={styles.evolutionDesc}>
-                  {evolutionData.character.name}이(가) 가족의 깊은 애정과 사랑으로 {getStageNameWithPet(evolutionData.stage?.stage, evolutionData.character.name)}(으)로 멋지게 성장했습니다!
+                  {withKoreanParticle(evolutionData.character.name, '이/가')} 가족의 깊은 애정과 사랑으로 {withKoreanParticle(getStageNameWithPet(evolutionData.stage?.stage, evolutionData.character.name), '으로/로')} 멋지게 성장했습니다!
                   {'\n'}{evolutionData.stage?.desc}
                 </Text>
 

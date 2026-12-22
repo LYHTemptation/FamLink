@@ -35,7 +35,7 @@ import {
   Package,
 } from 'lucide-react-native';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme';
+import { colors, WEB_APP_MAX_WIDTH } from '../theme';
 import { stripEmojis } from '../utils/topics';
 import {
   fetchFamilyPhotobookOrders,
@@ -121,7 +121,10 @@ export default function PhotobookStudioScreen({
   petCharacter,
 }: PhotobookStudioScreenProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const screenWidth = windowWidth || Dimensions.get('window').width;
+  const rawWindowWidth = windowWidth || Dimensions.get('window').width;
+  const screenWidth = Platform.OS === 'web' ? Math.min(rawWindowWidth, WEB_APP_MAX_WIDTH) : rawWindowWidth;
+  const [pageViewportWidth, setPageViewportWidth] = useState<number>(0);
+  const effectivePageWidth = pageViewportWidth > 0 ? pageViewportWidth : screenWidth;
   const isSmallScreen = screenWidth < 380;
 
   // 모달 & 뷰 네비게이션 상태
@@ -304,7 +307,7 @@ export default function PhotobookStudioScreen({
     (e: any) => {
       if (isProgrammaticScrollRef.current) return;
       const { contentOffset, layoutMeasurement } = e.nativeEvent;
-      const pageW = layoutMeasurement?.width || windowWidth || Dimensions.get('window').width;
+      const pageW = layoutMeasurement?.width || screenWidth;
       if (pageW > 0) {
         const newPage = Math.round(contentOffset.x / pageW);
         if (newPage >= 0 && newPage <= TOTAL_PHOTOBOOK_PAGES) {
@@ -312,7 +315,7 @@ export default function PhotobookStudioScreen({
         }
       }
     },
-    [windowWidth]
+    [screenWidth]
   );
 
   const handleMomentumScrollEnd = useCallback(
@@ -322,7 +325,7 @@ export default function PhotobookStudioScreen({
         clearTimeout(programmaticScrollTimerRef.current);
       }
       const { contentOffset, layoutMeasurement } = e.nativeEvent;
-      const pageW = layoutMeasurement?.width || windowWidth || Dimensions.get('window').width;
+      const pageW = layoutMeasurement?.width || screenWidth;
       if (pageW > 0) {
         const newPage = Math.round(contentOffset.x / pageW);
         if (newPage >= 0 && newPage <= TOTAL_PHOTOBOOK_PAGES) {
@@ -330,7 +333,7 @@ export default function PhotobookStudioScreen({
         }
       }
     },
-    [windowWidth]
+    [screenWidth]
   );
 
   const handleGoToPage = useCallback(
@@ -346,10 +349,9 @@ export default function PhotobookStudioScreen({
         isProgrammaticScrollRef.current = false;
       }, 450);
 
-      const winW = windowWidth || Dimensions.get('window').width;
-      pageScrollRef.current?.scrollTo({ x: target * winW, animated: true });
+      pageScrollRef.current?.scrollTo({ x: target * effectivePageWidth, animated: true });
     },
-    [windowWidth]
+    [effectivePageWidth]
   );
 
   const handleOpenFullViewer = (pNum: number = currentPageNum) => {
@@ -358,8 +360,7 @@ export default function PhotobookStudioScreen({
     setCurrentPageNum(target);
     setFullViewerVisible(true);
     setTimeout(() => {
-      const winW = windowWidth || Dimensions.get('window').width;
-      viewerScrollRef.current?.scrollTo({ x: target * winW, animated: false });
+      viewerScrollRef.current?.scrollTo({ x: target * screenWidth, animated: false });
     }, 60);
   };
 
@@ -367,12 +368,11 @@ export default function PhotobookStudioScreen({
     const target = Math.max(0, Math.min(TOTAL_PHOTOBOOK_PAGES, pNum));
     setViewerPageNum(target);
     setCurrentPageNum(target);
-    const winW = windowWidth || Dimensions.get('window').width;
-    viewerScrollRef.current?.scrollTo({ x: target * winW, animated: true });
+    viewerScrollRef.current?.scrollTo({ x: target * screenWidth, animated: true });
   };
 
   // 150×210mm A5 세로형 (1:1.4 비율) 반응형 캔버스 규격
-  const currentScreenWidth = windowWidth || Dimensions.get('window').width || SCREEN_WIDTH;
+  const currentScreenWidth = screenWidth || SCREEN_WIDTH;
   const currentScreenHeight = windowHeight || Dimensions.get('window').height || 750;
   const maxCanvasH = Math.max(360, Math.min(465, currentScreenHeight - 320));
   const maxCanvasW = Math.min(currentScreenWidth - 36, 332);
@@ -1811,7 +1811,15 @@ export default function PhotobookStudioScreen({
             contentContainerStyle={styles.canvasScrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={{ position: 'relative', width: windowWidth || Dimensions.get('window').width, justifyContent: 'center' }}>
+            <View
+              style={{ position: 'relative', width: '100%', justifyContent: 'center' }}
+              onLayout={(e) => {
+                const measured = Math.floor(e.nativeEvent.layout.width);
+                if (measured > 0 && Math.abs(measured - pageViewportWidth) >= 1) {
+                  setPageViewportWidth(measured);
+                }
+              }}
+            >
               <ScrollView
                 ref={pageScrollRef}
                 horizontal
@@ -1821,11 +1829,11 @@ export default function PhotobookStudioScreen({
                 onScroll={handlePageScroll}
                 onMomentumScrollEnd={handleMomentumScrollEnd}
                 onScrollEndDrag={handleMomentumScrollEnd}
-                style={{ width: windowWidth || Dimensions.get('window').width }}
+                style={{ width: effectivePageWidth }}
                 contentContainerStyle={{ alignItems: 'center' }}
               >
                 {PAGES_LIST.map((p) => {
-                  const winW = windowWidth || Dimensions.get('window').width;
+                  const winW = effectivePageWidth;
                   if (p.isCover) {
                     return (
                       <View key="page-cover" style={{ width: winW, alignItems: 'center', justifyContent: 'center' }}>
@@ -2109,10 +2117,10 @@ export default function PhotobookStudioScreen({
                   <Gift size={14} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 5 }} />
                   <Text style={styles.dockMainOrderBtnText}>
                     {isFullyCovered
-                      ? '12,000 P · 100% 무료 실물 도서 교환'
+                      ? '12,000 P로 무료 실물 도서 교환'
                       : usedPoints > 0
-                      ? `-${usedPoints.toLocaleString()}P 할인 + ${cashDiff.toLocaleString()}원 실물 주문`
-                      : '12,000원 · 15×21cm A5 양장본 실물 주문'}
+                      ? `포인트 할인 · ${cashDiff.toLocaleString()}원 실물 주문`
+                      : '12,000원 · A5 양장 포토북 주문'}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -2187,10 +2195,10 @@ export default function PhotobookStudioScreen({
                 <Gift size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.previewBottomOrderBtnText}>
                   {isFullyCovered
-                    ? '가족 포인트 12,000 P로 실물 양장본 도서 100% 무료 교환하기 🎁'
+                    ? '가족 포인트 12,000 P로 실물 포토북 무료 교환하기 🎁'
                     : usedPoints > 0
-                    ? `가족 포인트 -${usedPoints.toLocaleString()}P 할인받고 ${cashDiff.toLocaleString()}원 주문하기 📦`
-                    : '12,000원에 실물 양장본 도서 주문하기 📦'}
+                    ? `포인트 -${usedPoints.toLocaleString()} P 할인받고 ${cashDiff.toLocaleString()}원 주문하기 📦`
+                    : '12,000원으로 실물 양장 포토북 주문하기 📦'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -2246,7 +2254,7 @@ export default function PhotobookStudioScreen({
         onGoToViewerPage={handleGoToViewerPage}
         onOpenOrderModal={handleOpenOrderModalWithCheck}
         viewerScrollRef={viewerScrollRef}
-        windowWidth={windowWidth}
+        windowWidth={screenWidth}
         isCompactViewerHeight={isCompactViewerHeight}
         viewerCanvasWidth={viewerCanvasWidth}
         viewerCanvasHeight={viewerCanvasHeight}

@@ -249,12 +249,14 @@ export default StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 6,
   },
   myAnswerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
   },
   myAnswerCheckIcon: {
     fontSize: 13,
@@ -265,6 +267,12 @@ export default StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: '#16A34A',
+    flexShrink: 1,
+  },
+  myAnswerEditTouch: {
+    flexShrink: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
   },
   myAnswerEditBtn: {
     fontSize: 11.5,
@@ -622,7 +630,8 @@ export default StyleSheet.create({
     gap: 8,
   },
   petStatLabel: {
-    width: 60,
+    minWidth: 74,
+    flexShrink: 0,
     fontSize: 11,
     fontWeight: '700',
     color: '#78716C',
@@ -642,7 +651,8 @@ export default StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: '#1C1917',
-    width: 32,
+    minWidth: 36,
+    flexShrink: 0,
     textAlign: 'right',
   },
   petRoutineBubble: {

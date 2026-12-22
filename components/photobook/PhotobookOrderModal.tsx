@@ -29,6 +29,7 @@ import {
   searchKoreanAddressByKeyword,
   AddressSearchResult,
 } from '../../utils/daumPostcode';
+import { withKoreanParticle } from '../../utils/koreanParticles';
 import {
   TOTAL_PHOTOBOOK_PAGES,
   SPREAD_DEFINITIONS,
@@ -97,7 +98,7 @@ export function runOrderPreFlightCheck({
       `아직 사진이 채워지지 않은 페이지가 ${missingPages.length}곳 있어요.\n(${labels})\n\n사진을 채우고 주문하시겠어요?`,
       [
         {
-          text: `${firstEmpty.label}(으)로 이동`,
+          text: `${withKoreanParticle(firstEmpty.label, '으로/로')} 이동`,
           onPress: () => onNavigateToEmptyPage(firstEmpty.pageNum),
         },
         {
@@ -512,7 +513,7 @@ export default function PhotobookOrderModal({
 
     Alert.alert(
       '실물 양장본 주문 확정 📦',
-      `[${bookTitle}] 총 ${orderAddCopy ? '2권' : '1권'}을 주문 발주하시겠습니까?\n\n⚠️ 필수 확인 사항:\n주문이 접수되면 인쇄소 맞춤 제작이 즉시 시작되므로, 현재 권차(${currentVolObj.label})는 발간 완료되어 더 이상 사진과 글을 수정할 수 없습니다 (소장 모드 전환).\n\n완성된 내용에 이상이 없는지 확인하셨다면 주문을 확정해 주세요.`,
+      `[${bookTitle}] 총 ${orderAddCopy ? '2권' : '1권'}을 주문하시겠습니까?\n\n⚠️ 필수 확인 사항:\n주문이 접수되면 인쇄소 맞춤 제작이 즉시 시작되므로, 현재 권차(${currentVolObj.label})는 발간 완료되어 더 이상 사진과 글을 수정할 수 없습니다 (소장 모드 전환).\n\n완성된 내용에 이상이 없는지 확인하셨다면 주문을 확정해 주세요.`,
       [
         { text: '다시 확인하기', style: 'cancel' },
         {
@@ -531,11 +532,11 @@ export default function PhotobookOrderModal({
       <View style={styles.orderSheetCard}>
         <View style={styles.sheetHeader}>
           <View style={{ flex: 1, marginRight: 12 }}>
-            <Text style={styles.sheetTitle}>실물 양장 하드커버 도서 발주</Text>
+            <Text style={styles.sheetTitle}>실물 양장 포토북 주문</Text>
             <Text style={styles.sheetSub}>
               {isFullyCovered
-                ? '온 가족이 모은 12,000 P로 소중한 기록을 100% 무료 제작합니다.'
-                : '보유 포인트를 전액 할인받고, 남은 차액만 계좌이체로 결제해 바로 제작합니다.'}
+                ? '가족 포인트로 소중한 기록을 무료 제작할 수 있어요.'
+                : '보유 포인트를 모두 사용하고, 남은 금액만 계좌이체로 결제할 수 있어요.'}
             </Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -562,9 +563,9 @@ export default function PhotobookOrderModal({
             </Text>
             <View style={styles.priceDivider} />
             <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>기본 1권 정가:</Text>
+              <Text style={styles.priceLabel}>기본 1권</Text>
               <Text style={[styles.priceVal, { color: colors.primary, fontWeight: '800' }]}>
-                {PHOTOBOOK_POINT_PRICE.toLocaleString()}원 (또는 {PHOTOBOOK_POINT_PRICE.toLocaleString()} P)
+                {PHOTOBOOK_POINT_PRICE.toLocaleString()}원 · {PHOTOBOOK_POINT_PRICE.toLocaleString()} P 교환 가능
               </Text>
             </View>
           </View>
@@ -616,7 +617,7 @@ export default function PhotobookOrderModal({
             <View style={styles.pointsHeaderRow}>
               <View style={styles.pointsTitleGroup}>
                 <Award size={16} color="#059669" style={{ marginRight: 6 }} />
-                <Text style={styles.pointsTitleText}>온 가족 활동 포인트 (DB 실시간)</Text>
+                <Text style={styles.pointsTitleText}>온 가족 활동 포인트</Text>
               </View>
               <View style={styles.holdingPointsBadge}>
                 <Text style={styles.holdingPointsBadgeText}>
@@ -693,7 +694,7 @@ export default function PhotobookOrderModal({
                 </View>
               </View>
               <Text style={styles.addCopySub}>
-                추가 1권도 동일하게 +{PHOTOBOOK_EXTRA_COPY_POINT.toLocaleString()}원(또는 포인트)으로 함께 제작합니다.
+                권당 +{PHOTOBOOK_EXTRA_COPY_POINT.toLocaleString()}원 (포인트 사용 가능)으로 함께 제작해 드려요.
               </Text>
             </View>
             <Text style={[styles.addCopyPriceText, { color: colors.primary }]}>
@@ -705,19 +706,19 @@ export default function PhotobookOrderModal({
           <View style={styles.totalPriceBanner}>
             <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={styles.totalPriceLabel}>
-                {isFullyCovered ? '총 교환 소모 포인트:' : '최종 실결제 금액 (배송비 무료):'}
+                {isFullyCovered ? '사용할 가족 포인트' : '최종 결제 금액 (무료배송)'}
               </Text>
               <Text style={styles.totalPriceSubNotice}>
                 {isFullyCovered
-                  ? '실제 결제할 현금: 0원 (전액 무료 교환 ✨)'
+                  ? '추가 결제 금액 0원 · 무료배송 ✨'
                   : usedPoints > 0
-                  ? `(가족 포인트 -${usedPoints.toLocaleString()}P 전액 할인 적용됨 ✨)`
-                  : '(배송비 무료 포함)'}
+                  ? `가족 포인트 -${usedPoints.toLocaleString()} P 할인 적용 · 무료배송 ✨`
+                  : '무료배송 포함'}
               </Text>
             </View>
             <Text style={[styles.totalPriceNumber, { color: colors.primary }]}>
               {isFullyCovered
-                ? `${usedPoints.toLocaleString()} P (0원)`
+                ? `${usedPoints.toLocaleString()} P`
                 : `${cashDiff.toLocaleString()}원`}
             </Text>
           </View>
@@ -999,10 +1000,10 @@ export default function PhotobookOrderModal({
               {isSubmittingOrder
                 ? '주문 신청 접수 중...'
                 : isFullyCovered
-                ? `🎉 100% 포인트로 총 ${orderAddCopy ? '2권' : '1권'} 무료 교환하기`
+                ? `🎉 포인트로 총 ${orderAddCopy ? '2권' : '1권'} 무료 교환하기`
                 : usedPoints > 0
-                ? `${usedPoints.toLocaleString()}P 할인 + ${cashDiff.toLocaleString()}원 계좌이체 주문`
-                : `${cashDiff.toLocaleString()}원 계좌이체로 실물 주문하기`}
+                ? `포인트 할인 적용 · ${cashDiff.toLocaleString()}원 주문하기`
+                : `${cashDiff.toLocaleString()}원 주문하기`}
             </Text>
           </TouchableOpacity>
         </ScrollView>

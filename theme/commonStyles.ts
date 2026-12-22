@@ -2,6 +2,11 @@ import { StyleSheet } from 'react-native';
 import colors from './colors';
 import typography from './typography';
 
+/** 데스크톱 웹(1920px 등)에서 모바일 기준 중앙 정렬을 유지하기 위한 최대 너비 토큰 */
+export const WEB_APP_MAX_WIDTH = 520;
+export const MODAL_SHEET_MAX_WIDTH = 520;
+export const MODAL_CARD_MAX_WIDTH = 480;
+
 /**
  * FamLink Common Reusable UI Styles (Warm Cozy Living Theme)
  * 모든 화면에서 통일되게 공유하는 레이아웃, 헤더, 모달, 카드 공통 스타일
@@ -150,6 +155,7 @@ export const commonStyles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   modalOverlayCenter: {
     flex: 1,
@@ -159,6 +165,9 @@ export const commonStyles = StyleSheet.create({
     padding: 20,
   },
   modalBottomSheet: {
+    width: '100%',
+    maxWidth: MODAL_SHEET_MAX_WIDTH,
+    alignSelf: 'center',
     backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -167,7 +176,7 @@ export const commonStyles = StyleSheet.create({
   },
   modalCardCenter: {
     width: '100%',
-    maxWidth: 420,
+    maxWidth: MODAL_CARD_MAX_WIDTH,
     backgroundColor: colors.card,
     borderRadius: 24,
     padding: 24,

@@ -13,7 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { supabase } from '../lib/supabase';
+import { supabase, isSupabaseReady } from '../lib/supabase';
+import { isValidUuid } from '../utils/dateValidation';
 import { Sparkles, Palette, BookOpen } from 'lucide-react-native';
 import {
   getEvolutionStage,
@@ -103,6 +104,7 @@ function InteriorScreen({
   // Petmong States (Linked with Supabase)
   const [myCharacter, setMyCharacter] = useState<PetmongCharacter | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generatingMode, setGeneratingMode] = useState<'idle' | 'emoji' | 'ai'>('idle');
 
   // Unified Decorate Modal State (거실 테마 & 반려몽 외형 변경)
   const [decorModalVisible, setDecorModalVisible] = useState(false);
@@ -821,6 +823,11 @@ function InteriorScreen({
     successMessage: string;
   }): Promise<boolean> => {
     const isModifying = Boolean(familyPetmong?.id);
+    const canPersistRemotely =
+      isSupabaseReady &&
+      isValidUuid(familyId) &&
+      isValidUuid(currentUserProfile?.id) &&
+      (!isModifying || isValidUuid(familyPetmong?.id));
 
     if (isModifying && familyPetmong?.id) {
       const mergedVitals = params.includeStylePreset
@@ -860,45 +867,52 @@ function InteriorScreen({
       }
 
       let updatedChar: any = null;
-      let updateError: any = null;
-      try {
-        const res = await supabase
-          .from('petmong_characters')
-          .update(updateData)
-          .eq('id', familyPetmong.id)
-          .select()
-          .single();
-        updatedChar = res.data;
-        updateError = res.error;
-
-        if (
-          updateError &&
-          (updateError.message?.includes('style_preset') || (updateError as any).code === 'PGRST204')
-        ) {
-          delete updateData.style_preset;
-          const retry = await supabase
+      if (!canPersistRemotely) {
+        updatedChar = {
+          ...familyPetmong,
+          ...updateData,
+        };
+      } else {
+        let updateError: any = null;
+        try {
+          const res = await supabase
             .from('petmong_characters')
             .update(updateData)
             .eq('id', familyPetmong.id)
             .select()
             .single();
-          updatedChar = retry.data;
-          updateError = retry.error;
-        }
+          updatedChar = res.data;
+          updateError = res.error;
 
-        if (updateError) throw updateError;
-      } catch (persistErr) {
-        // DB 외형 저장 실패 시 선차감한 500P 자동 환급 (보상 트랜잭션)
-        if (deducted500 && onAwardPoints) {
-          await Promise.resolve(
-            onAwardPoints(500, '반려몽 외형 변경 실패 포인트 자동 환급')
-          ).catch(() => {});
+          if (
+            updateError &&
+            (updateError.message?.includes('style_preset') || (updateError as any).code === 'PGRST204')
+          ) {
+            delete updateData.style_preset;
+            const retry = await supabase
+              .from('petmong_characters')
+              .update(updateData)
+              .eq('id', familyPetmong.id)
+              .select()
+              .single();
+            updatedChar = retry.data;
+            updateError = retry.error;
+          }
+
+          if (updateError) throw updateError;
+        } catch (persistErr) {
+          // DB 외형 저장 실패 시 선차감한 500P 자동 환급 (보상 트랜잭션)
+          if (deducted500 && onAwardPoints) {
+            await Promise.resolve(
+              onAwardPoints(500, '반려몽 외형 변경 실패 포인트 자동 환급')
+            ).catch(() => {});
+          }
+          throw persistErr;
         }
-        throw persistErr;
       }
       if (updatedChar && params.stylePreset) updatedChar.style_preset = params.stylePreset;
 
-      if (currentUserProfile?.id && familyId) {
+      if (canPersistRemotely && currentUserProfile?.id && familyId) {
         try {
           await supabase.from('petmong_activities').insert({
             family_id: familyId,
@@ -948,7 +962,13 @@ function InteriorScreen({
     }
 
     // 신규 최초 입주 (무료)
-    if (!currentUserProfile?.id) return false;
+    if (!currentUserProfile?.id || !familyId) {
+      Alert.alert(
+        '프로필 확인 필요',
+        '가족 프로필 정보를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.'
+      );
+      return false;
+    }
     const initialVitals = params.includeStylePreset
       ? {
           hunger: 80,
@@ -973,27 +993,37 @@ function InteriorScreen({
         : {}),
     };
 
-    let { data: insertedChar, error: insertError } = await supabase
-      .from('petmong_characters')
-      .insert(newCharData)
-      .select()
-      .single();
-
-    if (
-      insertError &&
-      (insertError.message?.includes('style_preset') || (insertError as any).code === 'PGRST204')
-    ) {
-      delete newCharData.style_preset;
-      const retry = await supabase
+    let insertedChar: any = null;
+    if (!canPersistRemotely) {
+      insertedChar = {
+        ...newCharData,
+        id: `local-petmong-${Date.now()}`,
+        created_at: new Date().toISOString(),
+      };
+    } else {
+      let { data: remoteChar, error: insertError } = await supabase
         .from('petmong_characters')
         .insert(newCharData)
         .select()
         .single();
-      insertedChar = retry.data;
-      insertError = retry.error;
-    }
 
-    if (insertError) throw insertError;
+      if (
+        insertError &&
+        (insertError.message?.includes('style_preset') || (insertError as any).code === 'PGRST204')
+      ) {
+        delete newCharData.style_preset;
+        const retry = await supabase
+          .from('petmong_characters')
+          .insert(newCharData)
+          .select()
+          .single();
+        remoteChar = retry.data;
+        insertError = retry.error;
+      }
+
+      if (insertError) throw insertError;
+      insertedChar = remoteChar;
+    }
     if (insertedChar && params.stylePreset) insertedChar.style_preset = params.stylePreset;
 
     if (insertedChar?.id && insertedChar?.image_url) {
@@ -1058,45 +1088,48 @@ function InteriorScreen({
       });
 
       if (!result.canceled && result.assets[0].base64) {
+        let shouldPromptFallback = false;
+        let detailedError: string | null = null;
+        setGeneratingMode('ai');
         setIsGenerating(true);
-        const targetStageNum = familyPetmong?.level
-          ? familyPetmong.level >= 20
-            ? 4
-            : familyPetmong.level >= 10
-            ? 3
-            : familyPetmong.level >= 5
-            ? 2
-            : 1
-          : 1;
+        try {
+          const targetStageNum = familyPetmong?.level
+            ? familyPetmong.level >= 20
+              ? 4
+              : familyPetmong.level >= 10
+              ? 3
+              : familyPetmong.level >= 5
+              ? 2
+              : 1
+            : 1;
 
-        const aiResult = await generatePetmongMascotFromPhoto({
-          base64Photo: result.assets[0].base64,
-          personality: newPersonality,
-          targetStageNum,
-          stylePreset: selectedStylePreset,
-        });
-
-        let generatedImageUrl = aiResult.generatedImageUrl;
-        const detailedError = aiResult.detailedError;
-        const detectedColor = aiResult.detectedColor;
-        const detectedSpecies = aiResult.detectedSpecies;
-
-        if (!generatedImageUrl) {
-          generatedImageUrl = createPetmongSvg(
+          const aiResult = await generatePetmongMascotFromPhoto({
+            base64Photo: result.assets[0].base64,
+            personality: newPersonality,
             targetStageNum,
-            detectedColor,
-            newPersonality,
-            detectedSpecies
-          );
-        }
+            stylePreset: selectedStylePreset,
+          });
 
-        if (generatedImageUrl) {
-          try {
-            generatedImageUrl = await makeBackgroundTransparentOnDevice(generatedImageUrl);
-          } catch (transErr) {
-            console.warn('[InteriorScreen] Transparency processing failed:', transErr);
+          let generatedImageUrl = aiResult.generatedImageUrl;
+          detailedError = aiResult.detailedError;
+          const detectedColor = aiResult.detectedColor;
+          const detectedSpecies = aiResult.detectedSpecies;
+
+          if (!generatedImageUrl) {
+            generatedImageUrl = createPetmongSvg(
+              targetStageNum,
+              detectedColor,
+              newPersonality,
+              detectedSpecies
+            );
           }
-          try {
+
+          if (generatedImageUrl) {
+            try {
+              generatedImageUrl = await makeBackgroundTransparentOnDevice(generatedImageUrl);
+            } catch (transErr) {
+              console.warn('[InteriorScreen] Transparency processing failed:', transErr);
+            }
             const matchedEmoji =
               (detectedSpecies && SPECIES_EMOJI_MAP[detectedSpecies]) || newEmoji || '🐶';
             await persistPetmongAppearance({
@@ -1112,16 +1145,21 @@ function InteriorScreen({
                 : '나를 똑닮은 귀여운 우리 가족 수호 반려몽이 부화했어요!',
             });
             return;
-          } catch (insertErr) {
-            setIsGenerating(false);
-            console.error('Database save error:', insertErr);
-            Alert.alert('오류', '반려몽 저장에 실패했습니다.');
-            return;
           }
+
+          shouldPromptFallback = true;
+        } catch (insertErr) {
+          console.error('Database save error:', insertErr);
+          Alert.alert('오류', '반려몽 저장에 실패했습니다.');
+          return;
+        } finally {
+          setIsGenerating(false);
+          setGeneratingMode('idle');
         }
 
+        if (!shouldPromptFallback) return;
+
         // AI Generation failed fallback prompt
-        setIsGenerating(false);
         const isLeakedOrAuth =
           detailedError &&
           (detailedError.includes('leaked') ||
@@ -1140,8 +1178,9 @@ function InteriorScreen({
             {
               text: isModifying ? '기본 외형으로 변경' : '기본 몽이로 부화 🐣',
               onPress: async () => {
+                setGeneratingMode('emoji');
+                setIsGenerating(true);
                 try {
-                  setIsGenerating(true);
                   await persistPetmongAppearance({
                     name: newName.trim(),
                     emoji: '🐣',
@@ -1153,8 +1192,10 @@ function InteriorScreen({
                       : '귀여운 아기몽이 부화했어요!',
                   });
                 } catch (e) {
-                  setIsGenerating(false);
                   Alert.alert('오류', '반려몽 생성에 실패했습니다.');
+                } finally {
+                  setIsGenerating(false);
+                  setGeneratingMode('idle');
                 }
               },
             },
@@ -1195,8 +1236,9 @@ function InteriorScreen({
     }
 
     const executeEmojiChange = async () => {
+      setGeneratingMode('emoji');
+      setIsGenerating(true);
       try {
-        setIsGenerating(true);
         await persistPetmongAppearance({
           name: newName.trim(),
           emoji: newEmoji || '🐶',
@@ -1208,9 +1250,11 @@ function InteriorScreen({
             : `${newName.trim()}(이)가 우리 집에 입주했습니다!`,
         });
       } catch (err) {
-        setIsGenerating(false);
         console.error('Emoji character creation error:', err);
         Alert.alert('오류 발생', '반려몽 생성에 실패했습니다. 다시 시도해주세요.');
+      } finally {
+        setIsGenerating(false);
+        setGeneratingMode('idle');
       }
     };
 
@@ -1341,7 +1385,16 @@ function InteriorScreen({
           smallTalkState={smallTalkState}
           onNavigateScreen={onNavigateScreen}
         />
-      ) : isPetmongLoading ? null : (
+      ) : isPetmongLoading ? (
+        <View style={styles.fullscreenOverlayCanvas} pointerEvents="box-none">
+          <View style={styles.createPromptBanner}>
+            <Text style={styles.createPromptTitle}>반려몽 거실을 불러오는 중... 🏡</Text>
+            <Text style={styles.createPromptSub}>
+              우리 가족의 수호 반려몽을 거실로 모시고 있어요. 잠시만 기다려 주세요!
+            </Text>
+          </View>
+        </View>
+      ) : (
         <View style={styles.fullscreenOverlayCanvas} pointerEvents="box-none">
           <View style={styles.createPromptBanner}>
             <Text style={styles.createPromptTitle}>아늑한 우리 가족의 거실 🏡</Text>
@@ -1381,6 +1434,7 @@ function InteriorScreen({
         newEmoji={newEmoji}
         setNewEmoji={setNewEmoji}
         isGenerating={isGenerating}
+        generatingMode={generatingMode}
         handleCreateWithEmoji={handleCreateWithEmoji}
         handlePickImageAndCreate={handlePickImageAndCreate}
         evolutionModalVisible={evolutionModalVisible}

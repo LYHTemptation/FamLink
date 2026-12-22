@@ -40,7 +40,7 @@ export interface ChatRichCardRendererProps {
   audioPlayingId: string | number | null;
   setAudioPlayingId: (id: string | number | null) => void;
   onUpdateMessageVote?: (messageId: string | number, newText: string) => void;
-  onAddEvent?: (eventData: any) => void;
+  onAddEvent?: (eventData: any) => Promise<any> | any;
   onAddChore?: (choreData: any) => void;
   onAddShoppingItem?: (itemData: any) => void;
 }
@@ -391,15 +391,25 @@ export default function ChatRichCardRenderer({
         <TouchableOpacity
           style={styles.eventCardActionBtn}
           activeOpacity={0.8}
-          onPress={() => {
+          onPress={async () => {
             if (onAddEvent) {
-              onAddEvent({
-                title: eventData.title,
-                date: eventData.date,
-                endDate: eventData.date,
-                time: eventData.time || '18:00',
-                category: eventData.category || '가족',
-              });
+              const res = await Promise.resolve(
+                onAddEvent({
+                  title: eventData.title,
+                  date: eventData.date,
+                  endDate: eventData.date,
+                  time: eventData.time || '18:00',
+                  category: eventData.category || '가족',
+                })
+              );
+              if (res?.invalidDate) return;
+              if (res?.duplicate) {
+                Alert.alert(
+                  '이미 등록된 일정 📅',
+                  `'${eventData.title}' 일정은 이미 가족 캘린더에 등록되어 있습니다.`
+                );
+                return;
+              }
               Alert.alert(
                 '등록 완료 🎉',
                 `'${eventData.title}' 일정이 가족 캘린더에 성공적으로 저장되었습니다!`
