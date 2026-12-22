@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { Text, TextInput } from 'react-native';
+import { Platform, Text, TextInput } from 'react-native';
 
 // CommonJS require로 jsx-runtime 원본 모듈 객체를 직접 참조하여 다른 컴포넌트 로드 전에 패치
 const JsxRuntime: any = require('react/jsx-runtime');
@@ -19,29 +19,75 @@ try {
   JsxDevRuntime = require('react/jsx-dev-runtime');
 } catch (_) {}
 
+function isTextType(type: any): boolean {
+  return type === Text || Boolean(type && type.displayName === 'Text');
+}
+
 function isTextOrInputType(type: any): boolean {
   return (
-    type === Text ||
+    isTextType(type) ||
     type === TextInput ||
-    Boolean(type && (type.displayName === 'Text' || type.displayName === 'TextInput'))
+    Boolean(type && type.displayName === 'TextInput')
   );
 }
 
-function injectNoFontScaling(props: any): any {
-  if (!props || typeof props !== 'object') {
-    return { allowFontScaling: false };
+function injectTextDefaults(type: any, props: any): any {
+  const base = props && typeof props === 'object' ? props : {};
+  let next = base;
+  let changed = !props || typeof props !== 'object';
+
+  if (base.allowFontScaling === undefined) {
+    next = changed ? next : { ...base };
+    next.allowFontScaling = false;
+    changed = true;
   }
-  if (props.allowFontScaling === undefined) {
-    return { ...props, allowFontScaling: false };
+
+  // 모바일 네이티브(iOS/Android)에서도 한국어 어절 단위 줄바꿈 적용
+  if (isTextType(type) && Platform.OS !== 'web') {
+    if (Platform.OS === 'ios' && base.lineBreakStrategyIOS === undefined) {
+      next = changed ? next : { ...base };
+      next.lineBreakStrategyIOS = 'hangul-word';
+      changed = true;
+    }
+    if (Platform.OS === 'android' && base.textBreakStrategy === undefined) {
+      next = changed ? next : { ...base };
+      next.textBreakStrategy = 'balanced';
+      changed = true;
+    }
   }
-  return props;
+
+  return changed ? next : props;
+}
+
+function injectWebKoreanWordBreakStyle(): void {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || !document.head) return;
+  const styleId = 'famlink-korean-word-break';
+  if (document.getElementById(styleId)) return;
+
+  const styleEl = document.createElement('style');
+  styleEl.id = styleId;
+  styleEl.textContent = [
+    'body, #root, [dir="auto"], span, p, div, button, a, label {',
+    '  word-break: keep-all;',
+    '  overflow-wrap: break-word;',
+    '}',
+    'input, textarea {',
+    '  word-break: normal;',
+    '  overflow-wrap: break-word;',
+    '}',
+  ].join('\n');
+  document.head.appendChild(styleEl);
 }
 
 export function setupFontScalingLock(): void {
+  injectWebKoreanWordBreakStyle();
+
   if (Text) {
     (Text as any).defaultProps = {
       ...((Text as any).defaultProps || {}),
       allowFontScaling: false,
+      ...(Platform.OS === 'ios' ? { lineBreakStrategyIOS: 'hangul-word' } : {}),
+      ...(Platform.OS === 'android' ? { textBreakStrategy: 'balanced' } : {}),
     };
   }
   if (TextInput) {
@@ -60,7 +106,7 @@ export function setupFontScalingLock(): void {
         config: any,
         ...children: any[]
       ) {
-        const nextConfig = isTextOrInputType(type) ? injectNoFontScaling(config) : config;
+        const nextConfig = isTextOrInputType(type) ? injectTextDefaults(type, config) : config;
         return origCreateElement.call(this, type, nextConfig, ...children);
       };
       patchedCreateElement.__famlinkPatched = true;
@@ -71,11 +117,11 @@ export function setupFontScalingLock(): void {
       const origJsx = JsxRuntime.jsx;
       const origJsxs = JsxRuntime.jsxs || origJsx;
       const patchedJsx: any = function (type: any, config: any, maybeKey: any) {
-        const nextConfig = isTextOrInputType(type) ? injectNoFontScaling(config) : config;
+        const nextConfig = isTextOrInputType(type) ? injectTextDefaults(type, config) : config;
         return origJsx(type, nextConfig, maybeKey);
       };
       const patchedJsxs: any = function (type: any, config: any, maybeKey: any) {
-        const nextConfig = isTextOrInputType(type) ? injectNoFontScaling(config) : config;
+        const nextConfig = isTextOrInputType(type) ? injectTextDefaults(type, config) : config;
         return origJsxs(type, nextConfig, maybeKey);
       };
       patchedJsx.__famlinkPatched = true;
@@ -97,7 +143,7 @@ export function setupFontScalingLock(): void {
         source: any,
         self: any
       ) {
-        const nextConfig = isTextOrInputType(type) ? injectNoFontScaling(config) : config;
+        const nextConfig = isTextOrInputType(type) ? injectTextDefaults(type, config) : config;
         return origJsxDEV(type, nextConfig, maybeKey, isStaticChildren, source, self);
       };
       patchedJsxDEV.__famlinkPatched = true;
