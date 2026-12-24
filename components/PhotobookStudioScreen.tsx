@@ -64,6 +64,14 @@ import {
 import PhotobookOrderHistoryModal from './photobook/PhotobookOrderHistoryModal';
 import PhotobookHudModals from './photobook/PhotobookHudModals';
 import PhotobookEditorModals from './photobook/PhotobookEditorModals';
+import {
+  extractPhotobookChatPhotos,
+  PhotobookChatPhotoItem,
+} from './photobook/photobookPhotoHelpers';
+import {
+  extractFeedReactions,
+  parseColorMissionText,
+} from './feed/colorChallengeConstants';
 import PhotobookOrderModal, {
   runOrderPreFlightCheck,
 } from './photobook/PhotobookOrderModal';
@@ -449,17 +457,18 @@ export default function PhotobookStudioScreen({
   const viewerCanvasWidth = Math.round(Math.min(viewerMaxW, viewerMaxH / 1.4));
   const viewerCanvasHeight = Math.round(viewerCanvasWidth * 1.4);
 
-  // 단톡방 사진 목록 추출
-  const chatPhotos = useMemo(() => {
-    if (!messages || !Array.isArray(messages)) return [];
-    return (messages as any[])
-      .filter((m) => m && (m.image || m.image_url || (m.text && m.text.startsWith('data:image'))))
-      .map((m, idx) => ({
-        id: m.id || `photo-${idx}`,
-        uri: m.image_url || m.image || m.text,
-        sender: m.sender || m.userName || '가족',
-        createdAt: m.createdAt || m.created_at || '최근',
-      }));
+  // 단톡방 & 가족 피드 사진 목록 추출 (주간 컬러 챌린지 메타 태깅 포함)
+  const chatPhotos = useMemo<PhotobookChatPhotoItem[]>(() => {
+    return extractPhotobookChatPhotos(messages as any[], {
+      extractFeedReactions,
+      parseColorMissionText,
+      fallbackColors: {
+        primary: colors.primary,
+        textPrimary: colors.text.primary,
+        primaryLight: colors.primaryLight,
+        primaryBorder: colors.primaryBorder,
+      },
+    });
   }, [messages]);
 
   const familyWordIndexList = useMemo(() => {

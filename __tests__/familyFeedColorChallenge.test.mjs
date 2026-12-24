@@ -16,6 +16,8 @@ import {
   parseFeedMessage,
   formatFeedNotificationPreview,
   buildFeedTimeline,
+  buildWeeklyColorArchive,
+  formatWeekKeyLabel,
   filterFeedPosts,
   COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
 } from '../components/feed/colorChallengeConstants.ts';
@@ -471,4 +473,276 @@ test('Review hardening: totalMembers=0 never triggers false completion, comments
     '피드 댓글: 너무 멋져요!'
   );
   assert.equal(formatFeedNotificationPreview('', true), '새 사진을 올렸어요.');
+});
+
+test('buildWeeklyColorArchive groups weeks newest-first, tracks 12-color collection, determines statuses, and builds 2x2 collage + participant memos', () => {
+  // 0. Empty / non-mission input
+  const emptyArchive = buildWeeklyColorArchive([], {
+    currentWeekKey: '2026-W16',
+    totalMembers: 3,
+  });
+  assert.deepEqual(emptyArchive.collectedColorIds, []);
+  assert.equal(emptyArchive.collectedCount, 0);
+  assert.equal(emptyArchive.totalPaletteCount, 12);
+  assert.deepEqual(emptyArchive.entries, []);
+  assert.equal(formatWeekKeyLabel('2026-W02'), '2026년 2주차');
+  assert.equal(formatWeekKeyLabel('2026-W16'), '2026년 16주차');
+
+  // Build posts via buildFeedTimeline from raw messages across multiple weeks
+  const rawMessages = [
+    // Regular non-mission post (must be ignored by archive)
+    {
+      id: 'reg-1',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      text: '일반 피드 기록',
+      image_url: 'https://example.com/reg.jpg',
+      created_at: '2026-04-14T08:00:00.000Z',
+    },
+    // 2026-W16 (Current week, 1 of 2 members -> in_progress)
+    {
+      id: 'w16-mom',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2026-W16:sunshine_yellow] 아침 노란 계란말이',
+      image_url: 'https://example.com/w16-mom.jpg',
+      created_at: '2026-04-14T09:00:00.000Z',
+    },
+    // 2026-W15 (Past week, 2 of 2 members -> completed; Mom posted 4 photos, Dad posted 1 earlier)
+    {
+      id: 'w15-dad',
+      room_id: 'family-group',
+      profile_id: 'p-dad',
+      senderName: '아빠',
+      text: '[COLOR_MISSION:2026-W15:forest_green] 공원 산책길 초록 나무',
+      image_url: 'https://example.com/w15-dad.jpg',
+      created_at: '2026-04-07T08:00:00.000Z',
+    },
+    {
+      id: 'w15-mom-1',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2026-W15:forest_green] 거실 화분 첫 잎',
+      image_url: 'https://example.com/w15-mom1.jpg',
+      created_at: '2026-04-07T09:00:00.000Z',
+    },
+    {
+      id: 'w15-mom-2',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2026-W15:forest_green] 샐러드 점심',
+      image_url: 'https://example.com/w15-mom2.jpg',
+      created_at: '2026-04-07T10:00:00.000Z',
+    },
+    {
+      id: 'w15-mom-3',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2026-W15:forest_green] 초록 머그컵',
+      image_url: 'https://example.com/w15-mom3.jpg',
+      created_at: '2026-04-07T11:00:00.000Z',
+    },
+    {
+      id: 'w15-mom-4',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      // Photo-only newest post for Mom -> memo should fall back to Mom's newest non-empty memo!
+      text: '[COLOR_MISSION:2026-W15:forest_green]',
+      image_url: 'https://example.com/w15-mom4.jpg',
+      created_at: '2026-04-07T12:00:00.000Z',
+    },
+    // 2026-W14 (Past week, 1 of 2 members -> archived; photo-only without any memo)
+    {
+      id: 'w14-dad',
+      room_id: 'family-group',
+      profile_id: 'p-dad',
+      senderName: '아빠',
+      text: '[COLOR_MISSION:2026-W14:sky_blue]',
+      image_url: 'https://example.com/w14-dad.jpg',
+      created_at: '2026-04-01T10:00:00.000Z',
+    },
+    // 2026-W04 (Repeated sunshine_yellow from 12 weeks ago -> must NOT double-count collectedCount!)
+    {
+      id: 'w04-mom',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2026-W04:sunshine_yellow] 겨울 귤 노랑',
+      image_url: 'https://example.com/w04-mom.jpg',
+      created_at: '2026-01-20T10:00:00.000Z',
+    },
+    // Unknown colorId in 2025-W52 -> entry preserved, NOT counted in 12-color palette
+    {
+      id: 'w52-unknown',
+      room_id: 'family-group',
+      profile_id: 'p-mom',
+      senderName: '엄마',
+      text: '[COLOR_MISSION:2025-W52:unknown_neon] 테스트 컬러',
+      image_url: 'https://example.com/w52.jpg',
+      created_at: '2025-12-25T10:00:00.000Z',
+    },
+  ];
+
+  const { posts } = buildFeedTimeline(rawMessages, {
+    currentWeekKey: '2026-W16',
+    totalMembers: 2,
+  });
+
+  const archive = buildWeeklyColorArchive(posts, {
+    currentWeekKey: '2026-W16',
+    totalMembers: 2,
+  });
+
+  // 1. 12-color collection deduplicated (sunshine_yellow, forest_green, sky_blue = 3)
+  assert.equal(archive.collectedCount, 3);
+  assert.equal(archive.totalPaletteCount, 12);
+  assert.deepEqual(archive.collectedColorIds, [
+    'sunshine_yellow',
+    'forest_green',
+    'sky_blue',
+  ]);
+  // collectedWeekByColorId points to newest week for repeated color
+  assert.equal(archive.collectedWeekByColorId.sunshine_yellow, '2026-W16');
+
+  // 2. Entries sorted newest-first across year boundary
+  assert.deepEqual(
+    archive.entries.map((e) => e.weekKey),
+    ['2026-W16', '2026-W15', '2026-W14', '2026-W04', '2025-W52']
+  );
+
+  // 3. Status determinations
+  const w16 = archive.entries[0];
+  const w15 = archive.entries[1];
+  const w14 = archive.entries[2];
+  assert.equal(w16.status, 'in_progress');
+  assert.equal(w16.weekLabel, '2026년 16주차');
+  assert.equal(w15.status, 'completed');
+  assert.equal(w15.isAllParticipated, true);
+  assert.equal(w14.status, 'archived');
+  assert.equal(w14.isAllParticipated, false);
+
+  // 4. Current week becomes 'completed' once all members participate
+  const archiveCurrentCompleted = buildWeeklyColorArchive(posts, {
+    currentWeekKey: '2026-W16',
+    totalMembers: 1,
+  });
+  assert.equal(archiveCurrentCompleted.entries[0].status, 'completed');
+
+  // 5. totalMembers=0 never triggers false 'completed'
+  const archiveZeroMembers = buildWeeklyColorArchive(posts, {
+    currentWeekKey: '2026-W16',
+    totalMembers: 0,
+  });
+  assert.equal(archiveZeroMembers.entries[0].status, 'in_progress');
+  assert.equal(archiveZeroMembers.entries[1].status, 'archived');
+
+  // 6. 2x2 collage prioritizes 1 newest photo per unique family member before duplicates
+  const w15CollageIds = w15.collagePhotos.map((p) => p.postId);
+  assert.equal(w15CollageIds.length, 4);
+  assert.ok(w15CollageIds.includes('w15-dad'), 'Dad photo must be prioritized in 2x2 collage');
+  assert.ok(w15CollageIds.includes('w15-mom-4'), 'Mom newest photo must be prioritized');
+
+  // 7. Participant-level one-line memos (1 per participant, backfills non-empty caption if newest post is photo-only)
+  assert.equal(w15.memos.length, 2);
+  const momMemo = w15.memos.find((m) => m.senderKey === 'p-mom');
+  const dadMemo = w15.memos.find((m) => m.senderKey === 'p-dad');
+  assert.equal(momMemo?.text, '초록 머그컵');
+  assert.equal(dadMemo?.text, '공원 산책길 초록 나무');
+
+  // Photo-only participant still appears in memos with empty text for fallback display
+  assert.equal(w14.memos.length, 1);
+  assert.equal(w14.memos[0].text, '');
+
+  // 8. UI integration static checks (ColorArchiveModal & ChatScreen header button)
+  const chatSrc = fs.readFileSync(
+    path.join(ROOT, 'components/ChatScreen.tsx'),
+    'utf8'
+  );
+  const modalSrc = fs.readFileSync(
+    path.join(ROOT, 'components/feed/ColorArchiveModal.tsx'),
+    'utf8'
+  );
+  assert.equal(chatSrc.includes('buildWeeklyColorArchive'), true);
+  assert.equal(chatSrc.includes('ColorArchiveModal'), true);
+  assert.equal(chatSrc.includes('컬러 도감'), true);
+  assert.equal(modalSrc.includes('우리 가족 12색 컬러 도감'), true);
+  assert.equal(modalSrc.includes('lucide-react-native'), true);
+  assert.equal(modalSrc.includes('#FF7E82'), false);
+  assert.equal(modalSrc.includes('#F8F9FA'), false);
+  assert.equal(modalSrc.includes('#F2F2F7'), false);
+});
+
+test('Color archive review hardening: case-insensitive colorId, timestamp-less order preservation, senderObj name fallback, ScrollView reset keys, and 360px layout guards', () => {
+  // 1. Case-insensitive colorId resolves spec and counts toward 12-color collection
+  assert.equal(getColorSpecById('SUNSHINE_YELLOW')?.id, 'sunshine_yellow');
+  const upperParsed = parseColorMissionText('[COLOR_MISSION:2026-W16:SUNSHINE_YELLOW] 대문자 컬러');
+  assert.equal(upperParsed?.colorSpec?.id, 'sunshine_yellow');
+
+  // 2. Posts without createdAt preserve newest-first input order instead of reversing
+  const noTsPosts = [
+    {
+      id: 'newest-no-ts',
+      rawText: '[COLOR_MISSION:2026-W16:SUNSHINE_YELLOW] 최신 메모',
+      bodyText: '최신 메모',
+      image: 'https://example.com/new.jpg',
+      colorMission: upperParsed,
+      reactions: {},
+      hearts: [],
+      comments: [],
+      senderKey: '550e8400-e29b-41d4-a716-446655440000',
+      senderObj: { id: '550e8400-e29b-41d4-a716-446655440000', name: '할머니' },
+      rawMessage: {},
+    },
+    {
+      id: 'older-no-ts',
+      rawText: '[COLOR_MISSION:2026-W16:sunshine_yellow] 이전 메모',
+      bodyText: '이전 메모',
+      image: 'https://example.com/old.jpg',
+      colorMission: parseColorMissionText('[COLOR_MISSION:2026-W16:sunshine_yellow] 이전 메모'),
+      reactions: {},
+      hearts: [],
+      comments: [],
+      senderKey: '550e8400-e29b-41d4-a716-446655440000',
+      senderObj: { id: '550e8400-e29b-41d4-a716-446655440000', name: '할머니' },
+      rawMessage: {},
+    },
+  ];
+  const noTsArchive = buildWeeklyColorArchive(noTsPosts, {
+    currentWeekKey: '2026-W16',
+    totalMembers: 2,
+  });
+  assert.equal(noTsArchive.collectedCount, 1);
+  assert.deepEqual(noTsArchive.collectedColorIds, ['sunshine_yellow']);
+  assert.equal(noTsArchive.entries[0].collagePhotos[0].postId, 'newest-no-ts');
+  // 3. collagePhotos falls back to senderObj.name when senderName is omitted
+  assert.equal(noTsArchive.entries[0].collagePhotos[0].senderName, '할머니');
+  assert.equal(noTsArchive.entries[0].memos[0].text, '최신 메모');
+
+  // 4. UI hardening static checks
+  const modalSrc = fs.readFileSync(
+    path.join(ROOT, 'components/feed/ColorArchiveModal.tsx'),
+    'utf8'
+  );
+  const feedStylesSrc = fs.readFileSync(
+    path.join(ROOT, 'components/feed/FeedStyles.ts'),
+    'utf8'
+  );
+  const chatSrc = fs.readFileSync(
+    path.join(ROOT, 'components/ChatScreen.tsx'),
+    'utf8'
+  );
+  assert.equal(modalSrc.includes('key={`detail-${entry.weekKey}`}'), true);
+  assert.equal(modalSrc.includes('key="archive-list"'), true);
+  assert.equal(modalSrc.includes('e.stopPropagation()'), true);
+  assert.equal(feedStylesSrc.includes('maxHeight: 440'), true);
+  assert.equal(chatSrc.includes('looksLikeUuid'), true);
+  assert.equal(
+    chatSrc.includes('(${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})'),
+    true
+  );
 });

@@ -33,6 +33,7 @@ import ChatImageViewerModal, {
 import {
   getWeeklyColorChallenge,
   buildFeedTimeline,
+  buildWeeklyColorArchive,
   filterFeedPosts,
   serializeColorMissionText,
   serializeFeedCommentText,
@@ -44,6 +45,7 @@ import {
   WeeklyCollagePhotoItem,
 } from './feed/colorChallengeConstants';
 import ColorChallengeBanner from './feed/ColorChallengeBanner';
+import ColorArchiveModal from './feed/ColorArchiveModal';
 import FeedPostCard, { ResolvedSenderInfo } from './feed/FeedPostCard';
 import FeedComposerModal, {
   FeedComposerSubmitPayload,
@@ -112,6 +114,7 @@ export default function ChatScreen({
   const [activeFilter, setActiveFilter] = useState<FeedFilterType>('all');
   const [composerVisible, setComposerVisible] = useState(false);
   const [composerInitialChallenge, setComposerInitialChallenge] = useState(false);
+  const [archiveVisible, setArchiveVisible] = useState(false);
   const [viewerImage, setViewerImage] = useState<ViewerImageState | null>(null);
   const [weekRefreshTick, setWeekRefreshTick] = useState(0);
 
@@ -184,8 +187,12 @@ export default function ChatScreen({
       if (DEFAULT_MEMBERS[roleKey]) {
         return DEFAULT_MEMBERS[roleKey];
       }
+      const looksLikeUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          roleKey
+        );
       return {
-        name: senderName || roleKey || '가족',
+        name: senderName || (looksLikeUuid ? '가족' : roleKey) || '가족',
         avatar: '👦',
         color: colors.text.secondary,
       };
@@ -219,6 +226,16 @@ export default function ChatScreen({
   const filteredPosts = useMemo(
     () => filterFeedPosts(posts, activeFilter, weeklyChallenge.weekKey),
     [posts, activeFilter, weeklyChallenge.weekKey]
+  );
+
+  // 12색 컬러 도감 & 주차별 컬러 엽서 아카이브 집계
+  const colorArchive = useMemo(
+    () =>
+      buildWeeklyColorArchive(posts, {
+        currentWeekKey: weeklyChallenge.weekKey,
+        totalMembers: totalFamilyMembers,
+      }),
+    [posts, weeklyChallenge.weekKey, totalFamilyMembers]
   );
 
   // 피드 탭 활성화 시 읽음 처리 동기화
@@ -482,11 +499,27 @@ export default function ChatScreen({
       <View style={styles.headerArea}>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerTitleGroup}>
-            <Text style={styles.headerTitle}>가족 피드</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              가족 피드
+            </Text>
+            <View style={styles.headerCountBadge}>
+              <Text style={styles.headerCountText} numberOfLines={1}>
+                추억 {posts.length}개
+              </Text>
+            </View>
           </View>
-          <View style={styles.headerCountBadge}>
-            <Text style={styles.headerCountText}>추억 {posts.length}개</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.headerArchiveBtn}
+            onPress={() => setArchiveVisible(true)}
+            activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={`컬러 도감 열기 (${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})`}
+          >
+            <Palette size={14} color={colors.primaryText} />
+            <Text style={styles.headerArchiveBtnText} numberOfLines={1}>
+              컬러 도감 ({colorArchive.collectedCount}/{colorArchive.totalPaletteCount})
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.filterRow}>
@@ -561,6 +594,18 @@ export default function ChatScreen({
         initialColorChallenge={composerInitialChallenge}
         onClose={() => setComposerVisible(false)}
         onSubmit={handleSubmitPost}
+      />
+
+      {/* 12색 컬러 도감 & 주차별 컬러 엽서 아카이브 모달 */}
+      <ColorArchiveModal
+        visible={archiveVisible}
+        archive={colorArchive}
+        resolveSender={resolveSender}
+        onClose={() => setArchiveVisible(false)}
+        onPressStartChallenge={() => {
+          setArchiveVisible(false);
+          handleOpenComposer(true);
+        }}
       />
 
       {/* 전체화면 사진 뷰어 */}

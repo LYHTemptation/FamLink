@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  extractFeedReactions,
+  parseColorMissionText,
+} from '../components/feed/colorChallengeConstants.ts';
+import {
+  extractPhotobookChatPhotos,
+  filterPhotobookChatPhotos,
+} from '../components/photobook/photobookPhotoHelpers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,6 +18,10 @@ const ROOT = path.resolve(__dirname, '..');
 
 const studioSrc = fs.readFileSync(path.join(ROOT, 'components/PhotobookStudioScreen.tsx'), 'utf8');
 const stylesSrc = fs.readFileSync(path.join(ROOT, 'components/photobook/PhotobookStyles.ts'), 'utf8');
+const editorModalsSrc = fs.readFileSync(
+  path.join(ROOT, 'components/photobook/PhotobookEditorModals.tsx'),
+  'utf8'
+);
 const orderModalSrc = fs.readFileSync(
   path.join(ROOT, 'components/photobook/PhotobookOrderModal.tsx'),
   'utf8'
@@ -105,4 +117,139 @@ test('4. Invariants preserved: StorybookPages, 4 paper themes, realtime sync, an
   assert.equal(studioSrc.includes('STUDIO_THEMES'), true);
   assert.equal(studioSrc.includes('usePhotobookSync'), true);
   assert.equal(orderModalSrc.includes('createPhotobookOrderInDB'), true);
+});
+
+test('5. Color challenge photos are tagged with colorSpec and filterable in PhotobookEditorModals', () => {
+  // 5-1. PhotobookStudioScreen wires parseColorMissionText + extractPhotobookChatPhotos
+  assert.equal(studioSrc.includes('parseColorMissionText'), true);
+  assert.equal(studioSrc.includes("from './feed/colorChallengeConstants'"), true);
+  assert.equal(studioSrc.includes('extractPhotobookChatPhotos'), true);
+
+  // 5-2. Execute actual production extractPhotobookChatPhotos across edge cases
+  const sampleMessages = [
+    {
+      id: 'm1',
+      image_url: 'https://example.com/yellow.jpg',
+      text: '[COLOR_MISSION:2026-W52:sunshine_yellow] 산책길 노란 꽃\n[[REACT:{"❤️":["u1"]}]]',
+      sender: '엄마',
+    },
+    {
+      id: 'm2',
+      image: 'https://example.com/green.jpg',
+      text: '[COLOR_MISSION:2026-W51:FOREST_GREEN]\n[[EDITED]]',
+      sender: '아빠',
+    },
+    {
+      id: 'm3',
+      image_url: 'https://example.com/regular.jpg',
+      text: '오늘 저녁 맛있었어요',
+      sender: '딸',
+    },
+    {
+      id: 'm4',
+      text: 'data:image/png;base64,iVBORw0KGgo=',
+      sender: '아들',
+    },
+    {
+      id: 'm5',
+      image_url: 'https://example.com/unknown.jpg',
+      text: '[COLOR_MISSION:2026-W50:custom_future_color] 미래 색상',
+      sender: '엄마',
+    },
+    {
+      id: 'm6',
+      image_url: 'https://example.com/deleted-flag.jpg',
+      text: '[COLOR_MISSION:2026-W52:sunshine_yellow] 플래그 삭제됨',
+      is_deleted: true,
+    },
+    {
+      id: 'm7',
+      image: 'https://example.com/deleted-sentinel.jpg',
+      text: '[삭제된 메시지입니다]\n[[REACT:{"❤️":["u1"]}]]',
+      sender: '엄마',
+    },
+    {
+      id: 'm8',
+      image_url: '   ',
+      text: '[COLOR_MISSION:2026-W52:sky_blue] 공백 URL은 제외되어야 함',
+      sender: '아빠',
+    },
+    {
+      id: 'm9',
+      image_url: '   ',
+      image: 'https://example.com/fallback-valid.jpg',
+      text: '[답장:엄마]\n[COLOR_MISSION:2026-W52:sky_blue] 답장 헤더 포함 챌린지',
+      sender: '딸',
+    },
+  ];
+
+  const extracted = extractPhotobookChatPhotos(sampleMessages, {
+    extractFeedReactions,
+    parseColorMissionText,
+  });
+
+  assert.equal(extracted.length, 6);
+  assert.equal(extracted[0].id, 'm1');
+  assert.equal(extracted[0].colorSpec?.id, 'sunshine_yellow');
+  assert.equal(extracted[0].colorSpec?.name, '노랑');
+  assert.equal(extracted[0].colorSpec?.hex, '#F59E0B');
+  assert.equal(extracted[0].colorSpec?.weekKey, '2026-W52');
+
+  assert.equal(extracted[1].id, 'm2');
+  assert.equal(extracted[1].colorSpec?.id, 'forest_green');
+  assert.equal(extracted[1].colorSpec?.name, '초록');
+  assert.equal(extracted[1].colorSpec?.hex, '#10B981');
+  assert.equal(extracted[1].colorSpec?.weekKey, '2026-W51');
+
+  assert.equal(extracted[2].id, 'm3');
+  assert.equal(extracted[2].colorSpec, null);
+
+  assert.equal(extracted[3].id, 'm4');
+  assert.equal(extracted[3].uri, 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(extracted[3].colorSpec, null);
+
+  assert.equal(extracted[4].id, 'm5');
+  assert.equal(extracted[4].colorSpec?.id, 'custom_future_color');
+  assert.equal(extracted[4].colorSpec?.name, '컬러');
+  assert.equal(extracted[4].colorSpec?.hex, '#FF6B47');
+  assert.equal(extracted[4].colorSpec?.weekKey, '2026-W50');
+
+  // m6(is_deleted), m7([삭제된 메시지입니다]), m8(whitespace URI) are excluded;
+  // m9 falls back from whitespace image_url to m.image and parses reply-prefixed [COLOR_MISSION:...]
+  assert.equal(extracted[5].id, 'm9');
+  assert.equal(extracted[5].uri, 'https://example.com/fallback-valid.jpg');
+  assert.equal(extracted[5].colorSpec?.id, 'sky_blue');
+  assert.equal(extracted[5].colorSpec?.name, '파랑');
+  assert.equal(extracted[5].colorSpec?.hex, '#3B82F6');
+  assert.equal(extracted[5].colorSpec?.weekKey, '2026-W52');
+
+  // Null/undefined defensive handling & filterPhotobookChatPhotos behavior
+  assert.deepEqual(extractPhotobookChatPhotos(null, { extractFeedReactions, parseColorMissionText }), []);
+  assert.equal(filterPhotobookChatPhotos(extracted, 'all').length, 6);
+  const onlyColor = filterPhotobookChatPhotos(extracted, 'color_challenge');
+  assert.equal(onlyColor.length, 4);
+  assert.deepEqual(
+    onlyColor.map((p) => p.id),
+    ['m1', 'm2', 'm5', 'm9']
+  );
+  assert.deepEqual(filterPhotobookChatPhotos(undefined, 'all'), []);
+  assert.deepEqual(filterPhotobookChatPhotos(undefined, 'color_challenge'), []);
+
+  // 5-3. PhotobookEditorModals filter chips, top-left color badge, immediate placement, and 4-column thumb invariant
+  assert.equal(editorModalsSrc.includes("useState<PhotobookPhotoTrayFilter>('all')"), true);
+  assert.equal(editorModalsSrc.includes("setPhotoTrayFilter('all')"), true);
+  assert.equal(editorModalsSrc.includes("setPhotoTrayFilter('color_challenge')"), true);
+  assert.equal(editorModalsSrc.includes('filterPhotobookChatPhotos'), true);
+  assert.equal(editorModalsSrc.includes('전체 ({safeChatPhotos.length})'), true);
+  assert.equal(editorModalsSrc.includes('컬러 챌린지 ({colorChallengePhotos.length})'), true);
+  assert.equal(editorModalsSrc.includes('styles.colorChallengeThumbBadge'), true);
+  assert.equal(editorModalsSrc.includes('styles.colorChallengeThumbDot'), true);
+  assert.equal(editorModalsSrc.includes('onPress={() => handleSelectPhoto(item.uri)}'), true);
+
+  // 4-column thumbnail box size remains unchanged
+  assert.match(
+    stylesSrc,
+    /gridThumbBox:\s*\{\s*width:\s*Math\.min\(84,\s*Math\.floor\(\(Math\.min\(SCREEN_WIDTH,\s*460\)\s*-\s*64\)\s*\/\s*4\)\),\s*height:\s*Math\.min\(84,\s*Math\.floor\(\(Math\.min\(SCREEN_WIDTH,\s*460\)\s*-\s*64\)\s*\/\s*4\)\)/
+  );
+  assert.match(stylesSrc, /colorChallengeThumbBadge:\s*\{[\s\S]*?position:\s*'absolute'[\s\S]*?top:\s*4[\s\S]*?left:\s*4/);
 });

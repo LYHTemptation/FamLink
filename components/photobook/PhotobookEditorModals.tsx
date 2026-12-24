@@ -29,6 +29,7 @@ import {
   Plus,
   QrCode,
   Lock,
+  Palette,
 } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { generatePhotobookEssay } from '../../services/geminiService';
@@ -39,6 +40,14 @@ import {
 } from './photobookConstants';
 import styles from './PhotobookStyles';
 import { PhotobookVolumeOption } from './usePhotobookSync';
+import {
+  filterPhotobookChatPhotos,
+  PhotobookChatPhotoColorSpec,
+  PhotobookChatPhotoItem,
+  PhotobookPhotoTrayFilter,
+} from './photobookPhotoHelpers';
+
+export type { PhotobookChatPhotoColorSpec, PhotobookChatPhotoItem };
 
 export interface PhotobookEditorModalsProps {
   asOverlay?: boolean;
@@ -51,7 +60,7 @@ export interface PhotobookEditorModalsProps {
   currentSpreadIndex: number;
   customGalleryPhotos: string[];
   setCustomGalleryPhotos: React.Dispatch<React.SetStateAction<string[]>>;
-  chatPhotos: Array<{ id: string; uri: string; sender: string; createdAt: string }>;
+  chatPhotos: PhotobookChatPhotoItem[];
   spreadPhotos: Record<string | number, string[]>;
   setSpreadPhotos: React.Dispatch<React.SetStateAction<Record<string | number, string[]>>>;
   setCoverPhoto: React.Dispatch<React.SetStateAction<string | null>>;
@@ -171,6 +180,30 @@ export default function PhotobookEditorModals({
   answeredSmallTalkCount,
   broadcastPhotobookChange,
 }: PhotobookEditorModalsProps) {
+  // 사진 트레이 가족 사진 필터 상태 ('전체' | '컬러 챌린지')
+  const [photoTrayFilter, setPhotoTrayFilter] = useState<PhotobookPhotoTrayFilter>('all');
+
+  useEffect(() => {
+    if (!photoPickerVisible) {
+      setPhotoTrayFilter('all');
+    }
+  }, [photoPickerVisible]);
+
+  const safeChatPhotos = useMemo(
+    () => (Array.isArray(chatPhotos) ? chatPhotos : []),
+    [chatPhotos]
+  );
+
+  const colorChallengePhotos = useMemo(
+    () => filterPhotobookChatPhotos(safeChatPhotos, 'color_challenge'),
+    [safeChatPhotos]
+  );
+
+  const displayedChatPhotos = useMemo(
+    () => filterPhotobookChatPhotos(safeChatPhotos, photoTrayFilter),
+    [safeChatPhotos, photoTrayFilter]
+  );
+
   // 제목 편집 모달 내부 입력 상태 (타이핑 시 메인 캔버스 리렌더링 격리)
   // 모달이 닫힘→열림으로 전환되는 순간에만 초기화하여 작성 중 원격 실시간 동기화로 입력값이 덮어씌워지는 문제 방지
   const [tempTitle, setTempTitle] = useState(bookTitle);
@@ -576,29 +609,108 @@ export default function PhotobookEditorModals({
             </View>
           )}
 
-          {/* B. 채팅방에서 공유된 사진 목록 */}
+          {/* B. 가족 피드 & 채팅방 공유 사진 목록 */}
           <View style={{ width: '100%' }}>
             <Text style={styles.photoTraySectionTitle}>
-              💬 가족 채팅방 공유 사진 ({chatPhotos.length}장)
+              가족 공유 사진 ({displayedChatPhotos.length}장)
             </Text>
-            {chatPhotos.length === 0 ? (
-              <View style={styles.emptyNotice}>
-                <Camera size={32} color="#A8A29E" style={{ marginBottom: 6 }} />
-                <Text style={styles.emptyNoticeText}>채팅방에 공유된 사진이 없습니다.</Text>
-                <Text style={styles.emptyNoticeSubText}>
-                  위의 [내 사진첩에서 사진 가져오기] 버튼을 눌러 기기 내 사진을 넣어보세요!
+
+            <View style={styles.photoTrayFilterRow}>
+              <TouchableOpacity
+                style={[
+                  styles.photoTrayFilterChip,
+                  photoTrayFilter === 'all' && styles.photoTrayFilterChipActive,
+                ]}
+                onPress={() => setPhotoTrayFilter('all')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: photoTrayFilter === 'all' }}
+              >
+                <Text
+                  style={[
+                    styles.photoTrayFilterChipText,
+                    photoTrayFilter === 'all' && styles.photoTrayFilterChipTextActive,
+                  ]}
+                >
+                  전체 ({safeChatPhotos.length})
                 </Text>
-              </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.photoTrayFilterChip,
+                  photoTrayFilter === 'color_challenge' && styles.photoTrayFilterChipActive,
+                ]}
+                onPress={() => setPhotoTrayFilter('color_challenge')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: photoTrayFilter === 'color_challenge' }}
+              >
+                <Palette
+                  size={13}
+                  color={photoTrayFilter === 'color_challenge' ? '#FF6B47' : '#78716C'}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.photoTrayFilterChipText,
+                    photoTrayFilter === 'color_challenge' && styles.photoTrayFilterChipTextActive,
+                  ]}
+                >
+                  컬러 챌린지 ({colorChallengePhotos.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {displayedChatPhotos.length === 0 ? (
+              photoTrayFilter === 'color_challenge' ? (
+                <View style={styles.emptyNotice}>
+                  <Palette size={30} color="#A8A29E" style={{ marginBottom: 6 }} />
+                  <Text style={styles.emptyNoticeText}>
+                    아직 컬러 챌린지 사진이 없습니다.
+                  </Text>
+                  <Text style={styles.emptyNoticeSubText}>
+                    가족 피드에서 주간 컬러 챌린지 사진을 올리면 여기에서 바로 골라 배치할 수 있어요!
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.emptyNotice}>
+                  <Camera size={32} color="#A8A29E" style={{ marginBottom: 6 }} />
+                  <Text style={styles.emptyNoticeText}>채팅방에 공유된 사진이 없습니다.</Text>
+                  <Text style={styles.emptyNoticeSubText}>
+                    위의 [내 사진첩에서 사진 가져오기] 버튼을 눌러 기기 내 사진을 넣어보세요!
+                  </Text>
+                </View>
+              )
             ) : (
               <View style={styles.photoTrayGridRow}>
-                {chatPhotos.map((item) => (
+                {displayedChatPhotos.map((item) => (
                   <TouchableOpacity
                     key={item.id}
                     style={styles.gridThumbBox}
                     onPress={() => handleSelectPhoto(item.uri)}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      item.colorSpec
+                        ? `${item.colorSpec.name} 컬러 챌린지 사진 선택`
+                        : '가족 공유 사진 선택'
+                    }
                   >
                     <Image source={{ uri: item.uri }} style={styles.gridThumbImage} resizeMode="cover" />
+                    {item.colorSpec && (
+                      <View style={styles.colorChallengeThumbBadge} pointerEvents="none">
+                        <View
+                          style={[
+                            styles.colorChallengeThumbDot,
+                            { backgroundColor: item.colorSpec.hex || '#FF6B47' },
+                          ]}
+                        />
+                        <Text style={styles.colorChallengeThumbLabel} numberOfLines={1}>
+                          {item.colorSpec.name}
+                        </Text>
+                      </View>
+                    )}
                   </TouchableOpacity>
                 ))}
               </View>

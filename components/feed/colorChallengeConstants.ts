@@ -103,6 +103,51 @@ export interface WeeklyChallengeStats {
   collagePhotos: WeeklyCollagePhotoItem[];
 }
 
+export type WeeklyColorArchiveStatus = 'in_progress' | 'completed' | 'archived';
+
+export interface WeeklyArchiveMemoItem {
+  postId: string;
+  senderKey: string;
+  profileId?: string;
+  sender?: string;
+  senderObj?: any;
+  senderName?: string | null;
+  text: string;
+  image: string | null;
+  createdAt?: string;
+  timestamp?: string;
+}
+
+export interface WeeklyColorArchiveEntry {
+  weekKey: string;
+  weekLabel: string;
+  colorId: string;
+  colorSpec: WeeklyColorSpec | null;
+  status: WeeklyColorArchiveStatus;
+  isCurrentWeek: boolean;
+  isAllParticipated: boolean;
+  participantKeys: string[];
+  participantCount: number;
+  totalMembers: number;
+  missionPostsCount: number;
+  collagePhotos: WeeklyCollagePhotoItem[];
+  memos: WeeklyArchiveMemoItem[];
+  latestCreatedAt?: string;
+}
+
+export interface WeeklyColorArchiveSummary {
+  collectedColorIds: string[];
+  collectedCount: number;
+  totalPaletteCount: number;
+  collectedWeekByColorId: Record<string, string>;
+  entries: WeeklyColorArchiveEntry[];
+}
+
+export interface BuildWeeklyColorArchiveOptions {
+  currentWeekKey?: string;
+  totalMembers?: number;
+}
+
 export type FeedFilterType = 'all' | 'weekly_color' | 'photos';
 
 export const COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS = 30;
@@ -255,7 +300,7 @@ const FEED_COMMENT_REGEX = /^\[FEED_COMMENT:([^\]]+)\](?:\s+([\s\S]*))?$/;
 
 export function getColorSpecById(colorId?: string | null): WeeklyColorSpec | null {
   if (!colorId || typeof colorId !== 'string') return null;
-  return COLOR_MAP[colorId.trim()] || null;
+  return COLOR_MAP[colorId.trim().toLowerCase()] || null;
 }
 
 /**
@@ -797,7 +842,7 @@ export function buildFeedTimeline(
           postId: post.id,
           uri: post.image,
           senderKey: post.senderKey,
-          senderName: post.senderName,
+          senderName: post.senderName || post.senderObj?.name || null,
           createdAt: post.createdAt,
         });
       }
@@ -807,25 +852,7 @@ export function buildFeedTimeline(
   });
 
   // 2×2 콜라주: 서로 다른 가족 구성원의 최신 사진을 우선 1장씩 배치한 뒤, 남는 칸을 추가 사진으로 채움
-  const collagePhotos: WeeklyCollagePhotoItem[] = [];
-  const pickedPostIds = new Set<string>();
-  const pickedSenders = new Set<string>();
-
-  for (const photo of allMissionPhotoCandidates) {
-    if (collagePhotos.length >= 4) break;
-    if (!pickedSenders.has(photo.senderKey)) {
-      pickedSenders.add(photo.senderKey);
-      pickedPostIds.add(photo.postId);
-      collagePhotos.push(photo);
-    }
-  }
-  for (const photo of allMissionPhotoCandidates) {
-    if (collagePhotos.length >= 4) break;
-    if (!pickedPostIds.has(photo.postId)) {
-      pickedPostIds.add(photo.postId);
-      collagePhotos.push(photo);
-    }
-  }
+  const collagePhotos = selectWeeklyCollagePhotos(allMissionPhotoCandidates, 4);
 
   const participantKeys = Array.from(participantSet);
   const participantCount = participantKeys.length;
@@ -844,6 +871,235 @@ export function buildFeedTimeline(
       missionPostsCount,
       collagePhotos,
     },
+  };
+}
+
+/**
+ * 2×2 콜라주 사진 선별 순수 헬퍼
+ * 구성원별 최신 사진 1장씩 우선 배치한 뒤, 남는 칸을 추가 최신 사진으로 채웁니다.
+ */
+function selectWeeklyCollagePhotos(
+  candidates: WeeklyCollagePhotoItem[],
+  maxCount = 4
+): WeeklyCollagePhotoItem[] {
+  const result: WeeklyCollagePhotoItem[] = [];
+  const pickedPostIds = new Set<string>();
+  const pickedSenders = new Set<string>();
+
+  for (const photo of candidates) {
+    if (result.length >= maxCount) break;
+    if (photo.senderKey && photo.senderKey !== 'unknown' && !pickedSenders.has(photo.senderKey)) {
+      pickedSenders.add(photo.senderKey);
+      pickedPostIds.add(photo.postId);
+      result.push(photo);
+    }
+  }
+  for (const photo of candidates) {
+    if (result.length >= maxCount) break;
+    if (!pickedPostIds.has(photo.postId)) {
+      pickedPostIds.add(photo.postId);
+      result.push(photo);
+    }
+  }
+  return result;
+}
+
+/**
+ * ISO 주차 키('2026-W16')를 사람이 읽기 좋은 한국어 레이블('2026년 16주차')로 포맷
+ */
+export function formatWeekKeyLabel(weekKey: string): string {
+  const match = String(weekKey || '').trim().match(/^(\d{4})-W(\d{2})$/i);
+  if (!match) return String(weekKey || '');
+  return `${Number(match[1])}년 ${Number(match[2])}주차`;
+}
+
+function resolvePostTimestampMs(post: FeedPostItem): number | null {
+  const raw = post?.createdAt || post?.rawMessage?.created_at || post?.rawMessage?.rawDate;
+  if (raw) {
+    const t = new Date(raw).getTime();
+    if (!isNaN(t)) return t;
+  }
+  return null;
+}
+
+/**
+ * 주차별 컬러 엽서 아카이브 & 12색 컬러 도감 집계 순수 함수
+ * - 모든 [COLOR_MISSION:YYYY-Www:colorId] 게시글을 주차별(최신순)로 그룹핑
+ * - 12색 수집 현황 (collectedColorIds, collectedCount / 12)
+ * - 주차별 상태 판정 ('completed' | 'in_progress' | 'archived')
+ * - 구성원별 최신 사진 1장 우선 2×2 콜라주 + 참여자별 한 줄 메모 목록 반환
+ */
+export function buildWeeklyColorArchive(
+  posts: FeedPostItem[] = [],
+  options: BuildWeeklyColorArchiveOptions = {}
+): WeeklyColorArchiveSummary {
+  const targetWeekKey = (options.currentWeekKey || getIsoWeekInfo().weekKey).toUpperCase();
+  const totalMembers = Math.max(0, Number(options.totalMembers) || 0);
+  const safePosts = Array.isArray(posts) ? posts : [];
+
+  const groupedByWeek = new Map<
+    string,
+    Array<{ post: FeedPostItem; sortTime: number | null; orderIdx: number }>
+  >();
+
+  for (let i = 0; i < safePosts.length; i++) {
+    const post = safePosts[i];
+    if (!post || !post.colorMission || !post.colorMission.weekKey) continue;
+    const weekKey = String(post.colorMission.weekKey).trim().toUpperCase();
+    if (!weekKey) continue;
+
+    let bucket = groupedByWeek.get(weekKey);
+    if (!bucket) {
+      bucket = [];
+      groupedByWeek.set(weekKey, bucket);
+    }
+    bucket.push({
+      post,
+      sortTime: resolvePostTimestampMs(post),
+      orderIdx: i,
+    });
+  }
+
+  // 주차 키 최신순 정렬 ('2027-W01' > '2026-W53' > '2026-W16' > '2026-W02')
+  const sortedWeekKeys = Array.from(groupedByWeek.keys()).sort((a, b) =>
+    b.localeCompare(a)
+  );
+
+  const collectedSet = new Set<string>();
+  const collectedWeekByColorId: Record<string, string> = {};
+  const entries: WeeklyColorArchiveEntry[] = [];
+
+  for (const weekKey of sortedWeekKeys) {
+    const bucket = groupedByWeek.get(weekKey) || [];
+    // 같은 주차 내 게시글은 최신순 정렬 (타임스탬프가 없거나 동일하면 입력 순서 유지)
+    bucket.sort((a, b) => {
+      if (a.sortTime !== null && b.sortTime !== null && b.sortTime !== a.sortTime) {
+        return b.sortTime - a.sortTime;
+      }
+      if (a.sortTime !== null && b.sortTime === null) return -1;
+      if (a.sortTime === null && b.sortTime !== null) return 1;
+      return a.orderIdx - b.orderIdx;
+    });
+
+    let resolvedColorId = '';
+    let resolvedColorSpec: WeeklyColorSpec | null = null;
+    const participantSet = new Set<string>();
+    const photoCandidates: WeeklyCollagePhotoItem[] = [];
+
+    // 참여자별 한 줄 메모: 구성원당 최신 non-empty 메모 우선, 텍스트 없는 사진만 올린 경우 최신 포스트로 폴백
+    const memoBySender = new Map<string, WeeklyArchiveMemoItem>();
+    const memoOrderKeys: string[] = [];
+
+    for (const { post } of bucket) {
+      const mission = post.colorMission;
+      if (mission) {
+        if (!resolvedColorId && mission.colorId) {
+          resolvedColorId = mission.colorId;
+        }
+        const spec = mission.colorSpec || getColorSpecById(mission.colorId);
+        if (!resolvedColorSpec && spec) {
+          resolvedColorSpec = spec;
+          resolvedColorId = spec.id;
+        }
+        if (spec) {
+          collectedSet.add(spec.id);
+          if (!collectedWeekByColorId[spec.id]) {
+            collectedWeekByColorId[spec.id] = weekKey;
+          }
+        }
+      }
+
+      if (post.senderKey && post.senderKey !== 'unknown') {
+        participantSet.add(post.senderKey);
+      }
+
+      if (post.image) {
+        photoCandidates.push({
+          postId: post.id,
+          uri: post.image,
+          senderKey: post.senderKey,
+          senderName: post.senderName || post.senderObj?.name || null,
+          createdAt: post.createdAt,
+        });
+      }
+
+      const memoSenderGroupKey =
+        post.senderKey && post.senderKey !== 'unknown'
+          ? post.senderKey
+          : `post:${post.id}`;
+      const trimmedBody = typeof post.bodyText === 'string' ? post.bodyText.trim() : '';
+      const existingMemo = memoBySender.get(memoSenderGroupKey);
+
+      if (!existingMemo) {
+        memoOrderKeys.push(memoSenderGroupKey);
+        memoBySender.set(memoSenderGroupKey, {
+          postId: post.id,
+          senderKey: post.senderKey,
+          profileId: post.profileId,
+          sender: post.sender,
+          senderObj: post.senderObj,
+          senderName: post.senderName,
+          text: trimmedBody,
+          image: post.image,
+          createdAt: post.createdAt,
+          timestamp: post.timestamp,
+        });
+      } else if (!existingMemo.text && trimmedBody) {
+        // 최신 포스트가 사진 전용이었다면 이전 포스트의 한 줄 메모를 보충
+        memoBySender.set(memoSenderGroupKey, {
+          ...existingMemo,
+          text: trimmedBody,
+        });
+      }
+    }
+
+    const participantKeys = Array.from(participantSet);
+    const participantCount = participantKeys.length;
+    const effectiveTotalMembers = Math.max(totalMembers, participantCount);
+    const isCurrentWeek = weekKey === targetWeekKey;
+    const isAllParticipated =
+      totalMembers > 0 && participantCount >= totalMembers;
+
+    const status: WeeklyColorArchiveStatus = isAllParticipated
+      ? 'completed'
+      : isCurrentWeek
+        ? 'in_progress'
+        : 'archived';
+
+    const collagePhotos = selectWeeklyCollagePhotos(photoCandidates, 4);
+    const memos = memoOrderKeys
+      .map((k) => memoBySender.get(k))
+      .filter((m): m is WeeklyArchiveMemoItem => Boolean(m));
+
+    entries.push({
+      weekKey,
+      weekLabel: formatWeekKeyLabel(weekKey),
+      colorId: resolvedColorId,
+      colorSpec: resolvedColorSpec,
+      status,
+      isCurrentWeek,
+      isAllParticipated,
+      participantKeys,
+      participantCount,
+      totalMembers: effectiveTotalMembers,
+      missionPostsCount: bucket.length,
+      collagePhotos,
+      memos,
+      latestCreatedAt: bucket[0]?.post?.createdAt,
+    });
+  }
+
+  // 12색 팔레트 정의 순서대로 수집된 colorId 목록 생성
+  const collectedColorIds = WEEKLY_COLOR_PALETTE.map((c) => c.id).filter((id) =>
+    collectedSet.has(id)
+  );
+
+  return {
+    collectedColorIds,
+    collectedCount: collectedColorIds.length,
+    totalPaletteCount: WEEKLY_COLOR_PALETTE.length,
+    collectedWeekByColorId,
+    entries,
   };
 }
 
