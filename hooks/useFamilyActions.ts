@@ -21,6 +21,8 @@ import { uploadChatAttachmentToStorage } from '../services/familyDataService';
 import {
   adjustFamilyPointsWithFallback,
   awardPetmongExpWithFallback,
+  toggleMessageReactionWithFallback,
+  markMessagesReadWithFallback,
 } from '../services/atomicRpcService';
 import type {
   FamilyMember,
@@ -975,20 +977,21 @@ export function useFamilyActions({
     if (isSupabaseReady && profile?.id) {
       try {
         const isUuid = (id: any) => typeof id === 'string' && UUID_REGEX.test(id);
-
-        await Promise.all(
-          unreadMsgs
-            .filter((msg) => isUuid(msg.id))
-            .map((msg) => {
-              const currentReadBy = Array.isArray(msg.readBy) ? msg.readBy : [];
-              if (currentReadBy.includes(profile.id)) return Promise.resolve();
-              const newReadBy = [...currentReadBy, profile.id];
-              return supabase
-                .from('messages')
-                .update({ read_by: newReadBy })
-                .eq('id', msg.id);
-            })
+        const targetMsgs = unreadMsgs.filter(
+          (msg) =>
+            isUuid(msg.id) &&
+            !(Array.isArray(msg.readBy) && msg.readBy.includes(profile.id))
         );
+        if (targetMsgs.length > 0) {
+          await markMessagesReadWithFallback(supabase, {
+            messageIds: targetMsgs.map((msg) => String(msg.id)),
+            userId: profile.id,
+            fallbackRows: targetMsgs.map((msg) => ({
+              id: String(msg.id),
+              readBy: Array.isArray(msg.readBy) ? msg.readBy : [],
+            })),
+          });
+        }
       } catch (e) {
         console.warn('Failed to update read_by in Supabase:', e);
       }
@@ -1040,6 +1043,70 @@ export function useFamilyActions({
           await supabase.from('messages').update({ text: newText }).eq('id', messageId);
         } catch (err) {
           console.warn('Failed to update poll/reaction/edited message:', err);
+        }
+      }
+    },
+    [setMessages]
+  );
+
+  const handleToggleMessageReaction = useCallback(
+    async (
+      messageId: any,
+      emoji: string,
+      actorName: string,
+      optimisticNextText: string,
+      explicitPreviousText?: string
+    ) => {
+      let previousText: string | undefined = explicitPreviousText;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id === messageId) {
+            if (previousText === undefined) {
+              previousText = typeof m.text === 'string' ? m.text : '';
+            }
+            return { ...m, text: optimisticNextText };
+          }
+          return m;
+        })
+      );
+
+      if (isSupabaseReady && typeof messageId === 'string' && UUID_REGEX.test(messageId)) {
+        try {
+          const result = await toggleMessageReactionWithFallback(supabase, {
+            messageId,
+            emoji,
+            actorName,
+            fallbackNextText: optimisticNextText,
+          });
+          if (result.ok) {
+            if (result.updatedText !== optimisticNextText) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === messageId ? { ...m, text: result.updatedText } : m
+                )
+              );
+            }
+          } else {
+            if (previousText !== undefined) {
+              const rollbackText = previousText;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === messageId ? { ...m, text: rollbackText } : m
+                )
+              );
+            }
+            console.warn('Failed to toggle message reaction:', result.errorMessage);
+          }
+        } catch (err) {
+          if (previousText !== undefined) {
+            const rollbackText = previousText;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === messageId ? { ...m, text: rollbackText } : m
+              )
+            );
+          }
+          console.warn('Failed to toggle message reaction:', err);
         }
       }
     },
@@ -1541,6 +1608,7 @@ export function useFamilyActions({
     handleMarkMessagesAsRead: useStableCallback(handleMarkMessagesAsRead),
     handleCreateCustomRoom: useStableCallback(handleCreateCustomRoom),
     handleUpdateMessageVote,
+    handleToggleMessageReaction,
     handleDeleteMessage,
     handleAddEvent: useStableCallback(handleAddEvent),
     handleDeleteEvent: useStableCallback(handleDeleteEvent),

@@ -4,6 +4,7 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +15,19 @@ import {
   Image as ImageIcon,
 } from 'lucide-react-native';
 import { colors } from '../theme';
+import { supabase, isSupabaseReady } from '../lib/supabase';
+import {
+  awardWeeklyColorChallengePointsWithFallback,
+  buildWeeklyColorChallengeRewardReason,
+} from '../services/atomicRpcService';
+import {
+  getHomeModeStorageKey,
+  normalizeHomeModeUserId,
+  parseStoredHomeMode,
+  scaleHomeFont,
+  subscribeHomeModeChanges,
+  type StoredHomeMode,
+} from '../utils/homeMode';
 import {
   ChatMessage,
   UserProfile,
@@ -62,6 +76,7 @@ export {
 
 export interface ChatScreenProps {
   isActive?: boolean;
+  isLoading?: boolean;
   messages?: ChatMessage[];
   currentUser?: any;
   currentUserProfile?: UserProfile | null;
@@ -77,8 +92,19 @@ export interface ChatScreenProps {
   onAddShoppingItem?: (item: any) => void;
   onAddChore?: (chore: any) => void;
   onUpdateMessageVote?: (msgId: any, voteData: any) => void;
+  onToggleMessageReaction?: (
+    msgId: any,
+    emoji: string,
+    actorName: string,
+    optimisticNextText: string,
+    previousText?: string
+  ) => Promise<void> | void;
   onDeleteMessage?: (msgId: any, deleteType?: any) => void;
   onAwardPoints?: (amount: number, reason?: string) => Promise<boolean> | void;
+  onSyncPointsBalance?: (
+    newBalance: number,
+    txMeta?: { type?: 'earn' | 'spend'; amount: number; reason: string; category?: string }
+  ) => void;
 }
 
 const DEFAULT_MEMBERS: Record<string, ResolvedSenderInfo> = {
@@ -99,6 +125,7 @@ const FILTER_OPTIONS: ReadonlyArray<{
 
 export default function ChatScreen({
   isActive = true,
+  isLoading = false,
   messages = [],
   currentUser,
   currentUserProfile,
@@ -107,8 +134,10 @@ export default function ChatScreen({
   memberCount = 0,
   familyMembers = [],
   onUpdateMessageVote,
+  onToggleMessageReaction,
   onDeleteMessage,
   onAwardPoints,
+  onSyncPointsBalance,
 }: ChatScreenProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [activeFilter, setActiveFilter] = useState<FeedFilterType>('all');
@@ -117,8 +146,47 @@ export default function ChatScreen({
   const [archiveVisible, setArchiveVisible] = useState(false);
   const [viewerImage, setViewerImage] = useState<ViewerImageState | null>(null);
   const [weekRefreshTick, setWeekRefreshTick] = useState(0);
+  const [homeMode, setHomeMode] = useState<StoredHomeMode>('default');
 
   const rewardedWeeksRef = useRef<Set<string>>(new Set());
+
+  const homeModeUserId = useMemo(
+    () =>
+      normalizeHomeModeUserId(
+        currentUserProfile?.id || currentUserProfile?.role || currentUser || null
+      ),
+    [currentUserProfile?.id, currentUserProfile?.role, currentUser]
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    let hasNewerModeUpdate = false;
+    const storageKey = getHomeModeStorageKey(homeModeUserId);
+
+    const unsubscribe = subscribeHomeModeChanges((changedUserId, nextMode) => {
+      if (isMounted && changedUserId === homeModeUserId) {
+        hasNewerModeUpdate = true;
+        setHomeMode(nextMode);
+      }
+    });
+
+    AsyncStorage.getItem(storageKey)
+      .then((raw) => {
+        if (!isMounted || hasNewerModeUpdate) return;
+        setHomeMode(parseStoredHomeMode(raw) || 'default');
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [homeModeUserId]);
+
+  const fs = useCallback(
+    (size: number) => scaleHomeFont(size, homeMode),
+    [homeMode]
+  );
 
   // 탭 재진입 시 월요일 자정 주차 전환을 자동 반영
   useEffect(() => {
@@ -246,27 +314,77 @@ export default function ChatScreen({
   }, [isActive, messages?.length, onMarkAsRead]);
 
   // 가족 전원 컬러 챌린지 참여 달성 시 주당 1회 포인트 보너스 자동 연동
+  // (로컬 AsyncStorage + Supabase 서버 RPC/point_transactions 이중 검증으로 다중 기기 중복 지급 차단)
   useEffect(() => {
-    if (!weeklyChallengeStats.isAllParticipated || !onAwardPoints) return;
-    const familyKey = currentUserProfile?.family_id || 'local';
+    if (!weeklyChallengeStats.isAllParticipated || (!onAwardPoints && !onSyncPointsBalance)) {
+      return;
+    }
+    const familyId = currentUserProfile?.family_id || null;
+    const familyKey = familyId || 'local';
     const rewardKey = `@famlink_color_challenge_reward_${familyKey}_${weeklyChallenge.weekKey}`;
     if (rewardedWeeksRef.current.has(rewardKey)) return;
 
     let cancelled = false;
-    AsyncStorage.getItem(rewardKey)
-      .then((alreadyRewarded) => {
-        if (cancelled || alreadyRewarded) {
+    (async () => {
+      try {
+        const alreadyRewardedLocally = await AsyncStorage.getItem(rewardKey);
+        if (cancelled) return;
+        if (alreadyRewardedLocally) {
           rewardedWeeksRef.current.add(rewardKey);
           return;
         }
+
         rewardedWeeksRef.current.add(rewardKey);
-        AsyncStorage.setItem(rewardKey, new Date().toISOString()).catch(() => {});
-        onAwardPoints(
-          COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
-          `주간 컬러 챌린지 전원 달성 (${weeklyChallenge.color.name})`
-        );
-      })
-      .catch(() => {});
+
+        if (isSupabaseReady && familyId) {
+          const result = await awardWeeklyColorChallengePointsWithFallback(supabase, {
+            familyId,
+            weekKey: weeklyChallenge.weekKey,
+            colorName: weeklyChallenge.color.name,
+            points: COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
+            userName: myActorName,
+            onFallbackAward: onAwardPoints
+              ? (pts, reason) => onAwardPoints(pts, reason)
+              : undefined,
+          });
+
+          if (result.ok) {
+            AsyncStorage.setItem(rewardKey, new Date().toISOString()).catch(() => {});
+            if (
+              !cancelled &&
+              result.usedRpc &&
+              !result.alreadyAwarded &&
+              result.appliedDelta > 0 &&
+              typeof result.newBalance === 'number' &&
+              onSyncPointsBalance
+            ) {
+              onSyncPointsBalance(result.newBalance, {
+                type: 'earn',
+                amount: result.appliedDelta,
+                reason: result.reason,
+                category: 'color_challenge',
+              });
+            }
+          } else {
+            // 일시적 네트워크/서버 실패 시 (effect가 취소되었더라도) 다음 진입 때 재시도 가능하도록 잠금 해제
+            rewardedWeeksRef.current.delete(rewardKey);
+          }
+        } else if (onAwardPoints) {
+          const reason = buildWeeklyColorChallengeRewardReason(
+            weeklyChallenge.weekKey,
+            weeklyChallenge.color.name
+          );
+          const awarded = await onAwardPoints(COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS, reason);
+          if (awarded === false) {
+            rewardedWeeksRef.current.delete(rewardKey);
+          } else {
+            AsyncStorage.setItem(rewardKey, new Date().toISOString()).catch(() => {});
+          }
+        }
+      } catch (_) {
+        rewardedWeeksRef.current.delete(rewardKey);
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -274,7 +392,9 @@ export default function ChatScreen({
   }, [
     weeklyChallengeStats.isAllParticipated,
     onAwardPoints,
+    onSyncPointsBalance,
     currentUserProfile?.family_id,
+    myActorName,
     weeklyChallenge.weekKey,
     weeklyChallenge.color.name,
   ]);
@@ -307,7 +427,7 @@ export default function ChatScreen({
   const handleToggleHeart = useCallback(
     (post: FeedPostItem) => {
       if (
-        !onUpdateMessageVote ||
+        (!onToggleMessageReaction && !onUpdateMessageVote) ||
         !post.id ||
         post.isSending ||
         post.id.startsWith('temp-')
@@ -319,9 +439,19 @@ export default function ChatScreen({
         FEED_HEART_EMOJI,
         myActorName
       );
-      onUpdateMessageVote(post.id, updatedRaw);
+      if (onToggleMessageReaction) {
+        onToggleMessageReaction(
+          post.id,
+          FEED_HEART_EMOJI,
+          myActorName,
+          updatedRaw,
+          post.rawText
+        );
+      } else if (onUpdateMessageVote) {
+        onUpdateMessageVote(post.id, updatedRaw);
+      }
     },
-    [onUpdateMessageVote, myActorName]
+    [onToggleMessageReaction, onUpdateMessageVote, myActorName]
   );
 
   const handleSubmitComment = useCallback(
@@ -426,6 +556,7 @@ export default function ChatScreen({
           senderInfo={senderInfo}
           isMine={isPostMine(item)}
           myActorName={myActorName}
+          homeMode={homeMode}
           resolveCommentSender={resolveCommentSender}
           onToggleHeart={handleToggleHeart}
           onSubmitComment={handleSubmitComment}
@@ -438,6 +569,7 @@ export default function ChatScreen({
       resolveSender,
       isPostMine,
       myActorName,
+      homeMode,
       resolveCommentSender,
       handleToggleHeart,
       handleSubmitComment,
@@ -451,6 +583,7 @@ export default function ChatScreen({
       <ColorChallengeBanner
         challenge={weeklyChallenge}
         stats={weeklyChallengeStats}
+        homeMode={homeMode}
         onPressJoinChallenge={() => handleOpenComposer(true)}
         onPressCollagePhoto={handlePressCollagePhoto}
       />
@@ -458,12 +591,29 @@ export default function ChatScreen({
     [
       weeklyChallenge,
       weeklyChallengeStats,
+      homeMode,
       handleOpenComposer,
       handlePressCollagePhoto,
     ]
   );
 
   const renderEmptyComponent = useCallback(() => {
+    if (isLoading && posts.length === 0) {
+      return (
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIconCircle}>
+            <ActivityIndicator size="small" color={colors.primaryCta} />
+          </View>
+          <Text style={[styles.emptyTitle, { fontSize: fs(16) }]}>
+            가족 피드를 불러오는 중이에요...
+          </Text>
+          <Text style={[styles.emptySub, { fontSize: fs(13), lineHeight: fs(19) }]}>
+            우리 가족의 소중한 사진과 컬러 챌린지 기록을 가져오고 있어요.
+          </Text>
+        </View>
+      );
+    }
+
     const isWeeklyFilter = activeFilter === 'weekly_color';
     const isPhotosFilter = activeFilter === 'photos';
     return (
@@ -477,21 +627,21 @@ export default function ChatScreen({
             <Camera size={26} color={colors.primaryText} />
           )}
         </View>
-        <Text style={styles.emptyTitle}>
+        <Text style={[styles.emptyTitle, { fontSize: fs(16) }]}>
           {isWeeklyFilter
             ? `아직 ${weeklyChallenge.color.name} 기록이 없어요`
             : isPhotosFilter
               ? '아직 올라온 가족 사진이 없어요'
               : '가족의 첫 번째 피드를 남겨보세요'}
         </Text>
-        <Text style={styles.emptySub}>
+        <Text style={[styles.emptySub, { fontSize: fs(13), lineHeight: fs(19) }]}>
           {isWeeklyFilter
             ? `${weeklyChallenge.color.hint}`
             : '오늘의 소소한 사진과 한 줄 기록이 모여 가족 포토북과 반려몽 온기가 자라나요.'}
         </Text>
       </View>
     );
-  }, [activeFilter, weeklyChallenge]);
+  }, [isLoading, posts.length, activeFilter, weeklyChallenge, fs]);
 
   return (
     <View style={styles.screenContainer}>
@@ -499,11 +649,11 @@ export default function ChatScreen({
       <View style={styles.headerArea}>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerTitleGroup}>
-            <Text style={styles.headerTitle} numberOfLines={1}>
+            <Text style={[styles.headerTitle, { fontSize: fs(20) }]} numberOfLines={1}>
               가족 피드
             </Text>
             <View style={styles.headerCountBadge}>
-              <Text style={styles.headerCountText} numberOfLines={1}>
+              <Text style={[styles.headerCountText, { fontSize: fs(12) }]} numberOfLines={1}>
                 추억 {posts.length}개
               </Text>
             </View>
@@ -516,7 +666,7 @@ export default function ChatScreen({
             accessibilityLabel={`컬러 도감 열기 (${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})`}
           >
             <Palette size={14} color={colors.primaryText} />
-            <Text style={styles.headerArchiveBtnText} numberOfLines={1}>
+            <Text style={[styles.headerArchiveBtnText, { fontSize: fs(12) }]} numberOfLines={1}>
               컬러 도감 ({colorArchive.collectedCount}/{colorArchive.totalPaletteCount})
             </Text>
           </TouchableOpacity>
@@ -552,6 +702,7 @@ export default function ChatScreen({
                 <Text
                   style={[
                     styles.filterChipText,
+                    { fontSize: fs(13) },
                     active && styles.filterChipTextActive,
                   ]}
                 >
@@ -584,7 +735,7 @@ export default function ChatScreen({
         accessibilityLabel="새 피드 기록 올리기"
       >
         <Plus size={18} color={colors.text.inverse} />
-        <Text style={styles.fabButtonText}>기록 올리기</Text>
+        <Text style={[styles.fabButtonText, { fontSize: fs(14) }]}>기록 올리기</Text>
       </TouchableOpacity>
 
       {/* 기록 작성 모달 */}

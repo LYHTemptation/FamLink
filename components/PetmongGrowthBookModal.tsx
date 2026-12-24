@@ -508,7 +508,7 @@ export default function PetmongGrowthBookModal({
                   <View style={styles.warmthMetricCard}>
                     <View style={styles.warmthMetricTop}>
                       <Text style={styles.warmthMetricEmoji}>💬</Text>
-                      <Text style={styles.warmthMetricName}>가족 단톡방 대화</Text>
+                      <Text style={styles.warmthMetricName}>가족 피드 기록</Text>
                     </View>
                     <Text style={styles.warmthMetricRate}>건당 +10% <Text style={styles.warmthMetricLimit}>(최대 60%)</Text></Text>
                     <Text style={styles.warmthMetricDesc}>오늘 대화 6개 이상 나누면 만점!</Text>

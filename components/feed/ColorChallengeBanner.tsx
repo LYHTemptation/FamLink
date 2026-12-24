@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { Palette, Camera, Trophy } from 'lucide-react-native';
 import { colors } from '../../theme';
+import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
 import {
   WeeklyColorChallengeInfo,
   WeeklyChallengeStats,
@@ -13,6 +14,7 @@ import styles from './FeedStyles';
 export interface ColorChallengeBannerProps {
   challenge: WeeklyColorChallengeInfo;
   stats: WeeklyChallengeStats;
+  homeMode?: StoredHomeMode;
   onPressJoinChallenge: () => void;
   onPressCollagePhoto?: (photo: WeeklyCollagePhotoItem) => void;
 }
@@ -22,9 +24,11 @@ const COLLAGE_SLOTS = [0, 1, 2, 3] as const;
 export default function ColorChallengeBanner({
   challenge,
   stats,
+  homeMode = 'default',
   onPressJoinChallenge,
   onPressCollagePhoto,
 }: ColorChallengeBannerProps): React.ReactElement {
+  const fs = (size: number) => scaleHomeFont(size, homeMode);
   const { color, weekLabel } = challenge;
   const totalMembers = Math.max(1, stats.totalMembers || 1);
   const progressRatio = Math.min(
@@ -42,12 +46,17 @@ export default function ColorChallengeBanner({
       <View style={styles.bannerTopRow}>
         <View style={styles.bannerLabelRow}>
           <Palette size={16} color={color.accentTextHex} />
-          <Text style={[styles.bannerEyebrow, { color: color.accentTextHex }]}>
+          <Text
+            style={[
+              styles.bannerEyebrow,
+              { color: color.accentTextHex, fontSize: fs(12) },
+            ]}
+          >
             이번 주 컬러 챌린지
           </Text>
         </View>
         <View style={styles.bannerWeekPill}>
-          <Text style={styles.bannerWeekText}>{weekLabel}</Text>
+          <Text style={[styles.bannerWeekText, { fontSize: fs(11) }]}>{weekLabel}</Text>
         </View>
       </View>
 
@@ -64,7 +73,7 @@ export default function ColorChallengeBanner({
               <Text
                 style={[
                   styles.colorTitleText,
-                  { color: color.accentTextHex },
+                  { color: color.accentTextHex, fontSize: fs(19) },
                 ]}
                 numberOfLines={1}
               >
@@ -81,14 +90,21 @@ export default function ColorChallengeBanner({
                 },
               ]}
             >
-              <Text style={styles.hintText}>{color.hint}</Text>
+              <Text
+                style={[
+                  styles.hintText,
+                  { fontSize: fs(12.5), lineHeight: fs(18) },
+                ]}
+              >
+                {color.hint}
+              </Text>
             </View>
           </View>
 
           <View>
             <View style={styles.progressHeaderRow}>
-              <Text style={styles.progressLabel}>가족 참여 현황</Text>
-              <Text style={styles.progressCountText}>
+              <Text style={[styles.progressLabel, { fontSize: fs(12) }]}>가족 참여 현황</Text>
+              <Text style={[styles.progressCountText, { fontSize: fs(12) }]}>
                 {stats.participantCount}/{totalMembers}명 참여
               </Text>
             </View>
@@ -156,7 +172,7 @@ export default function ColorChallengeBanner({
               );
             })}
           </View>
-          <Text style={styles.collageCaption}>
+          <Text style={[styles.collageCaption, { fontSize: fs(11) }]}>
             컬러 콜라주 ({stats.collagePhotos.length}/4)
           </Text>
         </View>
@@ -165,7 +181,7 @@ export default function ColorChallengeBanner({
       {stats.isAllParticipated && (
         <View style={styles.celebrationStrip}>
           <Trophy size={16} color="#065F46" />
-          <Text style={styles.celebrationStripText}>
+          <Text style={[styles.celebrationStripText, { fontSize: fs(12.5) }]}>
             가족 전원 참여 완료! 보너스 +{COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS}P 함께 달성했어요
           </Text>
         </View>

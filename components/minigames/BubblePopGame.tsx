@@ -669,8 +669,8 @@ export default function BubblePopGame({
                           onShareRecordToChat(badgeText);
                           setHasSharedRecord(true);
                           Alert.alert(
-                            '단톡방 공유 완료',
-                            '가족 대화방에 기록 축하 메시지를 보냈어요!'
+                            '가족 피드에 공유 완료',
+                            '가족 피드에 기록 축하 메시지를 올렸어요!'
                           );
                         }}
                         activeOpacity={0.85}
@@ -686,8 +686,8 @@ export default function BubblePopGame({
                           ]}
                         >
                           {hasSharedRecord
-                            ? '단톡방에 자랑 완료 ✓'
-                            : '단톡방에 기록 자랑하기'}
+                            ? '가족 피드에 자랑 완료 ✓'
+                            : '가족 피드에 기록 자랑하기'}
                         </Text>
                       </TouchableOpacity>
                     )}

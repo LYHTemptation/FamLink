@@ -128,9 +128,19 @@ export default function FeedComposerModal({
     }
   }, []);
 
-  const canSubmit = Boolean(caption.trim() || photoUri) && !isSubmitting;
+  const requiresPhotoForChallenge = isColorChallenge && !photoUri;
+  const canSubmit =
+    (isColorChallenge ? Boolean(photoUri) : Boolean(caption.trim() || photoUri)) &&
+    !isSubmitting;
 
   const handlePressSubmit = useCallback(async () => {
+    if (isColorChallenge && !photoUri) {
+      Alert.alert(
+        '사진을 첨부해 주세요',
+        '이번 주 컬러 챌린지는 사진이 포함된 기록만 참여와 도감 수집으로 인정돼요.'
+      );
+      return;
+    }
     if (!canSubmit) return;
     setIsSubmitting(true);
     try {
@@ -273,7 +283,7 @@ export default function FeedComposerModal({
                     이번 주 컬러 챌린지로 올리기
                   </Text>
                   <Text style={styles.challengeToggleSub}>
-                    {color.name} ({color.shortTag}) · 자유롭게 올려도 좋아요
+                    {color.name} ({color.shortTag}) · 사진 필수 (2×2 콜라주·도감 반영)
                   </Text>
                 </View>
               </View>
@@ -292,6 +302,16 @@ export default function FeedComposerModal({
                 <View style={styles.toggleKnob} />
               </View>
             </TouchableOpacity>
+
+            {/* 컬러 챌린지 사진 필수 안내 */}
+            {requiresPhotoForChallenge && (
+              <View style={styles.challengePhotoNotice} accessibilityLiveRegion="polite">
+                <Camera size={15} color={colors.primaryText} />
+                <Text style={styles.challengePhotoNoticeText}>
+                  이번 주 {color.name} 컬러 챌린지 참여에는 사진 첨부가 꼭 필요해요. 위에서 갤러리 사진이나 카메라 촬영으로 순간을 담아주세요!
+                </Text>
+              </View>
+            )}
 
             {/* 등록 버튼 */}
             <TouchableOpacity

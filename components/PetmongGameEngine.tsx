@@ -678,7 +678,7 @@ function PetmongGameEngine({
     if (!canHarvestFruit) {
       spawnHeartToast('아직 오늘 나눈 대화가 없어요! 💬');
       setDialogue(
-        '가족들이 단톡방이나 스몰톡에서 대화를 나누면 달콤한 대화 열매가 열려요 몽! 🌟'
+        '가족들이 가족 피드나 스몰톡에서 소식을 나누면 달콤한 대화 열매가 열려요 몽! 🌟'
       );
       setShowWarmthModal(true);
       return;

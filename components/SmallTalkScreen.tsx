@@ -83,6 +83,7 @@ export interface SmallTalkScreenProps {
   onAddResponse?: (targetOrText: any, text?: string) => Promise<boolean | { ok: boolean; awardedPoints: number }> | boolean | void;
   familyMembers?: FamilyMember[];
   messages?: ChatMessage[];
+  onSendMessage?: (msg: { text: string; image?: string | null; roomId?: string }) => Promise<void> | void;
   onSendOrderNotice?: (orderInfo: any) => Promise<void> | void;
   shoppingItems?: any[];
   onAddItem?: (item: any) => Promise<void> | void;
@@ -104,6 +105,7 @@ function SmallTalkScreen({
   onAddResponse,
   familyMembers = [],
   messages = [],
+  onSendMessage,
   onSendOrderNotice,
   shoppingItems = [],
   onAddItem,
@@ -1139,7 +1141,11 @@ function SmallTalkScreen({
         }}
         onGameComplete={(result) => handleCompletePetmongGame('과일 슬라이스', result)}
         onShareRecordToChat={(msg) => {
-          if (onSendOrderNotice) onSendOrderNotice(msg);
+          if (onSendMessage) {
+            onSendMessage({ text: msg, roomId: 'family-group' });
+          } else if (onSendOrderNotice) {
+            onSendOrderNotice(msg);
+          }
         }}
       />
 
@@ -1158,7 +1164,11 @@ function SmallTalkScreen({
         }}
         onGameComplete={(result) => handleCompletePetmongGame('버블 머지', result)}
         onShareRecordToChat={(msg) => {
-          if (onSendOrderNotice) onSendOrderNotice(msg);
+          if (onSendMessage) {
+            onSendMessage({ text: msg, roomId: 'family-group' });
+          } else if (onSendOrderNotice) {
+            onSendOrderNotice(msg);
+          }
         }}
       />
     </View>

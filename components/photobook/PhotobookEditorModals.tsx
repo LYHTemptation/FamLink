@@ -550,7 +550,7 @@ export default function PhotobookEditorModals({
         <View style={styles.sheetHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sheetTitle}>포토북 수록 사진 선택</Text>
-            <Text style={styles.sheetSub}>내 폰 사진첩이나 채팅방 공유 사진 중 선택하세요.</Text>
+            <Text style={styles.sheetSub}>내 폰 사진첩이나 가족 피드 공유 사진 중 선택하세요.</Text>
           </View>
           <TouchableOpacity onPress={() => setPhotoPickerVisible(false)} style={styles.closeBtn}>
             <X size={20} color="#1C1917" />
@@ -609,7 +609,7 @@ export default function PhotobookEditorModals({
             </View>
           )}
 
-          {/* B. 가족 피드 & 채팅방 공유 사진 목록 */}
+          {/* B. 가족 피드 공유 사진 목록 */}
           <View style={{ width: '100%' }}>
             <Text style={styles.photoTraySectionTitle}>
               가족 공유 사진 ({displayedChatPhotos.length}장)
@@ -676,7 +676,7 @@ export default function PhotobookEditorModals({
               ) : (
                 <View style={styles.emptyNotice}>
                   <Camera size={32} color="#A8A29E" style={{ marginBottom: 6 }} />
-                  <Text style={styles.emptyNoticeText}>채팅방에 공유된 사진이 없습니다.</Text>
+                  <Text style={styles.emptyNoticeText}>가족 피드에 공유된 사진이 없습니다.</Text>
                   <Text style={styles.emptyNoticeSubText}>
                     위의 [내 사진첩에서 사진 가져오기] 버튼을 눌러 기기 내 사진을 넣어보세요!
                   </Text>

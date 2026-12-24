@@ -65,6 +65,7 @@ export function useFamilyRealtimeSync({
   const [customRooms, setCustomRooms] = useState<any[]>([]);
   const [petmongCharacters, setPetmongCharacters] = useState<PetmongCharacter[]>([]);
   const [isPetmongReady, setIsPetmongReady] = useState<boolean>(!isSupabaseReady);
+  const [isMessagesReady, setIsMessagesReady] = useState<boolean>(!isSupabaseReady);
   const [petVitals, setPetVitals] = useState<PetmongVitals>({
     warmth: 80,
     hunger: 80,
@@ -172,24 +173,30 @@ export function useFamilyRealtimeSync({
   }, []);
 
   const fetchRealMessages = useCallback(async (familyId: string) => {
-    const { data } = await supabase
-      .from('messages')
-      .select('*, profiles(name, avatar, color, role)')
-      .eq('family_id', familyId)
-      .order('created_at', { ascending: false })
-      .limit(200);
+    try {
+      const { data } = await supabase
+        .from('messages')
+        .select('*, profiles(name, avatar, color, role)')
+        .eq('family_id', familyId)
+        .order('created_at', { ascending: false })
+        .limit(200);
 
-    if (activeFamilyIdRef.current !== familyId) return;
-    if (data) {
-      const formatted = [...data].reverse().map((row) => formatSupabaseMessageRow(row));
-      setMessages((prev) => {
-        // Retain any pending optimistic messages that haven't landed in DB yet
-        const pending = prev.filter((m) => m.isSending);
-        if (pending.length === 0) return formatted;
-        const dbIds = new Set(formatted.map((d) => d.id));
-        const stillPending = pending.filter((m) => !dbIds.has(m.id));
-        return [...formatted, ...stillPending];
-      });
+      if (activeFamilyIdRef.current !== familyId) return;
+      if (data) {
+        const formatted = [...data].reverse().map((row) => formatSupabaseMessageRow(row));
+        setMessages((prev) => {
+          // Retain any pending optimistic messages that haven't landed in DB yet
+          const pending = prev.filter((m) => m.isSending);
+          if (pending.length === 0) return formatted;
+          const dbIds = new Set(formatted.map((d) => d.id));
+          const stillPending = pending.filter((m) => !dbIds.has(m.id));
+          return [...formatted, ...stillPending];
+        });
+      }
+    } finally {
+      if (activeFamilyIdRef.current === familyId) {
+        setIsMessagesReady(true);
+      }
     }
   }, []);
 
@@ -526,6 +533,7 @@ export function useFamilyRealtimeSync({
         petmongOptimisticGuardRef.current = null;
         setOnlineUsers([]);
         setIsPetmongReady(true);
+        setIsMessagesReady(true);
         setMessages([]);
         setEvents([]);
         setFamilyMembersList([]);
@@ -538,6 +546,7 @@ export function useFamilyRealtimeSync({
     petmongOptimisticGuardRef.current = null;
     setOnlineUsers([]);
     setIsPetmongReady(false);
+    setIsMessagesReady(false);
 
     // Load initial data from DB (캐시 선반영 + 백그라운드 비동기 동기화)
     fetchRealDatabaseData(familyId);
@@ -875,6 +884,7 @@ export function useFamilyRealtimeSync({
     petmongCharacters,
     setPetmongCharacters,
     isPetmongReady,
+    isMessagesReady,
     petVitals,
     setPetVitals,
     smallTalk,

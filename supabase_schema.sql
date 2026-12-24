@@ -1652,6 +1652,320 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.admin_cancel_photobook_order(UUID, TEXT) TO authenticated;
 
+-- =================================================================================
+-- 34. 가족 피드(messages) RLS 소유자 검증 강화 & 공감/읽음/주간 컬러 챌린지 원자적 RPC
+-- =================================================================================
+
+-- 34-1. messages 테이블 RLS 세분화:
+-- - SELECT: 소속 가족 메시지 조회 허용 (+ 관리자)
+-- - INSERT: 소속 가족 + 본인(profile_id = auth.uid()) 명의로만 작성 허용 (+ 관리자)
+-- - UPDATE: 본인 글(profile_id = auth.uid()) 또는 관리자만 수정/전송취소 허용 (타인 글 본문·이미지 변조 차단)
+-- - DELETE: 본인 글(profile_id = auth.uid()) 또는 관리자만 삭제 허용
+DROP POLICY IF EXISTS "messages_family_isolation" ON public.messages;
+DROP POLICY IF EXISTS "messages_select_family" ON public.messages;
+DROP POLICY IF EXISTS "messages_insert_self" ON public.messages;
+DROP POLICY IF EXISTS "messages_update_owner" ON public.messages;
+DROP POLICY IF EXISTS "messages_delete_owner" ON public.messages;
+
+CREATE POLICY "messages_select_family" ON public.messages
+  FOR SELECT USING (
+    family_id = public.get_my_family_id()
+    OR public.is_admin()
+  );
+
+CREATE POLICY "messages_insert_self" ON public.messages
+  FOR INSERT WITH CHECK (
+    (family_id = public.get_my_family_id() AND profile_id = auth.uid())
+    OR public.is_admin()
+  );
+
+CREATE POLICY "messages_update_owner" ON public.messages
+  FOR UPDATE
+  USING (
+    (family_id = public.get_my_family_id() AND profile_id = auth.uid())
+    OR public.is_admin()
+  )
+  WITH CHECK (
+    (family_id = public.get_my_family_id() AND profile_id = auth.uid())
+    OR public.is_admin()
+  );
+
+CREATE POLICY "messages_delete_owner" ON public.messages
+  FOR DELETE USING (
+    (family_id = public.get_my_family_id() AND profile_id = auth.uid())
+    OR public.is_admin()
+  );
+
+-- 34-2. 타인 게시글 본문/이미지를 건드리지 않고 하트 공감 리액션([[REACT:{...}]])만 안전하게 토글하는 RPC
+CREATE OR REPLACE FUNCTION public.toggle_message_reaction(
+  p_message_id UUID,
+  p_emoji TEXT DEFAULT '❤️',
+  p_actor_name TEXT DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_msg RECORD;
+  v_emoji TEXT := COALESCE(NULLIF(trim(p_emoji), ''), '❤️');
+  v_actor_name TEXT;
+  v_raw TEXT;
+  v_base TEXT;
+  v_react_match TEXT[];
+  v_reactions JSONB := '{}'::jsonb;
+  v_current_arr JSONB := '[]'::jsonb;
+  v_next_arr JSONB := '[]'::jsonb;
+  v_exists BOOLEAN := false;
+  v_has_any BOOLEAN := false;
+  v_next_text TEXT;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF p_message_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_MESSAGE_ID: 메시지 ID가 필요합니다.';
+  END IF;
+
+  SELECT * INTO v_msg
+  FROM public.messages
+  WHERE id = p_message_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'MESSAGE_NOT_FOUND: 메시지를 찾을 수 없습니다.';
+  END IF;
+
+  IF NOT (v_msg.family_id = public.get_my_family_id() OR public.is_admin()) THEN
+    RAISE EXCEPTION 'FORBIDDEN_FAMILY: 소속 가족 게시글에만 공감할 수 있습니다.';
+  END IF;
+
+  v_raw := COALESCE(v_msg.text, '');
+  IF trim(v_raw) = '[삭제된 메시지입니다]' THEN
+    RAISE EXCEPTION 'MESSAGE_DELETED: 삭제된 게시글에는 공감할 수 없습니다.';
+  END IF;
+
+  SELECT COALESCE(NULLIF(trim(pr.name), ''), NULLIF(trim(p_actor_name), ''), '가족')
+  INTO v_actor_name
+  FROM public.profiles pr
+  WHERE pr.id = v_uid
+  LIMIT 1;
+  v_actor_name := COALESCE(v_actor_name, NULLIF(trim(p_actor_name), ''), '가족');
+
+  -- 기존 말미 [[REACT:{...}]] 블록만 분리 (본문 text와 image_url은 절대 변경하지 않음)
+  v_react_match := regexp_match(v_raw, E'\\n?\\[\\[REACT:(\\{[^\\r\\n]*\\})\\]\\]\\s*$');
+  IF v_react_match IS NOT NULL THEN
+    v_base := regexp_replace(v_raw, E'\\n?\\[\\[REACT:\\{[^\\r\\n]*\\}\\]\\]\\s*$', '');
+    BEGIN
+      v_reactions := COALESCE(v_react_match[1]::jsonb, '{}'::jsonb);
+      IF jsonb_typeof(v_reactions) <> 'object' THEN
+        v_reactions := '{}'::jsonb;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      v_reactions := '{}'::jsonb;
+    END;
+  ELSE
+    v_base := v_raw;
+  END IF;
+
+  IF jsonb_typeof(v_reactions -> v_emoji) = 'array' THEN
+    v_current_arr := v_reactions -> v_emoji;
+  ELSE
+    v_current_arr := '[]'::jsonb;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements_text(v_current_arr) AS elem(val)
+    WHERE elem.val = v_actor_name
+  ) INTO v_exists;
+
+  IF v_exists THEN
+    SELECT COALESCE(jsonb_agg(to_jsonb(elem.val)), '[]'::jsonb)
+    INTO v_next_arr
+    FROM jsonb_array_elements_text(v_current_arr) AS elem(val)
+    WHERE elem.val <> v_actor_name;
+  ELSE
+    v_next_arr := v_current_arr || jsonb_build_array(v_actor_name);
+  END IF;
+
+  IF jsonb_array_length(v_next_arr) > 0 THEN
+    v_reactions := jsonb_set(v_reactions, ARRAY[v_emoji], v_next_arr, true);
+  ELSE
+    v_reactions := v_reactions - v_emoji;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_each(v_reactions) AS kv(k, v)
+    WHERE jsonb_typeof(kv.v) = 'array' AND jsonb_array_length(kv.v) > 0
+  ) INTO v_has_any;
+
+  IF NOT v_has_any THEN
+    v_next_text := v_base;
+  ELSIF length(v_base) > 0 THEN
+    v_next_text := v_base || E'\n[[REACT:' || v_reactions::text || ']]';
+  ELSE
+    v_next_text := '[[REACT:' || v_reactions::text || ']]';
+  END IF;
+
+  UPDATE public.messages
+  SET text = v_next_text
+  WHERE id = p_message_id;
+
+  RETURN v_next_text;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.toggle_message_reaction(UUID, TEXT, TEXT) TO authenticated;
+
+-- 34-3. 타인 메시지의 read_by 배열에만 본인 auth.uid()를 안전하게 추가하는 읽음 처리 RPC
+CREATE OR REPLACE FUNCTION public.mark_messages_read(
+  p_message_ids UUID[]
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_family_id UUID := public.get_my_family_id();
+  v_updated INTEGER := 0;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF p_message_ids IS NULL OR array_length(p_message_ids, 1) IS NULL THEN
+    RETURN 0;
+  END IF;
+
+  UPDATE public.messages
+  SET read_by = array_append(COALESCE(read_by, '{}'::uuid[]), v_uid)
+  WHERE id = ANY(p_message_ids)
+    AND (family_id = v_family_id OR public.is_admin())
+    AND NOT (v_uid = ANY(COALESCE(read_by, '{}'::uuid[])));
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.mark_messages_read(UUID[]) TO authenticated;
+
+-- 34-4. 주간 컬러 챌린지 가족 전원 달성 보너스(+30P) 서버 측 원자적 1회 지급 RPC (다중 기기 동시 중복 지급 원천 차단)
+CREATE OR REPLACE FUNCTION public.award_weekly_color_challenge_points(
+  p_family_id UUID,
+  p_week_key TEXT,
+  p_color_name TEXT,
+  p_points INTEGER DEFAULT 30,
+  p_user_name TEXT DEFAULT NULL
+)
+RETURNS TABLE (
+  new_balance INTEGER,
+  applied_delta INTEGER,
+  already_awarded BOOLEAN,
+  tx_id UUID
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_week_key TEXT := upper(trim(COALESCE(p_week_key, '')));
+  v_color_name TEXT := COALESCE(NULLIF(trim(p_color_name), ''), '컬러');
+  v_points INTEGER := LEAST(30, GREATEST(0, COALESCE(p_points, 30)));
+  v_current_balance INTEGER;
+  v_new_balance INTEGER;
+  v_actor_name TEXT;
+  v_tx_id UUID;
+  v_title TEXT;
+  v_exists BOOLEAN := false;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED: 로그인이 필요합니다.';
+  END IF;
+
+  IF p_family_id IS NULL OR NOT (p_family_id = public.get_my_family_id() OR public.is_admin()) THEN
+    RAISE EXCEPTION 'FORBIDDEN_FAMILY: 소속 가족 포인트만 적립할 수 있습니다.';
+  END IF;
+
+  IF v_week_key = '' OR v_week_key !~ '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$' OR v_points <= 0 THEN
+    RAISE EXCEPTION 'INVALID_WEEK_KEY: 유효한 ISO 주차 키(YYYY-Www)와 포인트가 필요합니다.';
+  END IF;
+
+  -- 행이 누락된 구형 가족 데이터 보정 후 family_points 행 잠금(FOR UPDATE)으로 동시성 직렬화
+  INSERT INTO public.family_points (family_id, points)
+  VALUES (p_family_id, 0)
+  ON CONFLICT (family_id) DO NOTHING;
+
+  SELECT points INTO v_current_balance
+  FROM public.family_points
+  WHERE family_id = p_family_id
+  FOR UPDATE;
+
+  v_current_balance := COALESCE(v_current_balance, 0);
+
+  -- 동일 가족 + 동일 ISO 주차 키의 주간 컬러 챌린지 보상 원장 존재 여부 검사
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.point_transactions pt
+    WHERE pt.family_id = p_family_id
+      AND pt.tx_type = 'earn'
+      AND pt.title LIKE '%주간 컬러 챌린지%'
+      AND upper(pt.title) LIKE '%' || v_week_key || '%'
+  ) INTO v_exists;
+
+  IF v_exists THEN
+    RETURN QUERY SELECT v_current_balance, 0, true, NULL::UUID;
+    RETURN;
+  END IF;
+
+  v_new_balance := v_current_balance + v_points;
+
+  UPDATE public.family_points
+  SET points = v_new_balance,
+      updated_at = timezone('utc'::text, now())
+  WHERE family_id = p_family_id;
+
+  SELECT COALESCE(NULLIF(trim(p_user_name), ''), pr.name, '가족')
+  INTO v_actor_name
+  FROM public.profiles pr
+  WHERE pr.id = auth.uid()
+  LIMIT 1;
+  v_actor_name := COALESCE(v_actor_name, NULLIF(trim(p_user_name), ''), '가족');
+
+  v_title := '주간 컬러 챌린지 전원 달성 (' || v_week_key || ' · ' || v_color_name || ')';
+
+  INSERT INTO public.point_transactions (
+    family_id,
+    user_id,
+    user_name,
+    tx_type,
+    amount,
+    balance_after,
+    title,
+    category
+  )
+  VALUES (
+    p_family_id,
+    auth.uid(),
+    v_actor_name,
+    'earn',
+    v_points,
+    v_new_balance,
+    v_title,
+    'color_challenge'
+  )
+  RETURNING id INTO v_tx_id;
+
+  RETURN QUERY SELECT v_new_balance, v_points, false, v_tx_id;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.award_weekly_color_challenge_points(UUID, TEXT, TEXT, INTEGER, TEXT) TO authenticated;
+
 
 
 

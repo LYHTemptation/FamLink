@@ -387,7 +387,7 @@ function FamilyScreen({
               </View>
             </View>
             <Text style={styles.guideDesc}>
-              가족이 함께 스몰톡·장보기 미션을 수행할수록 보너스 포인트가 쑥쑥 쌓여요.
+              가족이 함께 스몰톡·집안일 미션을 수행할수록 보너스 포인트가 쑥쑥 쌓여요.
             </Text>
           </View>
 

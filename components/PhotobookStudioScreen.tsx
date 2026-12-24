@@ -648,7 +648,7 @@ export default function PhotobookStudioScreen({
     if (pool.length === 0) {
       Alert.alert(
         '채울 사진이 없어요',
-        '가족 채팅방이나 갤러리에 등록된 사진이 아직 없습니다.\n사진 페이지를 터치해 기기 사진첩에서 먼저 사진을 올려주세요!'
+        '가족 피드나 갤러리에 등록된 사진이 아직 없습니다.\n사진 페이지를 터치해 기기 사진첩에서 먼저 사진을 올려주세요!'
       );
       return;
     }

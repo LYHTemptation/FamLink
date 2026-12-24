@@ -10,6 +10,7 @@ import {
 import { Heart, MessageCircle, Trash2, Send } from 'lucide-react-native';
 import UserAvatar from '../UserAvatar';
 import { colors } from '../../theme';
+import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
 import { formatChatRoomTime } from '../chat/chatHelpers';
 import { FeedPostItem, FeedCommentItem } from './colorChallengeConstants';
 import styles from './FeedStyles';
@@ -25,6 +26,7 @@ export interface FeedPostCardProps {
   senderInfo: ResolvedSenderInfo;
   isMine: boolean;
   myActorName: string;
+  homeMode?: StoredHomeMode;
   resolveCommentSender: (comment: FeedCommentItem) => ResolvedSenderInfo;
   onToggleHeart: (post: FeedPostItem) => void;
   onSubmitComment: (postId: string, commentText: string) => void;
@@ -37,6 +39,7 @@ function FeedPostCard({
   senderInfo,
   isMine,
   myActorName,
+  homeMode = 'default',
   resolveCommentSender,
   onToggleHeart,
   onSubmitComment,
@@ -45,6 +48,7 @@ function FeedPostCard({
 }: FeedPostCardProps): React.ReactElement {
   const [commentInputOpen, setCommentInputOpen] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
+  const fs = (size: number) => scaleHomeFont(size, homeMode);
 
   const colorSpec = post.colorMission?.colorSpec || null;
   const isHeartedByMe = post.hearts.includes(myActorName);
@@ -96,7 +100,7 @@ function FeedPostCard({
           <UserAvatar avatar={senderInfo.avatar} size={38} />
           <View style={styles.postAuthorMeta}>
             <View style={styles.postAuthorNameRow}>
-              <Text style={styles.postAuthorName} numberOfLines={1}>
+              <Text style={[styles.postAuthorName, { fontSize: fs(15) }]} numberOfLines={1}>
                 {senderInfo.name}
               </Text>
               {colorSpec && (
@@ -118,7 +122,7 @@ function FeedPostCard({
                   <Text
                     style={[
                       styles.postColorBadgeText,
-                      { color: colorSpec.accentTextHex },
+                      { color: colorSpec.accentTextHex, fontSize: fs(11) },
                     ]}
                   >
                     {colorSpec.shortTag}
@@ -126,7 +130,7 @@ function FeedPostCard({
                 </View>
               )}
             </View>
-            <Text style={styles.postTimeText}>
+            <Text style={[styles.postTimeText, { fontSize: fs(12) }]}>
               {post.isSending ? '올리는 중...' : formattedTime}
             </Text>
           </View>
@@ -168,7 +172,14 @@ function FeedPostCard({
 
       {/* 한 줄 기록 본문 */}
       {post.bodyText ? (
-        <Text style={styles.postBodyText}>{post.bodyText}</Text>
+        <Text
+          style={[
+            styles.postBodyText,
+            { fontSize: fs(15), lineHeight: fs(22) },
+          ]}
+        >
+          {post.bodyText}
+        </Text>
       ) : null}
 
       {/* 하트 공감 & 한 줄 댓글 액션 바 */}
@@ -194,6 +205,7 @@ function FeedPostCard({
             <Text
               style={[
                 styles.actionPillText,
+                { fontSize: fs(13) },
                 isHeartedByMe && styles.actionPillTextHearted,
               ]}
             >
@@ -210,14 +222,14 @@ function FeedPostCard({
             accessibilityLabel="한 줄 댓글 열기"
           >
             <MessageCircle size={15} color={colors.text.secondary} />
-            <Text style={styles.actionPillText}>
+            <Text style={[styles.actionPillText, { fontSize: fs(13) }]}>
               댓글 {commentCount > 0 ? commentCount : ''}
             </Text>
           </TouchableOpacity>
         </View>
 
         {heartSummaryLabel ? (
-          <Text style={styles.heartNamesText} numberOfLines={1}>
+          <Text style={[styles.heartNamesText, { fontSize: fs(12) }]} numberOfLines={1}>
             {heartSummaryLabel}
           </Text>
         ) : null}
@@ -234,12 +246,19 @@ function FeedPostCard({
                 <UserAvatar avatar={cSender.avatar} size={24} />
                 <View style={styles.commentContentCol}>
                   <View style={styles.commentMetaRow}>
-                    <Text style={styles.commentAuthorName} numberOfLines={1}>
+                    <Text style={[styles.commentAuthorName, { fontSize: fs(12) }]} numberOfLines={1}>
                       {cSender.name}
                     </Text>
-                    <Text style={styles.commentTimeText}>{cTime}</Text>
+                    <Text style={[styles.commentTimeText, { fontSize: fs(11) }]}>{cTime}</Text>
                   </View>
-                  <Text style={styles.commentBodyText}>{comment.text}</Text>
+                  <Text
+                    style={[
+                      styles.commentBodyText,
+                      { fontSize: fs(13), lineHeight: fs(19) },
+                    ]}
+                  >
+                    {comment.text}
+                  </Text>
                 </View>
               </View>
             );
@@ -248,7 +267,7 @@ function FeedPostCard({
           {commentInputOpen && (
             <View style={styles.commentInputRow}>
               <TextInput
-                style={styles.commentInput}
+                style={[styles.commentInput, { fontSize: fs(13) }]}
                 value={commentDraft}
                 onChangeText={setCommentDraft}
                 placeholder="따뜻한 한 줄 댓글을 남겨보세요"

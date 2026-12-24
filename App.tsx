@@ -269,6 +269,7 @@ export default function App() {
                   >
                     <MemoChatScreen
                       isActive={currentScreen === 'chat'}
+                      isLoading={!sync.isMessagesReady}
                       messages={sync.messages}
                       currentUser={auth.currentUser}
                       currentUserProfile={auth.profile}
@@ -284,8 +285,10 @@ export default function App() {
                       onAddShoppingItem={actions.handleAddItem}
                       onAddChore={actions.handleAddItem}
                       onUpdateMessageVote={actions.handleUpdateMessageVote}
+                      onToggleMessageReaction={actions.handleToggleMessageReaction}
                       onDeleteMessage={actions.handleDeleteMessage}
                       onAwardPoints={actions.handleAwardFamilyPoints}
+                      onSyncPointsBalance={actions.handleSyncAtomicPointBalance}
                     />
                   </View>
                 )}
@@ -334,6 +337,7 @@ export default function App() {
                       onAddResponse={actions.handleAddResponse}
                       familyMembers={sync.familyMembersList}
                       messages={sync.messages}
+                      onSendMessage={actions.handleSendMessage}
                       onSendOrderNotice={actions.handleSendOrderNotice}
                       shoppingItems={sync.shoppingItems}
                       onAddItem={actions.handleAddItem}

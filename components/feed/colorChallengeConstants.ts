@@ -307,6 +307,10 @@ export function getColorSpecById(colorId?: string | null): WeeklyColorSpec | nul
   return COLOR_MAP[colorId.trim().toLowerCase()] || null;
 }
 
+function hasValidPhotoUri(uri?: string | null): uri is string {
+  return typeof uri === 'string' && uri.trim().length > 0;
+}
+
 /**
  * ISO 8601 주차 정보 계산 (월요일 시작, 목요일 기준 연도)
  * 로컬 달력 날짜(YYYY-MM-DD)를 UTC 자정으로 변환해 서머타임(DST) 오차를 방지합니다.
@@ -513,7 +517,17 @@ function formatLegacyRichCardSummary(text: string): string | null {
   if (text.startsWith('[포토북카드]') || text.startsWith('[포토북주문]')) {
     try {
       const data = JSON.parse(text.replace(/^\[포토북(?:카드|주문)\]\s*/, ''));
-      const title = data?.bookTitle || '우리 가족 이야기';
+      const title = typeof data?.bookTitle === 'string' ? data.bookTitle : '우리 가족 이야기';
+      // 과거 미니게임 기록 공유가 [포토북카드]로 잘못 감싸져 저장된 레거시 메시지 보정
+      const isLegacyMiswrappedMinigame =
+        !data?.volume &&
+        !data?.orderNumber &&
+        !data?.recipient &&
+        data?.totalPrice === undefined &&
+        /\[(과일 슬라이스|버블 머지)[^\]]*\]/.test(title);
+      if (isLegacyMiswrappedMinigame) {
+        return title;
+      }
       return `포토북 주문: ${title}`;
     } catch (_) {
       return '포토북 주문이 접수되었어요.';
@@ -836,20 +850,18 @@ export function buildFeedTimeline(
       comments: attachedComments,
     };
 
-    if (post.colorMission && post.colorMission.weekKey === targetWeekKey) {
+    if (post.colorMission && post.colorMission.weekKey === targetWeekKey && hasValidPhotoUri(post.image)) {
       missionPostsCount += 1;
       if (post.senderKey && post.senderKey !== 'unknown') {
         participantSet.add(post.senderKey);
       }
-      if (post.image) {
-        allMissionPhotoCandidates.push({
-          postId: post.id,
-          uri: post.image,
-          senderKey: post.senderKey,
-          senderName: post.senderName || post.senderObj?.name || null,
-          createdAt: post.createdAt,
-        });
-      }
+      allMissionPhotoCandidates.push({
+        postId: post.id,
+        uri: post.image,
+        senderKey: post.senderKey,
+        senderName: post.senderName || post.senderObj?.name || null,
+        createdAt: post.createdAt,
+      });
     }
 
     return hydrated;
@@ -960,7 +972,7 @@ export function buildWeeklyColorArchive(
 
   for (let i = 0; i < safePosts.length; i++) {
     const post = safePosts[i];
-    if (!post || !post.colorMission || !post.colorMission.weekKey) continue;
+    if (!post || !post.colorMission || !post.colorMission.weekKey || !hasValidPhotoUri(post.image)) continue;
     const weekKey = String(post.colorMission.weekKey).trim().toUpperCase();
     if (!weekKey) continue;
 
@@ -1154,6 +1166,11 @@ export function filterFeedPosts(
   }
   const targetWeek = currentWeekKey || getIsoWeekInfo().weekKey;
   return posts.filter(
-    (p) => Boolean(p.colorMission && p.colorMission.weekKey === targetWeek)
+    (p) =>
+      Boolean(
+        p.colorMission &&
+          p.colorMission.weekKey === targetWeek &&
+          hasValidPhotoUri(p.image)
+      )
   );
 }
