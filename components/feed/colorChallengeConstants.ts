@@ -140,6 +140,10 @@ export interface WeeklyColorArchiveSummary {
   collectedCount: number;
   totalPaletteCount: number;
   collectedWeekByColorId: Record<string, string>;
+  collectedCountByColorId: Record<string, number>;
+  completedRounds: number;
+  currentRound: number;
+  currentRoundCollectedCount: number;
   entries: WeeklyColorArchiveEntry[];
 }
 
@@ -923,6 +927,18 @@ function resolvePostTimestampMs(post: FeedPostItem): number | null {
 }
 
 /**
+ * ISO 주차 키('2026-W16')를 연도/분기 라벨('2026년 2분기')로 변환
+ */
+export function getQuarterLabelForWeekKey(weekKey: string): string {
+  const match = String(weekKey || '').match(/^(\d{4})-W(\d{2})$/i);
+  if (!match) return '기타 기록';
+  const year = match[1];
+  const week = parseInt(match[2], 10);
+  const quarter = week <= 13 ? 1 : week <= 26 ? 2 : week <= 39 ? 3 : 4;
+  return `${year}년 ${quarter}분기`;
+}
+
+/**
  * 주차별 컬러 엽서 아카이브 & 12색 컬러 도감 집계 순수 함수
  * - 모든 [COLOR_MISSION:YYYY-Www:colorId] 게시글을 주차별(최신순)로 그룹핑
  * - 12색 수집 현황 (collectedColorIds, collectedCount / 12)
@@ -967,6 +983,7 @@ export function buildWeeklyColorArchive(
 
   const collectedSet = new Set<string>();
   const collectedWeekByColorId: Record<string, string> = {};
+  const collectedCountByColorId: Record<string, number> = {};
   const entries: WeeklyColorArchiveEntry[] = [];
 
   for (const weekKey of sortedWeekKeys) {
@@ -990,6 +1007,8 @@ export function buildWeeklyColorArchive(
     const memoBySender = new Map<string, WeeklyArchiveMemoItem>();
     const memoOrderKeys: string[] = [];
 
+    const weekColorIdsSeen = new Set<string>();
+
     for (const { post } of bucket) {
       const mission = post.colorMission;
       if (mission) {
@@ -1005,6 +1024,10 @@ export function buildWeeklyColorArchive(
           collectedSet.add(spec.id);
           if (!collectedWeekByColorId[spec.id]) {
             collectedWeekByColorId[spec.id] = weekKey;
+          }
+          if (!weekColorIdsSeen.has(spec.id)) {
+            weekColorIdsSeen.add(spec.id);
+            collectedCountByColorId[spec.id] = (collectedCountByColorId[spec.id] || 0) + 1;
           }
         }
       }
@@ -1089,16 +1112,29 @@ export function buildWeeklyColorArchive(
     });
   }
 
-  // 12색 팔레트 정의 순서대로 수집된 colorId 목록 생성
+  // 12색 팔레트 정의 순서대로 수집된 colorId 목록 생성 + 회차(시즌) 완주 집계
   const collectedColorIds = WEEKLY_COLOR_PALETTE.map((c) => c.id).filter((id) =>
     collectedSet.has(id)
   );
+  const completedRounds = WEEKLY_COLOR_PALETTE.reduce(
+    (minCount, c) => Math.min(minCount, collectedCountByColorId[c.id] || 0),
+    Infinity
+  );
+  const safeCompletedRounds = Number.isFinite(completedRounds) ? completedRounds : 0;
+  const currentRound = safeCompletedRounds + 1;
+  const currentRoundCollectedCount = WEEKLY_COLOR_PALETTE.filter(
+    (c) => (collectedCountByColorId[c.id] || 0) >= currentRound
+  ).length;
 
   return {
     collectedColorIds,
     collectedCount: collectedColorIds.length,
     totalPaletteCount: WEEKLY_COLOR_PALETTE.length,
     collectedWeekByColorId,
+    collectedCountByColorId,
+    completedRounds: safeCompletedRounds,
+    currentRound,
+    currentRoundCollectedCount,
     entries,
   };
 }

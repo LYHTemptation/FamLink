@@ -18,6 +18,7 @@ import {
   buildFeedTimeline,
   buildWeeklyColorArchive,
   formatWeekKeyLabel,
+  getQuarterLabelForWeekKey,
   filterFeedPosts,
   COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
 } from '../components/feed/colorChallengeConstants.ts';
@@ -745,4 +746,75 @@ test('Color archive review hardening: case-insensitive colorId, timestamp-less o
     chatSrc.includes('(${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})'),
     true
   );
+});
+
+test('buildWeeklyColorArchive tracks repeat color counts, completed rounds, and quarter labels', () => {
+  assert.equal(getQuarterLabelForWeekKey('2026-W05'), '2026년 1분기');
+  assert.equal(getQuarterLabelForWeekKey('2026-W16'), '2026년 2분기');
+  assert.equal(getQuarterLabelForWeekKey('2026-W30'), '2026년 3분기');
+  assert.equal(getQuarterLabelForWeekKey('2026-W52'), '2026년 4분기');
+
+  const fullCyclePosts = [
+    ...WEEKLY_COLOR_PALETTE.map((c, idx) => ({
+      id: `r1-${idx}`,
+      rawText: `[COLOR_MISSION:2026-W${String(idx + 1).padStart(2, '0')}:${c.id}] 1회차`,
+      bodyText: '1회차',
+      image: `https://example.com/r1-${idx}.jpg`,
+      colorMission: {
+        weekKey: `2026-W${String(idx + 1).padStart(2, '0')}`,
+        colorId: c.id,
+        colorSpec: c,
+        bodyText: '1회차',
+      },
+      reactions: {},
+      hearts: [],
+      comments: [],
+      senderKey: 'p-mom',
+      rawMessage: {},
+    })),
+    {
+      id: 'r2-0',
+      rawText: `[COLOR_MISSION:2026-W13:${WEEKLY_COLOR_PALETTE[0].id}] 2회차 노랑`,
+      bodyText: '2회차 노랑',
+      image: 'https://example.com/r2-0.jpg',
+      colorMission: {
+        weekKey: '2026-W13',
+        colorId: WEEKLY_COLOR_PALETTE[0].id,
+        colorSpec: WEEKLY_COLOR_PALETTE[0],
+        bodyText: '2회차 노랑',
+      },
+      reactions: {},
+      hearts: [],
+      comments: [],
+      senderKey: 'p-dad',
+      rawMessage: {},
+    },
+    {
+      id: 'r2-1',
+      rawText: `[COLOR_MISSION:2026-W14:${WEEKLY_COLOR_PALETTE[1].id}] 2회차 초록`,
+      bodyText: '2회차 초록',
+      image: 'https://example.com/r2-1.jpg',
+      colorMission: {
+        weekKey: '2026-W14',
+        colorId: WEEKLY_COLOR_PALETTE[1].id,
+        colorSpec: WEEKLY_COLOR_PALETTE[1],
+        bodyText: '2회차 초록',
+      },
+      reactions: {},
+      hearts: [],
+      comments: [],
+      senderKey: 'p-dad',
+      rawMessage: {},
+    },
+  ];
+
+  const multiRoundArchive = buildWeeklyColorArchive(fullCyclePosts, {
+    currentWeekKey: '2026-W14',
+    totalMembers: 2,
+  });
+  assert.equal(multiRoundArchive.completedRounds, 1);
+  assert.equal(multiRoundArchive.currentRound, 2);
+  assert.equal(multiRoundArchive.currentRoundCollectedCount, 2);
+  assert.equal(multiRoundArchive.collectedCountByColorId[WEEKLY_COLOR_PALETTE[0].id], 2);
+  assert.equal(multiRoundArchive.collectedCountByColorId[WEEKLY_COLOR_PALETTE[2].id], 1);
 });

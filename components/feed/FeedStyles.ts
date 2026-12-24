@@ -1327,6 +1327,75 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text.inverse,
   },
+  dexRoundBadge: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  dexRoundBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  dexSwatchMultiBadge: {
+    position: 'absolute',
+    right: -6,
+    bottom: -3,
+    minWidth: 20,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.card,
+  },
+  dexSwatchMultiBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: colors.text.inverse,
+  },
+  postcardSectionRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  postcardFilterResetBtn: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primaryAccentBorder,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  postcardFilterResetText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primaryText,
+  },
+  quarterGroupBlock: {
+    gap: 10,
+  },
+  quarterHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  quarterHeaderText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: colors.text.secondary,
+  },
+  quarterHeaderLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.divider,
+  },
 });
 
 export default styles;

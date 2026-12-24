@@ -34,6 +34,7 @@ import {
   WeeklyColorArchiveEntry,
   WeeklyColorArchiveStatus,
   WeeklyCollagePhotoItem,
+  getQuarterLabelForWeekKey,
 } from './colorChallengeConstants';
 import {
   buildPostcardExportPayload,
@@ -128,6 +129,7 @@ export default function ColorArchiveModal({
   onPressStartChallenge,
 }: ColorArchiveModalProps): React.ReactElement {
   const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
+  const [selectedColorFilterId, setSelectedColorFilterId] = useState<string | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<{
     uri: string;
     authorName: string;
@@ -149,6 +151,7 @@ export default function ColorArchiveModal({
     if (!visible) {
       exportSessionIdRef.current += 1;
       setSelectedWeekKey(null);
+      setSelectedColorFilterId(null);
       setPreviewPhoto(null);
       setIsExporting(false);
     }
@@ -169,14 +172,40 @@ export default function ColorArchiveModal({
     return archive.entries.find((e) => e.weekKey === selectedWeekKey) || null;
   }, [archive.entries, selectedWeekKey]);
 
-  // 주차별 엽서를 2열 행 배열로 분할
-  const postcardRows = useMemo(() => {
-    const rows: WeeklyColorArchiveEntry[][] = [];
-    for (let i = 0; i < archive.entries.length; i += 2) {
-      rows.push(archive.entries.slice(i, i + 2));
+  const filteredEntries = useMemo(() => {
+    if (!selectedColorFilterId) return archive.entries;
+    return archive.entries.filter(
+      (e) => (e.colorSpec?.id || e.colorId) === selectedColorFilterId
+    );
+  }, [archive.entries, selectedColorFilterId]);
+
+  const selectedFilterColorSpec = useMemo(() => {
+    if (!selectedColorFilterId) return null;
+    return WEEKLY_COLOR_PALETTE.find((c) => c.id === selectedColorFilterId) || null;
+  }, [selectedColorFilterId]);
+
+  // 연도/분기별 그룹핑 후 2열 행 배열로 분할
+  const quarterSections = useMemo(() => {
+    const groups: Array<{ quarterLabel: string; rows: WeeklyColorArchiveEntry[][] }> = [];
+    const groupMap = new Map<string, WeeklyColorArchiveEntry[]>();
+    for (const entry of filteredEntries) {
+      const qLabel = getQuarterLabelForWeekKey(entry.weekKey);
+      let list = groupMap.get(qLabel);
+      if (!list) {
+        list = [];
+        groupMap.set(qLabel, list);
+      }
+      list.push(entry);
     }
-    return rows;
-  }, [archive.entries]);
+    groupMap.forEach((list, quarterLabel) => {
+      const rows: WeeklyColorArchiveEntry[][] = [];
+      for (let i = 0; i < list.length; i += 2) {
+        rows.push(list.slice(i, i + 2));
+      }
+      groups.push({ quarterLabel, rows });
+    });
+    return groups;
+  }, [filteredEntries]);
 
   const handleRequestClose = useCallback(() => {
     if (previewPhoto) {
@@ -190,15 +219,9 @@ export default function ColorArchiveModal({
     onClose();
   }, [previewPhoto, selectedEntry, onClose]);
 
-  const handlePressSwatch = useCallback(
-    (spec: WeeklyColorSpec) => {
-      const latestWeek = archive.collectedWeekByColorId[spec.id];
-      if (latestWeek) {
-        setSelectedWeekKey(latestWeek);
-      }
-    },
-    [archive.collectedWeekByColorId]
-  );
+  const handlePressSwatch = useCallback((spec: WeeklyColorSpec) => {
+    setSelectedColorFilterId((prev) => (prev === spec.id ? null : spec.id));
+  }, []);
 
   const handlePressDetailPhoto = useCallback(
     (photo: WeeklyCollagePhotoItem) => {
@@ -535,21 +558,33 @@ export default function ColorArchiveModal({
       <View style={styles.dexCard}>
         <View style={styles.dexHeaderRow}>
           <Text style={styles.dexTitle}>
-            우리 가족 12색 컬러 도감 ({archive.collectedCount}/{archive.totalPaletteCount})
+            {archive.completedRounds > 0
+              ? `시즌 ${archive.currentRound} 컬러 도감 (${archive.currentRoundCollectedCount}/${archive.totalPaletteCount})`
+              : `우리 가족 12색 컬러 도감 (${archive.collectedCount}/${archive.totalPaletteCount})`}
           </Text>
-          <View style={styles.dexCountPill}>
-            <Text style={styles.dexCountPillText}>
-              {Math.round(
-                (archive.collectedCount / Math.max(1, archive.totalPaletteCount)) * 100
-              )}
-              %
-            </Text>
-          </View>
+          {archive.completedRounds > 0 ? (
+            <View style={styles.dexRoundBadge}>
+              <Text style={styles.dexRoundBadgeText}>
+                {archive.completedRounds}회 완주 🏆
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.dexCountPill}>
+              <Text style={styles.dexCountPillText}>
+                {Math.round(
+                  (archive.collectedCount / Math.max(1, archive.totalPaletteCount)) * 100
+                )}
+                %
+              </Text>
+            </View>
+          )}
         </View>
         <Text style={styles.dexSubtitle}>
-          {archive.collectedCount >= archive.totalPaletteCount
-            ? '12가지 색을 모두 모았어요! 수집한 색을 누르면 해당 엽서를 바로 볼 수 있어요.'
-            : '매주 가족과 함께 색을 모으면 도감이 채워져요. 수집한 색을 눌러 엽서를 열어보세요.'}
+          {selectedFilterColorSpec
+            ? `'${selectedFilterColorSpec.name}' 엽서만 모아보고 있어요. 같은 색을 다시 누르면 전체 보기로 돌아가요.`
+            : archive.completedRounds > 0
+              ? `12색 도감을 ${archive.completedRounds}회 완주했어요! 수집한 색을 누르면 해당 색상 엽서만 모아볼 수 있어요.`
+              : '매주 가족과 함께 색을 모으면 도감이 채워져요. 수집한 색을 눌러 엽서를 모아보세요.'}
         </Text>
 
         <View style={styles.dexGridRows}>
@@ -557,6 +592,8 @@ export default function ColorArchiveModal({
             <View key={`swatch-row-${rowIdx}`} style={styles.dexGridRow}>
               {row.map((spec) => {
                 const isCollected = collectedSet.has(spec.id);
+                const collectedTimes = archive.collectedCountByColorId?.[spec.id] || 0;
+                const isSelectedFilter = selectedColorFilterId === spec.id;
                 if (isCollected) {
                   return (
                     <TouchableOpacity
@@ -565,13 +602,14 @@ export default function ColorArchiveModal({
                         styles.dexSwatchCell,
                         {
                           backgroundColor: spec.softBg,
-                          borderColor: spec.borderHex,
+                          borderColor: isSelectedFilter ? spec.accentTextHex : spec.borderHex,
+                          borderWidth: isSelectedFilter ? 2.5 : 1.5,
                         },
                       ]}
                       activeOpacity={0.82}
                       onPress={() => handlePressSwatch(spec)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${spec.name} 수집 완료, 엽서 보기`}
+                      accessibilityLabel={`${spec.name} ${collectedTimes}회 수집, 엽서 필터`}
                     >
                       <View style={styles.dexSwatchCircleWrap}>
                         <View
@@ -580,14 +618,27 @@ export default function ColorArchiveModal({
                             { backgroundColor: spec.hex },
                           ]}
                         />
-                        <View
-                          style={[
-                            styles.dexSwatchCheckBadge,
-                            { borderColor: spec.borderHex },
-                          ]}
-                        >
-                          <Check size={10} color={spec.accentTextHex} strokeWidth={3} />
-                        </View>
+                        {collectedTimes >= 2 ? (
+                          <View
+                            style={[
+                              styles.dexSwatchMultiBadge,
+                              { backgroundColor: spec.accentTextHex },
+                            ]}
+                          >
+                            <Text style={styles.dexSwatchMultiBadgeText}>
+                              ×{collectedTimes}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View
+                            style={[
+                              styles.dexSwatchCheckBadge,
+                              { borderColor: spec.borderHex },
+                            ]}
+                          >
+                            <Check size={10} color={spec.accentTextHex} strokeWidth={3} />
+                          </View>
+                        )}
                       </View>
                       <Text
                         style={[
@@ -628,15 +679,32 @@ export default function ColorArchiveModal({
         </View>
       </View>
 
-      {/* 하단: 주차별 컬러 엽서 2열 카드 그리드 */}
+      {/* 하단: 주차별 컬러 엽서 2열 카드 그리드 (분기별 구분 + 색상 필터 지원) */}
       <View style={styles.postcardSectionHeader}>
-        <Text style={styles.postcardSectionTitle}>주차별 컬러 엽서</Text>
-        <Text style={styles.postcardSectionCount}>
-          총 {archive.entries.length}장
+        <Text style={styles.postcardSectionTitle}>
+          {selectedFilterColorSpec
+            ? `${selectedFilterColorSpec.name} 컬러 엽서`
+            : '주차별 컬러 엽서'}
         </Text>
+        <View style={styles.postcardSectionRightRow}>
+          {selectedFilterColorSpec && (
+            <TouchableOpacity
+              style={styles.postcardFilterResetBtn}
+              onPress={() => setSelectedColorFilterId(null)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="색상 필터 해제하고 전체 엽서 보기"
+            >
+              <Text style={styles.postcardFilterResetText}>전체 보기</Text>
+            </TouchableOpacity>
+          )}
+          <Text style={styles.postcardSectionCount}>
+            총 {filteredEntries.length}장
+          </Text>
+        </View>
       </View>
 
-      {archive.entries.length === 0 ? (
+      {filteredEntries.length === 0 ? (
         <View style={styles.emptyCard}>
           <View style={styles.emptyIconCircle}>
             <BookOpen size={24} color={colors.primaryText} />
@@ -659,8 +727,16 @@ export default function ColorArchiveModal({
         </View>
       ) : (
         <View style={styles.postcardGridRows}>
-          {postcardRows.map((row, rowIdx) => (
-            <View key={`postcard-row-${rowIdx}`} style={styles.postcardGridRow}>
+          {quarterSections.map((section) => (
+            <View key={section.quarterLabel} style={styles.quarterGroupBlock}>
+              {quarterSections.length > 1 && (
+                <View style={styles.quarterHeaderRow}>
+                  <Text style={styles.quarterHeaderText}>{section.quarterLabel}</Text>
+                  <View style={styles.quarterHeaderLine} />
+                </View>
+              )}
+              {section.rows.map((row, rowIdx) => (
+                <View key={`${section.quarterLabel}-row-${rowIdx}`} style={styles.postcardGridRow}>
               {row.map((entry) => {
                 const spec = entry.colorSpec;
                 const colorName = spec?.name || entry.colorId || '컬러';
@@ -708,6 +784,8 @@ export default function ColorArchiveModal({
                 );
               })}
               {row.length === 1 && <View style={styles.postcardGridSpacer} />}
+                </View>
+              ))}
             </View>
           ))}
         </View>
