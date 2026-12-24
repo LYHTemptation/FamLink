@@ -285,6 +285,7 @@ export default function App() {
                       onAddChore={actions.handleAddItem}
                       onUpdateMessageVote={actions.handleUpdateMessageVote}
                       onDeleteMessage={actions.handleDeleteMessage}
+                      onAwardPoints={actions.handleAwardFamilyPoints}
                     />
                   </View>
                 )}

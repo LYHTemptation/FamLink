@@ -1,0 +1,175 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { Palette, Camera, Trophy } from 'lucide-react-native';
+import { colors } from '../../theme';
+import {
+  WeeklyColorChallengeInfo,
+  WeeklyChallengeStats,
+  WeeklyCollagePhotoItem,
+  COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
+} from './colorChallengeConstants';
+import styles from './FeedStyles';
+
+export interface ColorChallengeBannerProps {
+  challenge: WeeklyColorChallengeInfo;
+  stats: WeeklyChallengeStats;
+  onPressJoinChallenge: () => void;
+  onPressCollagePhoto?: (photo: WeeklyCollagePhotoItem) => void;
+}
+
+const COLLAGE_SLOTS = [0, 1, 2, 3] as const;
+
+export default function ColorChallengeBanner({
+  challenge,
+  stats,
+  onPressJoinChallenge,
+  onPressCollagePhoto,
+}: ColorChallengeBannerProps): React.ReactElement {
+  const { color, weekLabel } = challenge;
+  const totalMembers = Math.max(1, stats.totalMembers || 1);
+  const progressRatio = Math.min(
+    100,
+    Math.round((stats.participantCount / totalMembers) * 100)
+  );
+
+  return (
+    <View
+      style={[
+        styles.bannerCard,
+        { borderColor: color.borderHex },
+      ]}
+    >
+      <View style={styles.bannerTopRow}>
+        <View style={styles.bannerLabelRow}>
+          <Palette size={16} color={color.accentTextHex} />
+          <Text style={[styles.bannerEyebrow, { color: color.accentTextHex }]}>
+            이번 주 컬러 챌린지
+          </Text>
+        </View>
+        <View style={styles.bannerWeekPill}>
+          <Text style={styles.bannerWeekText}>{weekLabel}</Text>
+        </View>
+      </View>
+
+      <View style={styles.bannerMainRow}>
+        <View style={styles.bannerInfoCol}>
+          <View>
+            <View style={styles.colorHeadlineRow}>
+              <View
+                style={[
+                  styles.colorSwatchLarge,
+                  { backgroundColor: color.hex },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.colorTitleText,
+                  { color: color.accentTextHex },
+                ]}
+                numberOfLines={1}
+              >
+                {color.name}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.hintBox,
+                {
+                  backgroundColor: color.softBg,
+                  borderColor: color.borderHex,
+                },
+              ]}
+            >
+              <Text style={styles.hintText}>{color.hint}</Text>
+            </View>
+          </View>
+
+          <View>
+            <View style={styles.progressHeaderRow}>
+              <Text style={styles.progressLabel}>가족 참여 현황</Text>
+              <Text style={styles.progressCountText}>
+                {stats.participantCount}/{totalMembers}명 참여
+              </Text>
+            </View>
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${progressRatio}%`,
+                    backgroundColor: stats.isAllParticipated
+                      ? colors.success
+                      : color.hex,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* 2×2 컬러 콜라주 미리보기 */}
+        <View style={styles.collageCol}>
+          <View style={styles.collageGrid}>
+            {COLLAGE_SLOTS.map((slotIdx) => {
+              const photo = stats.collagePhotos[slotIdx];
+              if (photo) {
+                return (
+                  <TouchableOpacity
+                    key={`collage-${photo.postId}-${slotIdx}`}
+                    style={[
+                      styles.collageCell,
+                      { borderColor: color.borderHex },
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={() => onPressCollagePhoto?.(photo)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`이번 주 컬러 챌린지 사진 ${slotIdx + 1} 크게 보기`}
+                  >
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={styles.collageImage}
+                      resizeMode="cover"
+                    />
+                  </TouchableOpacity>
+                );
+              }
+
+              return (
+                <TouchableOpacity
+                  key={`collage-empty-${slotIdx}`}
+                  style={[
+                    styles.collageCell,
+                    styles.collageEmptyCell,
+                    {
+                      backgroundColor: color.softBg,
+                      borderColor: color.borderHex,
+                    },
+                  ]}
+                  activeOpacity={0.75}
+                  onPress={onPressJoinChallenge}
+                  accessibilityRole="button"
+                  accessibilityLabel="이번 주 컬러 사진 올리기"
+                >
+                  <Camera size={16} color={color.accentTextHex} />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.collageCaption}>
+            컬러 콜라주 ({stats.collagePhotos.length}/4)
+          </Text>
+        </View>
+      </View>
+
+      {stats.isAllParticipated && (
+        <View style={styles.celebrationStrip}>
+          <Trophy size={16} color="#065F46" />
+          <Text style={styles.celebrationStripText}>
+            가족 전원 참여 완료! 보너스 +{COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS}P 함께 달성했어요
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}

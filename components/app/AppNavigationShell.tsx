@@ -14,7 +14,7 @@ import {
   TabHomeIcon,
   TabQuestIcon,
   TabPetIcon,
-  TabChatIcon,
+  TabFeedIcon,
   TabBookIcon,
 } from '../icons';
 import UserAvatar from '../UserAvatar';
@@ -303,8 +303,10 @@ export function AppBottomTabbar({
           ]}
           onPress={() => onSelectScreen('chat')}
           activeOpacity={0.8}
+          accessibilityRole="tab"
+          accessibilityLabel="가족 피드 및 주간 컬러 챌린지"
         >
-          <TabChatIcon
+          <TabFeedIcon
             size={tabIconSize}
             color={currentScreen === 'chat' ? colors.primaryText : colors.text.secondary}
             focused={currentScreen === 'chat'}
@@ -316,7 +318,7 @@ export function AppBottomTabbar({
               currentScreen === 'chat' && styles.tabLabelActive,
             ]}
           >
-            채팅
+            피드
           </Text>
         </TouchableOpacity>
 

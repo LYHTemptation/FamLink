@@ -331,4 +331,43 @@ export function TabBookIcon({ size = 20, color = '#8E8E93', focused = false, str
   );
 }
 
+/**
+ * 11. 가족 피드 & 컬러 챌린지 탭 아이콘 (TabFeedIcon)
+ * 사진 추억 프레임과 반짝이는 컬러 챌린지 스파클
+ */
+export function TabFeedIcon({ size = 20, color = '#8E8E93', focused = false, strokeWidth = 2, ...props }: TabBarIconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Rect
+        x="3.5"
+        y="4"
+        width="17"
+        height="16"
+        rx="3.5"
+        stroke={color}
+        strokeWidth={focused ? strokeWidth + 0.3 : strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill={focused ? color + '18' : 'none'}
+      />
+      <Circle
+        cx="9"
+        cy="9.5"
+        r="1.5"
+        fill={focused ? color : 'none'}
+        stroke={color}
+        strokeWidth={strokeWidth * 0.85}
+      />
+      <Path
+        d="M4.5 16.5L9.2 12.2L12.8 15.2L15.6 12.6L19.5 16.2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+
 

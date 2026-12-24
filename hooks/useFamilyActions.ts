@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseReady } from '../lib/supabase';
 import { getRequiredExpForLevel, getEvolutionStage } from '../lib/petmongEvolution';
 import { parsePhotobookOrderData } from '../components/ChatScreen';
+import { formatFeedNotificationPreview } from '../components/feed/colorChallengeConstants';
 import { stripEmojis } from '../utils/topics';
 import { isValidCalendarDate, isValidUuid } from '../utils/dateValidation';
 import { withKoreanParticle } from '../utils/koreanParticles';
@@ -889,10 +890,14 @@ export function useFamilyActions({
         const isDirect = messageData.roomId?.startsWith('direct-');
         const notifTitle = isDirect
           ? `${profile ? profile.name : currentUser}님의 1:1 메시지 💬`
-          : '가족 단톡방 💬';
+          : '가족 피드';
+        const notifBodyPreview = formatFeedNotificationPreview(
+          messageData.text,
+          Boolean(messageData.image)
+        );
         notifyFamilyMembers(
           notifTitle,
-          `${profile ? profile.name : currentUser}: ${messageData.text || '사진을 보냈습니다.'}`,
+          `${profile ? profile.name : currentUser}: ${notifBodyPreview}`,
           'chat'
         );
       } catch (e) {

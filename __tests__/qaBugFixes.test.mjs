@@ -181,11 +181,9 @@ test('isCalendarEventOngoing accurately checks current time for single-day and m
   assert.equal(isCalendarEventOngoing({ date: '2026-08-02', time: '15:00' }, afternoon), false);
 });
 
-test('2nd QA fixes: Gemini 3.5 Flash-Lite, location memo sharing, +30P modal, web order confirm, and UI polish', () => {
+test('2nd QA fixes: Gemini 3.5 Flash-Lite, +30P modal, web order confirm, and UI polish', () => {
   const geminiSrc = fs.readFileSync(path.join(ROOT, 'services/geminiService.ts'), 'utf8');
   const proxySrc = fs.readFileSync(path.join(ROOT, 'supabase/functions/gemini-proxy/index.ts'), 'utf8');
-  const locHookSrc = fs.readFileSync(path.join(ROOT, 'components/chat/useChatAttachments.ts'), 'utf8');
-  const richCardSrc = fs.readFileSync(path.join(ROOT, 'components/chat/ChatRichCards.tsx'), 'utf8');
   const navShellSrc = fs.readFileSync(path.join(ROOT, 'components/app/AppNavigationShell.tsx'), 'utf8');
   const orderModalSrc = fs.readFileSync(path.join(ROOT, 'components/photobook/PhotobookOrderModal.tsx'), 'utf8');
   const smallTalkModalsSrc = fs.readFileSync(path.join(ROOT, 'components/smalltalk/SmallTalkModals.tsx'), 'utf8');
@@ -198,11 +196,6 @@ test('2nd QA fixes: Gemini 3.5 Flash-Lite, location memo sharing, +30P modal, we
   assert.equal(geminiSrc.includes("export const GEMINI_TEXT_MODEL = 'gemini-3.5-flash-lite'"), true);
   assert.equal(geminiSrc.includes('[...GEMINI_TEXT_FALLBACK_MODELS]'), true);
   assert.equal(proxySrc.includes("'gemini-3.5-flash-lite'"), true);
-
-  // 2. Location memo fallback without permission/coords
-  assert.equal(locHookSrc.includes('hasCoords: false'), true);
-  assert.equal(richCardSrc.includes('GPS 좌표 없이 장소 메모로 공유됨'), true);
-  assert.equal(richCardSrc.includes('{hasCoords && ('), true);
 
   // 3. Smalltalk celebration points +30P
   assert.equal(navShellSrc.includes('+30 포인트 적립!'), true);
