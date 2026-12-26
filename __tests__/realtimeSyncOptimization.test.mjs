@@ -78,14 +78,13 @@ function createSpyHandlers() {
       onSmallTalkChange: record('smalltalk'),
       onProfilesChange: record('profiles'),
       onShoppingChange: record('shopping'),
-      onChatRoomsChange: record('chat_rooms'),
       onPetmongCharactersChange: record('petmong_characters'),
       onPetmongActivitiesInsert: record('petmong_activities'),
     },
   };
 }
 
-test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with all 10 table bindings', () => {
+test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with all 9 core table bindings', () => {
   const supabase = createMockSupabase();
   const { calls, handlers } = createSpyHandlers();
   const presenceUpdates = [];
@@ -105,7 +104,6 @@ test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with a
   const syncChannel = supabase._createdChannels[0];
   const boundTables = syncChannel.bindings.map((b) => b.filter.table);
   assert.deepEqual(boundTables.sort(), [
-    'chat_rooms',
     'events',
     'family_points',
     'messages',
@@ -125,7 +123,6 @@ test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with a
   syncChannel._emitPostgres('small_talk_topics', {});
   syncChannel._emitPostgres('profiles', {});
   syncChannel._emitPostgres('shopping_items', {});
-  syncChannel._emitPostgres('chat_rooms', {});
   syncChannel._emitPostgres('petmong_characters', { new: { family_id: 'fam-123' } });
   syncChannel._emitPostgres('petmong_activities', { new: { family_id: 'fam-123' } });
 
@@ -135,7 +132,6 @@ test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with a
   assert.equal(calls.smalltalk, 2);
   assert.equal(calls.profiles, 1);
   assert.equal(calls.shopping, 1);
-  assert.equal(calls.chat_rooms, 1);
   assert.equal(calls.petmong_characters, 1);
   assert.equal(calls.petmong_activities, 1);
 
@@ -152,9 +148,9 @@ test('creates exactly 2 channels (1 multiplexed family-sync + 1 presence) with a
   assert.deepEqual(supabase._removedChannels, ['family-sync-fam-123', 'presence-fam-123']);
 });
 
-test('recovers core 9 tables automatically on CHANNEL_ERROR binding mismatch and cleans up all channels', () => {
+test('reports CHANNEL_ERROR / TIMED_OUT via onChannelError and cleans up all channels', () => {
   const supabase = createMockSupabase();
-  const { calls, handlers } = createSpyHandlers();
+  const { handlers } = createSpyHandlers();
   const errors = [];
 
   const cleanup = createFamilyRealtimeSubscription(supabase, {
@@ -167,30 +163,17 @@ test('recovers core 9 tables automatically on CHANNEL_ERROR binding mismatch and
   });
 
   const primary = supabase._createdChannels[0];
-  primary._emitStatus(
-    'CHANNEL_ERROR',
-    new Error('mismatch between server and client bindings for postgres changes')
-  );
+  primary._emitStatus('CHANNEL_ERROR', new Error('network error'));
+  primary._emitStatus('TIMED_OUT');
 
-  // Primary channel removed, fallback core channel created
-  assert.equal(errors.length, 1);
-  assert.equal(supabase._removedChannels.includes('family-sync-fam-999'), true);
-  assert.equal(supabase._createdChannels.length, 3);
-  const fallback = supabase._createdChannels[2];
-  assert.equal(fallback.name, 'family-sync-core-fam-999');
-
-  const fallbackTables = fallback.bindings.map((b) => b.filter.table);
-  assert.equal(fallbackTables.length, 9);
-  assert.equal(fallbackTables.includes('chat_rooms'), false);
-  assert.equal(fallbackTables.includes('messages'), true);
-
-  fallback._emitPostgres('messages', { eventType: 'INSERT', new: { id: 'm-recovered' } });
-  assert.equal(calls.messages, 1);
+  assert.equal(errors.length, 2);
+  assert.equal(errors[0].name, 'family-sync-fam-999');
+  assert.equal(errors[0].status, 'CHANNEL_ERROR');
+  assert.equal(errors[1].status, 'TIMED_OUT');
 
   cleanup();
   assert.deepEqual(supabase._removedChannels, [
     'family-sync-fam-999',
-    'family-sync-core-fam-999',
     'presence-fam-999',
   ]);
 });

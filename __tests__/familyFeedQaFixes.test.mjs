@@ -2,7 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !path.extname(specifier) &&
+      context.parentURL?.startsWith('file://')
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const candidate = path.resolve(parentDir, `${specifier}.ts`);
+      if (fs.existsSync(candidate)) {
+        return { url: pathToFileURL(candidate).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
 
 import {
   toggleMessageReactionWithFallback,
@@ -10,12 +28,12 @@ import {
   awardWeeklyColorChallengePointsWithFallback,
   buildWeeklyColorChallengeRewardReason,
 } from '../services/atomicRpcService.ts';
-import {
+const {
   parseFeedMessage,
   buildFeedTimeline,
   buildWeeklyColorArchive,
   filterFeedPosts,
-} from '../components/feed/colorChallengeConstants.ts';
+} = await import('../components/feed/feedTimelineHelpers.ts');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -387,7 +405,7 @@ test('Minor QA fixes: legacy copy cleanup, feed loading guard, and parents large
   const familySrc = readSrc('components/FamilyScreen.tsx');
   const syncSrc = readSrc('hooks/useFamilyRealtimeSync.ts');
   const appSrc = readSrc('App.tsx');
-  const chatSrc = readSrc('components/ChatScreen.tsx');
+  const feedSrc = readSrc('components/FeedScreen.tsx');
   const postCardSrc = readSrc('components/feed/FeedPostCard.tsx');
   const bannerSrc = readSrc('components/feed/ColorChallengeBanner.tsx');
 
@@ -402,12 +420,12 @@ test('Minor QA fixes: legacy copy cleanup, feed loading guard, and parents large
   // 2. Loading guard prevents empty feed flash right after login
   assert.ok(syncSrc.includes('isMessagesReady'));
   assert.ok(appSrc.includes('isLoading={!sync.isMessagesReady}'));
-  assert.ok(chatSrc.includes('if (isLoading && posts.length === 0)'));
-  assert.ok(chatSrc.includes('ActivityIndicator'));
+  assert.ok(feedSrc.includes('if (isLoading && posts.length === 0)'));
+  assert.ok(feedSrc.includes('ActivityIndicator'));
 
-  // 3. Parents mode (scaleHomeFont) applied across ChatScreen, FeedPostCard, ColorChallengeBanner
-  assert.ok(chatSrc.includes('scaleHomeFont'));
-  assert.ok(chatSrc.includes('subscribeHomeModeChanges'));
+  // 3. Parents mode (scaleHomeFont) applied across FeedScreen, FeedPostCard, ColorChallengeBanner
+  assert.ok(feedSrc.includes('scaleHomeFont'));
+  assert.ok(feedSrc.includes('subscribeHomeModeChanges'));
   assert.ok(postCardSrc.includes('scaleHomeFont'));
   assert.ok(bannerSrc.includes('scaleHomeFont'));
 });
@@ -415,7 +433,7 @@ test('Minor QA fixes: legacy copy cleanup, feed loading guard, and parents large
 test('Review hardening: SQL point cap & ISO week guard, single-line REACT regex, whitespace image rejection, and deterministic rollback', () => {
   const sql = readSrc('supabase_schema.sql');
   const actionsSrc = readSrc('hooks/useFamilyActions.ts');
-  const chatSrc = readSrc('components/ChatScreen.tsx');
+  const feedSrc = readSrc('components/FeedScreen.tsx');
 
   // 1. award_weekly_color_challenge_points caps p_points at 30 and validates ISO week format (blocks LIKE wildcard & point minting)
   const awardStart = sql.indexOf('FUNCTION public.award_weekly_color_challenge_points(');
@@ -431,9 +449,9 @@ test('Review hardening: SQL point cap & ISO week guard, single-line REACT regex,
   assert.ok(reactBody.includes("[^\\\\r\\\\n]*"));
   assert.equal(reactBody.includes("(\\{.*\\})"), false);
 
-  // 3. React 19 deterministic rollback: ChatScreen passes post.rawText -> handleToggleMessageReaction(explicitPreviousText)
+  // 3. React 19 deterministic rollback: FeedScreen passes post.rawText -> handleToggleMessageReaction(explicitPreviousText)
   assert.ok(actionsSrc.includes('explicitPreviousText?: string'));
-  assert.ok(chatSrc.includes('post.rawText'));
+  assert.ok(feedSrc.includes('post.rawText'));
 
   // 4. Whitespace-only image URIs are rejected in buildWeeklyColorArchive and filterFeedPosts
   const whitespaceMissionPost = {

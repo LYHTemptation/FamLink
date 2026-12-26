@@ -11,7 +11,7 @@ import { Heart, MessageCircle, Trash2, Send } from 'lucide-react-native';
 import UserAvatar from '../UserAvatar';
 import { colors } from '../../theme';
 import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
-import { formatChatRoomTime } from '../chat/chatHelpers';
+import { formatChatRoomTime } from '../../utils/messageHelpers';
 import { FeedPostItem, FeedCommentItem } from './colorChallengeConstants';
 import styles from './FeedStyles';
 

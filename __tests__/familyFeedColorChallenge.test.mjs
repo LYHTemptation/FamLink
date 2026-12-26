@@ -2,13 +2,36 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { registerHooks } from 'node:module';
 
-import {
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !path.extname(specifier) &&
+      context.parentURL?.startsWith('file://')
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const candidate = path.resolve(parentDir, `${specifier}.ts`);
+      if (fs.existsSync(candidate)) {
+        return { url: pathToFileURL(candidate).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const {
   WEEKLY_COLOR_PALETTE,
   getColorSpecById,
   getIsoWeekInfo,
   getWeeklyColorChallenge,
+  formatWeekKeyLabel,
+  getQuarterLabelForWeekKey,
+  COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
+} = await import('../components/feed/colorChallengeConstants.ts');
+const {
   serializeColorMissionText,
   parseColorMissionText,
   serializeFeedCommentText,
@@ -17,11 +40,8 @@ import {
   formatFeedNotificationPreview,
   buildFeedTimeline,
   buildWeeklyColorArchive,
-  formatWeekKeyLabel,
-  getQuarterLabelForWeekKey,
   filterFeedPosts,
-  COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
-} from '../components/feed/colorChallengeConstants.ts';
+} = await import('../components/feed/feedTimelineHelpers.ts');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -288,13 +308,17 @@ test('buildFeedTimeline groups comments, preserves legacy messages, filters room
   assert.equal(filterFeedPosts(posts, 'photos', '2026-W16').length, 3);
 });
 
-test('Tab bar, ChatScreen container, and FeedStyles preserve route compatibility and WCAG AA design tokens', () => {
+test('Tab bar, FeedScreen container, and FeedStyles preserve route compatibility and WCAG AA design tokens', () => {
   const shellSrc = fs.readFileSync(
     path.join(ROOT, 'components/app/AppNavigationShell.tsx'),
     'utf8'
   );
-  const chatSrc = fs.readFileSync(
-    path.join(ROOT, 'components/ChatScreen.tsx'),
+  const feedSrc = fs.readFileSync(
+    path.join(ROOT, 'components/FeedScreen.tsx'),
+    'utf8'
+  );
+  const messageHelpersSrc = fs.readFileSync(
+    path.join(ROOT, 'utils/messageHelpers.ts'),
     'utf8'
   );
   const feedStylesSrc = fs.readFileSync(
@@ -307,11 +331,11 @@ test('Tab bar, ChatScreen container, and FeedStyles preserve route compatibility
   assert.equal(shellSrc.includes('TabFeedIcon'), true);
   assert.equal(shellSrc.includes('피드'), true);
 
-  // ChatScreen keeps backwards-compatible named exports and integrates feed modules
-  assert.equal(chatSrc.includes('parsePhotobookOrderData'), true);
-  assert.equal(chatSrc.includes('ColorChallengeBanner'), true);
-  assert.equal(chatSrc.includes('FeedPostCard'), true);
-  assert.equal(chatSrc.includes('FeedComposerModal'), true);
+  // Shared message helpers & FeedScreen integrate feed modules cleanly
+  assert.equal(messageHelpersSrc.includes('parsePhotobookOrderData'), true);
+  assert.equal(feedSrc.includes('ColorChallengeBanner'), true);
+  assert.equal(feedSrc.includes('FeedPostCard'), true);
+  assert.equal(feedSrc.includes('FeedComposerModal'), true);
 
   // FeedStyles enforces 1920px web maxWidth and zero legacy banned colors
   assert.equal(feedStylesSrc.includes('WEB_APP_MAX_WIDTH'), true);
@@ -322,8 +346,8 @@ test('Tab bar, ChatScreen container, and FeedStyles preserve route compatibility
   assert.equal(feedStylesSrc.includes('#F2F2F7'), false);
 
   // Optimistic temp-* posts must be guarded from heart/comment/delete until reconciled
-  assert.equal(chatSrc.includes("post.id.startsWith('temp-')"), true);
-  assert.equal(chatSrc.includes("postId.startsWith('temp-')"), true);
+  assert.equal(feedSrc.includes("post.id.startsWith('temp-')"), true);
+  assert.equal(feedSrc.includes("postId.startsWith('temp-')"), true);
 });
 
 test('Review hardening: totalMembers=0 never triggers false completion, comments sort chronologically, legacy cards format cleanly, collage prioritizes distinct members, and push preview hides raw prefixes', () => {
@@ -659,18 +683,18 @@ test('buildWeeklyColorArchive groups weeks newest-first, tracks 12-color collect
   assert.equal(w14.memos.length, 1);
   assert.equal(w14.memos[0].text, '');
 
-  // 8. UI integration static checks (ColorArchiveModal & ChatScreen header button)
-  const chatSrc = fs.readFileSync(
-    path.join(ROOT, 'components/ChatScreen.tsx'),
+  // 8. UI integration static checks (ColorArchiveModal & FeedScreen header button)
+  const feedSrc = fs.readFileSync(
+    path.join(ROOT, 'components/FeedScreen.tsx'),
     'utf8'
   );
   const modalSrc = fs.readFileSync(
     path.join(ROOT, 'components/feed/ColorArchiveModal.tsx'),
     'utf8'
   );
-  assert.equal(chatSrc.includes('buildWeeklyColorArchive'), true);
-  assert.equal(chatSrc.includes('ColorArchiveModal'), true);
-  assert.equal(chatSrc.includes('컬러 도감'), true);
+  assert.equal(feedSrc.includes('buildWeeklyColorArchive'), true);
+  assert.equal(feedSrc.includes('ColorArchiveModal'), true);
+  assert.equal(feedSrc.includes('컬러 도감'), true);
   assert.equal(modalSrc.includes('우리 가족 12색 컬러 도감'), true);
   assert.equal(modalSrc.includes('lucide-react-native'), true);
   assert.equal(modalSrc.includes('#FF7E82'), false);
@@ -733,17 +757,17 @@ test('Color archive review hardening: case-insensitive colorId, timestamp-less o
     path.join(ROOT, 'components/feed/FeedStyles.ts'),
     'utf8'
   );
-  const chatSrc = fs.readFileSync(
-    path.join(ROOT, 'components/ChatScreen.tsx'),
+  const feedSrc = fs.readFileSync(
+    path.join(ROOT, 'components/FeedScreen.tsx'),
     'utf8'
   );
   assert.equal(modalSrc.includes('key={`detail-${entry.weekKey}`}'), true);
   assert.equal(modalSrc.includes('key="archive-list"'), true);
   assert.equal(modalSrc.includes('e.stopPropagation()'), true);
   assert.equal(feedStylesSrc.includes('maxHeight: 440'), true);
-  assert.equal(chatSrc.includes('looksLikeUuid'), true);
+  assert.equal(feedSrc.includes('looksLikeUuid'), true);
   assert.equal(
-    chatSrc.includes('(${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})'),
+    feedSrc.includes('(${colorArchive.collectedCount}/${colorArchive.totalPaletteCount})'),
     true
   );
 });

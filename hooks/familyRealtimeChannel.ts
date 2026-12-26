@@ -12,7 +12,6 @@ export interface FamilyRealtimeHandlers {
   onSmallTalkChange: () => void;
   onProfilesChange: () => void;
   onShoppingChange: () => void;
-  onChatRoomsChange: () => void;
   onPetmongCharactersChange: (payload: any) => void;
   onPetmongActivitiesInsert: (payload: any) => void;
 }
@@ -137,9 +136,7 @@ function attachCorePostgresBindings(
 }
 
 /**
- * 가족 단위 통합 Postgres Changes 멀티플렉싱 채널(1개) + Presence 채널(1개) = 총 2개 생성.
- * 만약 선택 테이블(chat_rooms)이 publication에 누락되어 바인딩 mismatch가 발생하면
- * 자동으로 핵심 9개 테이블 폴백 채널로 복구하여 채팅/동기화 전체 중단을 방지한다.
+ * 가족 단위 통합 Postgres Changes 멀티플렉싱 채널(1개, 핵심 9개 테이블) + Presence 채널(1개) = 총 2개 생성.
  */
 export function createFamilyRealtimeSubscription(
   supabaseClient: any,
@@ -153,56 +150,21 @@ export function createFamilyRealtimeSubscription(
   }: CreateFamilyRealtimeOptions
 ): () => void {
   let disposed = false;
-  let didFallback = false;
   const isDisposed = () => disposed;
 
-  let activeSyncChannel: any = null;
-
   const primaryChannelName = `family-sync-${familyId}`;
-  const primaryChannel = attachCorePostgresBindings(
+  let activeSyncChannel: any = attachCorePostgresBindings(
     supabaseClient.channel(primaryChannelName),
     familyId,
     handlers,
     isDisposed
-  ).on(
-    'postgres_changes',
-    { event: '*', schema: 'public', table: 'chat_rooms', filter: `family_id=eq.${familyId}` },
-    () => {
-      if (!isDisposed()) handlers.onChatRoomsChange();
-    }
   );
 
-  activeSyncChannel = primaryChannel;
-
-  primaryChannel.subscribe((status: string, err?: any) => {
+  activeSyncChannel.subscribe((status: string, err?: any) => {
     if (disposed) return;
 
     if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      const errMsg = typeof err?.message === 'string' ? err.message : '';
       onChannelError?.(primaryChannelName, status, err);
-
-      if (!didFallback && status === 'CHANNEL_ERROR' && errMsg.includes('mismatch')) {
-        didFallback = true;
-        console.warn(
-          '[Realtime] Binding mismatch detected on family-sync channel; falling back to core 9-table sync:',
-          errMsg
-        );
-        supabaseClient.removeChannel(primaryChannel);
-
-        const fallbackName = `family-sync-core-${familyId}`;
-        const fallbackChannel = attachCorePostgresBindings(
-          supabaseClient.channel(fallbackName),
-          familyId,
-          handlers,
-          isDisposed
-        );
-        activeSyncChannel = fallbackChannel;
-        fallbackChannel.subscribe((fbStatus: string, fbErr?: any) => {
-          if (!disposed && (fbStatus === 'CHANNEL_ERROR' || fbStatus === 'TIMED_OUT')) {
-            onChannelError?.(fallbackName, fbStatus, fbErr);
-          }
-        });
-      }
     }
   });
 

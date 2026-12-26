@@ -71,7 +71,7 @@ import {
 import {
   extractFeedReactions,
   parseColorMissionText,
-} from './feed/colorChallengeConstants';
+} from './feed/feedTimelineHelpers';
 import PhotobookOrderModal, {
   runOrderPreFlightCheck,
 } from './photobook/PhotobookOrderModal';

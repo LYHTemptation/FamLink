@@ -32,25 +32,16 @@ import {
   ChatMessage,
   UserProfile,
   FamilyMember,
-  SmallTalkState,
 } from '../types/domain';
 import {
-  parseReplyHeader,
-  parsePhotobookOrderData,
   formatChatRoomTime,
-  parseKoreanTimeToMs,
   toggleMessageReactionText,
-} from './chat/chatHelpers';
-import ChatImageViewerModal, {
+} from '../utils/messageHelpers';
+import FeedImageViewerModal, {
   ViewerImageState,
-} from './chat/ChatImageViewerModal';
+} from './feed/FeedImageViewerModal';
 import {
   getWeeklyColorChallenge,
-  buildFeedTimeline,
-  buildWeeklyColorArchive,
-  filterFeedPosts,
-  serializeColorMissionText,
-  serializeFeedCommentText,
   FEED_HEART_EMOJI,
   COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
   FeedFilterType,
@@ -58,6 +49,13 @@ import {
   FeedCommentItem,
   WeeklyCollagePhotoItem,
 } from './feed/colorChallengeConstants';
+import {
+  buildFeedTimeline,
+  buildWeeklyColorArchive,
+  filterFeedPosts,
+  serializeColorMissionText,
+  serializeFeedCommentText,
+} from './feed/feedTimelineHelpers';
 import ColorChallengeBanner from './feed/ColorChallengeBanner';
 import ColorArchiveModal from './feed/ColorArchiveModal';
 import FeedPostCard, { ResolvedSenderInfo } from './feed/FeedPostCard';
@@ -66,15 +64,7 @@ import FeedComposerModal, {
 } from './feed/FeedComposerModal';
 import styles from './feed/FeedStyles';
 
-// 기존 호출부(hooks/useFamilyActions.ts 등)와의 하위 호환 재수출 유지
-export {
-  parseReplyHeader,
-  parsePhotobookOrderData,
-  formatChatRoomTime,
-  parseKoreanTimeToMs,
-};
-
-export interface ChatScreenProps {
+export interface FeedScreenProps {
   isActive?: boolean;
   isLoading?: boolean;
   messages?: ChatMessage[];
@@ -84,13 +74,6 @@ export interface ChatScreenProps {
   onMarkAsRead?: (roomId?: string) => void;
   memberCount?: number;
   familyMembers?: FamilyMember[];
-  smallTalk?: SmallTalkState | any;
-  onNavigateScreen?: ((screenName: string, params?: any) => void) | null;
-  customRooms?: any[];
-  onCreateCustomRoom?: (room: any) => void;
-  onAddEvent?: (event: any) => void;
-  onAddShoppingItem?: (item: any) => void;
-  onAddChore?: (chore: any) => void;
   onUpdateMessageVote?: (msgId: any, voteData: any) => void;
   onToggleMessageReaction?: (
     msgId: any,
@@ -123,7 +106,7 @@ const FILTER_OPTIONS: ReadonlyArray<{
   { key: 'photos', label: '사진만' },
 ];
 
-export default function ChatScreen({
+export default function FeedScreen({
   isActive = true,
   isLoading = false,
   messages = [],
@@ -138,7 +121,7 @@ export default function ChatScreen({
   onDeleteMessage,
   onAwardPoints,
   onSyncPointsBalance,
-}: ChatScreenProps): React.ReactElement {
+}: FeedScreenProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [activeFilter, setActiveFilter] = useState<FeedFilterType>('all');
   const [composerVisible, setComposerVisible] = useState(false);
@@ -760,13 +743,9 @@ export default function ChatScreen({
       />
 
       {/* 전체화면 사진 뷰어 */}
-      <ChatImageViewerModal
+      <FeedImageViewerModal
         viewerImage={viewerImage}
         onCloseViewer={() => setViewerImage(null)}
-        mediaDrawerVisible={false}
-        onCloseMediaDrawer={() => {}}
-        roomMessages={messages}
-        onSelectPhotoFromDrawer={(photo) => setViewerImage(photo)}
         insetsTop={insets.top}
         insetsBottom={insets.bottom}
       />

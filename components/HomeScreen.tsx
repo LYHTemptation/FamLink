@@ -22,7 +22,7 @@ import {
 import { stripEmojis } from '../utils/topics';
 import { getKoreanHoliday } from '../utils/koreanHolidays';
 import { useTransparentImage } from '../lib/imageTransparencyService';
-import { parseKoreanTimeToMs } from './chat/chatHelpers';
+import { parseKoreanTimeToMs } from '../utils/messageHelpers';
 import styles from './home/HomeStyles';
 import {
   HomeSmallTalkCard,

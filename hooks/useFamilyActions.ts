@@ -4,8 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseReady } from '../lib/supabase';
 import { getRequiredExpForLevel, getEvolutionStage } from '../lib/petmongEvolution';
-import { parsePhotobookOrderData } from '../components/ChatScreen';
-import { formatFeedNotificationPreview } from '../components/feed/colorChallengeConstants';
+import { parsePhotobookOrderData } from '../utils/messageHelpers';
+import { formatFeedNotificationPreview } from '../components/feed/feedTimelineHelpers';
 import { stripEmojis } from '../utils/topics';
 import { isValidCalendarDate, isValidUuid } from '../utils/dateValidation';
 import { withKoreanParticle } from '../utils/koreanParticles';
@@ -54,8 +54,6 @@ export interface UseFamilyActionsOptions {
   setShoppingItems: React.Dispatch<React.SetStateAction<ShoppingItem[]>>;
   pointHistory: PointHistoryItem[];
   setPointHistory: React.Dispatch<React.SetStateAction<PointHistoryItem[]>>;
-  customRooms: any[];
-  setCustomRooms: React.Dispatch<React.SetStateAction<any[]>>;
   petmongCharacters: PetmongCharacter[];
   setPetmongCharacters: React.Dispatch<React.SetStateAction<PetmongCharacter[]>>;
   setPetVitals: React.Dispatch<React.SetStateAction<PetmongVitals>>;
@@ -92,8 +90,6 @@ export function useFamilyActions({
   setShoppingItems,
   pointHistory,
   setPointHistory,
-  customRooms,
-  setCustomRooms,
   petmongCharacters,
   setPetmongCharacters,
   setPetVitals,
@@ -1000,39 +996,6 @@ export function useFamilyActions({
     }
   };
 
-  const handleCreateCustomRoom = async (newRoom: any) => {
-    const updated = [newRoom, ...customRooms.filter((r) => r.id !== newRoom.id)];
-    setCustomRooms(updated);
-    try {
-      await AsyncStorage.setItem('FAMLINK_CUSTOM_ROOMS', JSON.stringify(updated));
-    } catch (e) {
-      console.error('Failed to save custom room', e);
-    }
-
-    // 1. public.chat_rooms 테이블에 영구 저장 (대화가 200건 넘어가도 유실되지 않음)
-    if (isSupabaseReady && profile?.family_id && newRoom?.id) {
-      Promise.resolve(
-        supabase.from('chat_rooms').upsert(
-          {
-            id: newRoom.id,
-            family_id: profile.family_id,
-            name: newRoom.name || '가족 대화방',
-            member_ids: Array.isArray(newRoom.memberIds) ? newRoom.memberIds : [],
-            created_by: profile.id || null,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'family_id,id' }
-        )
-      ).catch(() => {});
-    }
-
-    // 2. 클라우드 실시간 동기화: 모든 가족 기기에 새 대화방 생성 메타 메시지 브로드캐스트
-    await handleSendMessage({
-      text: `[방생성] ${JSON.stringify(newRoom)}`,
-      roomId: newRoom.id,
-    });
-  };
-
   const handleUpdateMessageVote = useCallback(
     async (messageId: any, newText: string) => {
       setMessages((prev) =>
@@ -1606,7 +1569,6 @@ export function useFamilyActions({
     handleSyncAtomicPointBalance: useStableCallback(handleSyncAtomicPointBalance),
     handleSendMessage: useStableCallback(handleSendMessage),
     handleMarkMessagesAsRead: useStableCallback(handleMarkMessagesAsRead),
-    handleCreateCustomRoom: useStableCallback(handleCreateCustomRoom),
     handleUpdateMessageVote,
     handleToggleMessageReaction,
     handleDeleteMessage,

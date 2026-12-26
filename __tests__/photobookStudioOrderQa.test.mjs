@@ -2,11 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import {
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !path.extname(specifier) &&
+      context.parentURL?.startsWith('file://')
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const candidate = path.resolve(parentDir, `${specifier}.ts`);
+      if (fs.existsSync(candidate)) {
+        return { url: pathToFileURL(candidate).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const {
   extractFeedReactions,
   parseColorMissionText,
-} from '../components/feed/colorChallengeConstants.ts';
+} = await import('../components/feed/feedTimelineHelpers.ts');
 import {
   extractPhotobookChatPhotos,
   filterPhotobookChatPhotos,
@@ -122,7 +141,7 @@ test('4. Invariants preserved: StorybookPages, 4 paper themes, realtime sync, an
 test('5. Color challenge photos are tagged with colorSpec and filterable in PhotobookEditorModals', () => {
   // 5-1. PhotobookStudioScreen wires parseColorMissionText + extractPhotobookChatPhotos
   assert.equal(studioSrc.includes('parseColorMissionText'), true);
-  assert.equal(studioSrc.includes("from './feed/colorChallengeConstants'"), true);
+  assert.equal(studioSrc.includes("from './feed/feedTimelineHelpers'"), true);
   assert.equal(studioSrc.includes('extractPhotobookChatPhotos'), true);
 
   // 5-2. Execute actual production extractPhotobookChatPhotos across edge cases

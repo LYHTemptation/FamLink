@@ -28,7 +28,7 @@
 - **AI**: Google Gemini REST API (`services/geminiService.ts` 경유)
 
 ### 디렉토리 및 모듈 책임 경계 (파일 탐색 최소화 가이드)
-새 기능을 추가하거나 수정할 때 **단일 화면 파일(`PhotobookStudioScreen.js`, `ChatScreen.js`, `SmallTalkScreen.js`, `App.js`)에 인라인으로 코드를 누적하지 말고**, 아래 모듈 구조에 맞춰 분리 작성하세요:
+새 기능을 추가하거나 수정할 때 **단일 화면 파일(`PhotobookStudioScreen.tsx`, `FeedScreen.tsx`, `SmallTalkScreen.tsx`, `App.tsx`)에 인라인으로 코드를 누적하지 말고**, 아래 모듈 구조에 맞춰 분리 작성하세요:
 
 ```text
 FamLink/
@@ -54,18 +54,19 @@ FamLink/
 ├── utils/                                  # 순수 유틸리티 (TypeScript)
 │   ├── errorHandler.ts                     # 전역 에러 알림 핸들러
 │   ├── koreanHolidays.ts                   # 2024~2030 대한민국 법정·대체공휴일 계산기
+│   ├── messageHelpers.ts                   # 공용 포토북 주문 파서·시간 포맷·공감 리액션 유틸
 │   ├── notifications.ts                    # Expo Push 알림 토큰 발급 및 전송
 │   ├── topics.ts                           # 이모지 제거(stripEmojis) 및 기본 스몰톡 질문 풀
 │   └── webAlertPolyfill.ts                 # React Native Web 전용 Alert.alert 폴리필
 └── components/                             # 화면 및 도메인별 서브 패키지
     ├── app/                                # AppNavigationShell.tsx, appConstants.ts, AppStyles.ts
     ├── photobook/                          # photobookConstants.ts, PhotobookHudModals.tsx, PhotobookStyles.ts
-    ├── chat/                               # chatHelpers.ts, ChatAttachmentModals.tsx, ChatStyles.ts
+    ├── feed/                               # colorChallengeConstants.ts, feedTimelineHelpers.ts, FeedPostCard.tsx, FeedImageViewerModal.tsx, FeedStyles.ts
     ├── smalltalk/                          # smallTalkHelpers.ts, SmallTalkModals.tsx, SmallTalkStyles.ts
     ├── minigames/                          # BubblePopGame.tsx(Canvas2D), bubbleMergeEngineHtml.ts, SnackCatchGame.tsx
     ├── icons/                              # 커스텀 SVG 아이콘 팩 (MoodIcons.tsx, TabBarIcons.tsx 등)
     ├── HomeScreen.tsx                      # 통합 홈 대시보드
-    ├── ChatScreen.tsx                      # 실시간 가족 메신저 메인 뷰
+    ├── FeedScreen.tsx                      # 가족 피드 & 주간 컬러 챌린지 메인 뷰
     ├── SmallTalkScreen.tsx                 # 오늘 함께(스몰톡·집안일·미니게임) 메인 뷰
     ├── InteriorScreen.tsx & InteriorStyles.ts # 반려몽 감성 거실 룸 & 외형/테마 관리
     ├── PetmongGameEngine.tsx               # 가족 대화 온기 흡수 자율 성장 엔진 & 비밀 귓속말

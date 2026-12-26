@@ -26,7 +26,7 @@ import {
 } from 'lucide-react-native';
 import UserAvatar from '../UserAvatar';
 import { colors } from '../../theme';
-import { formatChatRoomTime } from '../chat/chatHelpers';
+import { formatChatRoomTime } from '../../utils/messageHelpers';
 import {
   WEEKLY_COLOR_PALETTE,
   WeeklyColorSpec,

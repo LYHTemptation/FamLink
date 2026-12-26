@@ -14,7 +14,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 // Screens & Shell
 import HomeScreen from './components/HomeScreen';
-import ChatScreen from './components/ChatScreen';
+import FeedScreen from './components/FeedScreen';
 import CalendarScreen from './components/CalendarScreen';
 import SmallTalkScreen from './components/SmallTalkScreen';
 import FamilyScreen from './components/FamilyScreen';
@@ -38,7 +38,7 @@ import { useFamilyActions } from './hooks/useFamilyActions';
 
 // React.memo 래핑으로 루트 상태 변경 시 무관한 화면 리렌더링 전파 차단
 const MemoHomeScreen = React.memo(HomeScreen);
-const MemoChatScreen = React.memo(ChatScreen);
+const MemoFeedScreen = React.memo(FeedScreen);
 const MemoInteriorScreen = React.memo(InteriorScreen);
 const MemoSmallTalkScreen = React.memo(SmallTalkScreen);
 const MemoCalendarScreen = React.memo(CalendarScreen);
@@ -99,8 +99,6 @@ export default function App() {
     setShoppingItems: sync.setShoppingItems,
     pointHistory: sync.pointHistory,
     setPointHistory: sync.setPointHistory,
-    customRooms: sync.customRooms,
-    setCustomRooms: sync.setCustomRooms,
     petmongCharacters: sync.petmongCharacters,
     setPetmongCharacters: sync.setPetmongCharacters,
     setPetVitals: sync.setPetVitals,
@@ -267,7 +265,7 @@ export default function App() {
                     ]}
                     pointerEvents={currentScreen === 'chat' ? 'auto' : 'none'}
                   >
-                    <MemoChatScreen
+                    <MemoFeedScreen
                       isActive={currentScreen === 'chat'}
                       isLoading={!sync.isMessagesReady}
                       messages={sync.messages}
@@ -277,13 +275,6 @@ export default function App() {
                       onMarkAsRead={actions.handleMarkMessagesAsRead}
                       memberCount={sync.familyMembersList.length}
                       familyMembers={sync.familyMembersList}
-                      smallTalk={sync.smallTalk}
-                      onNavigateScreen={setCurrentScreen}
-                      customRooms={sync.customRooms}
-                      onCreateCustomRoom={actions.handleCreateCustomRoom}
-                      onAddEvent={actions.handleAddEvent}
-                      onAddShoppingItem={actions.handleAddItem}
-                      onAddChore={actions.handleAddItem}
                       onUpdateMessageVote={actions.handleUpdateMessageVote}
                       onToggleMessageReaction={actions.handleToggleMessageReaction}
                       onDeleteMessage={actions.handleDeleteMessage}

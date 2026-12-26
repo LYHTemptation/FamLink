@@ -62,7 +62,6 @@ export function useFamilyRealtimeSync({
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(INITIAL_MOCK_SHOPPING);
   const [pointHistory, setPointHistory] = useState<PointHistoryItem[]>(INITIAL_MOCK_POINT_HISTORY);
-  const [customRooms, setCustomRooms] = useState<any[]>([]);
   const [petmongCharacters, setPetmongCharacters] = useState<PetmongCharacter[]>([]);
   const [isPetmongReady, setIsPetmongReady] = useState<boolean>(!isSupabaseReady);
   const [isMessagesReady, setIsMessagesReady] = useState<boolean>(!isSupabaseReady);
@@ -95,18 +94,6 @@ export function useFamilyRealtimeSync({
   useEffect(() => {
     familyMembersListRef.current = familyMembersList;
   }, [familyMembersList]);
-
-  // 초기 커스텀 채팅방 로컬 캐시 로드
-  useEffect(() => {
-    AsyncStorage.getItem('FAMLINK_CUSTOM_ROOMS').then((val) => {
-      if (val) {
-        try {
-          const parsed = JSON.parse(val);
-          if (Array.isArray(parsed)) setCustomRooms(parsed);
-        } catch (_) {}
-      }
-    });
-  }, []);
 
   const persistPetmongCache = useCallback((familyId: string, chars: PetmongCharacter[]) => {
     if (!familyId) return;
@@ -273,73 +260,6 @@ export function useFamilyRealtimeSync({
     });
   }, []);
 
-  // 커스텀 가족 채팅방 목록 DB 조회 (public.chat_rooms 우선 + 200건 제한 없는 [방생성] 메시지 폴백)
-  const fetchRealChatRooms = useCallback(async (familyId: string) => {
-    if (!familyId) return;
-    const mergedMap = new Map<string, any>();
-
-    try {
-      const { data: roomRows, error } = await supabase
-        .from('chat_rooms')
-        .select('*')
-        .eq('family_id', familyId)
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(roomRows)) {
-        roomRows.forEach((r: any) => {
-          if (r.id && r.id !== 'family-group') {
-            mergedMap.set(r.id, {
-              id: r.id,
-              name: r.name,
-              memberIds: Array.isArray(r.member_ids) ? r.member_ids : [],
-              createdAt: r.created_at,
-            });
-          }
-        });
-      }
-    } catch (_) {}
-
-    // chat_rooms 테이블 생성 전 또는 기존 [방생성] 메시지 호환 (최근 200건 제한에 잘리지 않도록 별도 쿼리)
-    try {
-      const { data: metaMsgs } = await supabase
-        .from('messages')
-        .select('text, created_at')
-        .eq('family_id', familyId)
-        .ilike('text', '%[방생성]%')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (Array.isArray(metaMsgs)) {
-        metaMsgs.forEach((m: any) => {
-          const idx = typeof m.text === 'string' ? m.text.indexOf('[방생성]') : -1;
-          if (idx !== -1) {
-            try {
-              const parsed = JSON.parse(m.text.slice(idx + '[방생성]'.length).trim());
-              if (parsed?.id && !mergedMap.has(parsed.id)) {
-                mergedMap.set(parsed.id, parsed);
-              }
-            } catch (_) {}
-          }
-        });
-      }
-    } catch (_) {}
-
-    if (activeFamilyIdRef.current !== familyId) return;
-    if (mergedMap.size > 0) {
-      const remoteList = Array.from(mergedMap.values());
-      setCustomRooms((prev) => {
-        const nextMap = new Map<string, any>();
-        remoteList.forEach((r) => nextMap.set(r.id, r));
-        prev.forEach((r) => {
-          if (r?.id && !nextMap.has(r.id)) nextMap.set(r.id, r);
-        });
-        const nextList = Array.from(nextMap.values());
-        AsyncStorage.setItem('FAMLINK_CUSTOM_ROOMS', JSON.stringify(nextList)).catch(() => {});
-        return nextList;
-      });
-    }
-  }, []);
-
   const fetchRealPetmongCharacters = useCallback(
     async (familyId: string, userId?: string) => {
       const resolvedUserId = userId ?? profileRef.current?.id ?? '';
@@ -500,11 +420,10 @@ export function useFamilyRealtimeSync({
       if (activeFamilyIdRef.current !== familyId) return;
       setAppLoading(false);
 
-      // 2단계: 무거운 데이터(채팅 200개, 커스텀 채팅방, 반려몽 Base64 이미지, 스몰톡 전체 목록, 포토북 1권 캐시)는 백그라운드에서 비동기 로드
+      // 2단계: 무거운 데이터(피드/메시지 200개, 반려몽 Base64 이미지, 스몰톡 전체 목록, 포토북 1권 캐시)는 백그라운드에서 비동기 로드
       Promise.all([
         fetchRealSmallTalk(familyId),
         fetchRealMessages(familyId),
-        fetchRealChatRooms(familyId),
         fetchRealPetmongCharacters(familyId, profileRef.current?.id),
         fetchRealPetVitals(familyId),
         preloadFamilyPhotobookData(familyId),
@@ -520,7 +439,6 @@ export function useFamilyRealtimeSync({
       fetchRealShoppingItems,
       fetchRealSmallTalk,
       fetchRealMessages,
-      fetchRealChatRooms,
       fetchRealPetmongCharacters,
       fetchRealPetVitals,
     ]
@@ -610,7 +528,6 @@ export function useFamilyRealtimeSync({
         onSmallTalkChange: () => fetchRealSmallTalk(familyId),
         onProfilesChange: () => fetchRealProfiles(familyId),
         onShoppingChange: () => fetchRealShoppingItems(familyId),
-        onChatRoomsChange: () => fetchRealChatRooms(familyId),
         onPetmongCharactersChange: (payload) => {
           const row = (payload.new || payload.old) as any;
           if (!row || !row.family_id || row.family_id === familyId) {
@@ -879,8 +796,6 @@ export function useFamilyRealtimeSync({
     setShoppingItems,
     pointHistory,
     setPointHistory,
-    customRooms,
-    setCustomRooms,
     petmongCharacters,
     setPetmongCharacters,
     isPetmongReady,
