@@ -45,6 +45,8 @@ export interface PhotoAlbumScreenProps {
   ) => void;
   petmongCharacters?: PetmongCharacter[];
   petCharacter?: PetmongCharacter | null;
+  pendingPhotobookPhoto?: { uri: string; token: number } | null;
+  onConsumePendingPhotobookPhoto?: () => void;
 }
 
 const DEFAULT_NAMES: Record<string, string> = {
@@ -73,6 +75,8 @@ function PhotoAlbumScreen({
   onSyncPointsBalance,
   petmongCharacters = [],
   petCharacter = null,
+  pendingPhotobookPhoto = null,
+  onConsumePendingPhotobookPhoto,
 }: PhotoAlbumScreenProps): React.ReactElement {
   const { width: windowWidth } = useWindowDimensions();
   const rawWindowWidth = windowWidth || Dimensions.get('window').width;
@@ -82,6 +86,12 @@ function PhotoAlbumScreen({
   // Navigation Tabs: 'photobook' (포토북 스튜디오) | 'smalltalk-archive' (스몰톡 아카이브)
   const [activeTab, setActiveTab] = useState<ArchiveTabType>('photobook');
   const [includedSmallTalkTopics, setIncludedSmallTalkTopics] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (pendingPhotobookPhoto?.uri) {
+      setActiveTab('photobook');
+    }
+  }, [pendingPhotobookPhoto?.token]);
 
   // SmallTalk Archive DB States
   const [dbResponses, setDbResponses] = useState<SmallTalkResponseRow[]>([]);
@@ -532,6 +542,8 @@ function PhotoAlbumScreen({
                 ? petmongCharacters[0]
                 : null)
             }
+            pendingPhotobookPhoto={pendingPhotobookPhoto}
+            onConsumePendingPhotobookPhoto={onConsumePendingPhotobookPhoto}
           />
         </View>
       ) : (

@@ -113,6 +113,8 @@ export interface PhotobookStudioScreenProps {
   ) => void;
   onSendOrderNotice?: (orderInfo: any) => Promise<void> | void;
   petCharacter?: PetmongCharacter | any | null;
+  pendingPhotobookPhoto?: { uri: string; token: number } | null;
+  onConsumePendingPhotobookPhoto?: () => void;
 }
 
 export default function PhotobookStudioScreen({
@@ -127,6 +129,8 @@ export default function PhotobookStudioScreen({
   onSyncPointsBalance,
   onSendOrderNotice,
   petCharacter,
+  pendingPhotobookPhoto = null,
+  onConsumePendingPhotobookPhoto,
 }: PhotobookStudioScreenProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const rawWindowWidth = windowWidth || Dimensions.get('window').width;
@@ -705,6 +709,76 @@ export default function PhotobookStudioScreen({
       `비어 있던 사진 페이지 ${filledNewCount}곳에 가족 사진을 채워드렸어요!\n마음에 들지 않는 페이지만 터치해 교체해 보세요.`
     );
   };
+
+  // [피드 → 포토북 바로 담기] 피드에서 넘겨받은 사진을 가장 먼저 비어 있는 슬롯에 채우거나 교체 모달 연결
+  const lastHandledFeedPhotoTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pendingPhotobookPhoto?.uri || !pendingPhotobookPhoto?.token) return;
+    if (lastHandledFeedPhotoTokenRef.current === pendingPhotobookPhoto.token) return;
+    lastHandledFeedPhotoTokenRef.current = pendingPhotobookPhoto.token;
+
+    if (isVolumeLocked) {
+      showLockedAlert();
+      onConsumePendingPhotobookPhoto?.();
+      return;
+    }
+
+    const incomingUri = pendingPhotobookPhoto.uri;
+
+    if (!coverPhoto) {
+      setCoverPhoto(incomingUri);
+      broadcastPhotobookChange({ coverPhoto: incomingUri });
+      setStudioViewMode('layout');
+      handleGoToPage(0);
+      Alert.alert(
+        '포토북 표지에 담았어요 ✨',
+        '가족 피드 사진이 비어 있던 표지에 바로 들어갔어요.'
+      );
+      onConsumePendingPhotobookPhoto?.();
+      return;
+    }
+
+    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+      const existingArr = [...(spreadPhotos[sIdx] || getSpreadPhotos(sIdx))];
+      if (!existingArr[2]) {
+        existingArr[2] = incomingUri;
+        const nextSpreadPhotos = { ...spreadPhotos, [sIdx]: existingArr };
+        const targetPage = SPREAD_DEFINITIONS[sIdx].rightPage;
+        setSpreadPhotos(nextSpreadPhotos);
+        broadcastPhotobookChange({ spreadPhotos: nextSpreadPhotos });
+        setStudioViewMode('layout');
+        handleGoToPage(targetPage);
+        Alert.alert(
+          `포토북 P.${targetPage}에 담았어요 ✨`,
+          `가족 피드 사진이 비어 있던 P.${targetPage} 페이지에 바로 들어갔어요.`
+        );
+        onConsumePendingPhotobookPhoto?.();
+        return;
+      }
+    }
+
+    // 8개 사진 슬롯이 모두 채워진 경우 → 안내 알림 후 사진 선택 모달 연결
+    setStudioViewMode('layout');
+    setActivePhotoSlotIndex(0);
+    setPhotoPickerVisible(true);
+    Alert.alert(
+      '모든 사진 칸이 채워져 있어요',
+      '현재 8개 사진 페이지가 모두 채워져 있어요. 교체할 페이지를 선택하거나 사진 목록에서 바꿔 담아보세요!'
+    );
+    onConsumePendingPhotobookPhoto?.();
+  }, [
+    pendingPhotobookPhoto,
+    isVolumeLocked,
+    coverPhoto,
+    spreadPhotos,
+    getSpreadPhotos,
+    setCoverPhoto,
+    setSpreadPhotos,
+    broadcastPhotobookChange,
+    handleGoToPage,
+    showLockedAlert,
+    onConsumePendingPhotobookPhoto,
+  ]);
 
   // 활성 가족 멤버 목록
   const activeFamilyList = useMemo(() => {

@@ -20,7 +20,7 @@ import {
   Send,
 } from 'lucide-react-native';
 import { colors } from '../../theme';
-import { WeeklyColorChallengeInfo } from './colorChallengeConstants';
+import { WeeklyColorChallengeInfo, FeedPostItem } from './colorChallengeConstants';
 import styles from './FeedStyles';
 
 export interface FeedComposerSubmitPayload {
@@ -33,17 +33,22 @@ export interface FeedComposerModalProps {
   visible: boolean;
   challenge: WeeklyColorChallengeInfo;
   initialColorChallenge?: boolean;
+  editingPost?: FeedPostItem | null;
   onClose: () => void;
   onSubmit: (payload: FeedComposerSubmitPayload) => Promise<void> | void;
+  onSubmitEdit?: (post: FeedPostItem, nextBodyText: string) => Promise<void> | void;
 }
 
 export default function FeedComposerModal({
   visible,
   challenge,
   initialColorChallenge = false,
+  editingPost = null,
   onClose,
   onSubmit,
+  onSubmitEdit,
 }: FeedComposerModalProps): React.ReactElement {
+  const isEditMode = Boolean(editingPost);
   const [caption, setCaption] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isColorChallenge, setIsColorChallenge] = useState(initialColorChallenge);
@@ -51,13 +56,21 @@ export default function FeedComposerModal({
 
   useEffect(() => {
     if (visible) {
-      setIsColorChallenge(initialColorChallenge);
+      if (editingPost) {
+        setCaption(editingPost.bodyText || '');
+        setPhotoUri(editingPost.image || null);
+        setIsColorChallenge(Boolean(editingPost.colorMission));
+      } else {
+        setCaption('');
+        setPhotoUri(null);
+        setIsColorChallenge(initialColorChallenge);
+      }
     } else {
       setCaption('');
       setPhotoUri(null);
       setIsSubmitting(false);
     }
-  }, [visible, initialColorChallenge]);
+  }, [visible, initialColorChallenge, editingPost]);
 
   const handlePickFromGallery = useCallback(async () => {
     try {
@@ -128,12 +141,27 @@ export default function FeedComposerModal({
     }
   }, []);
 
-  const requiresPhotoForChallenge = isColorChallenge && !photoUri;
-  const canSubmit =
-    (isColorChallenge ? Boolean(photoUri) : Boolean(caption.trim() || photoUri)) &&
-    !isSubmitting;
+  const requiresPhotoForChallenge = !isEditMode && isColorChallenge && !photoUri;
+  const canSubmit = isEditMode
+    ? Boolean(
+        !isSubmitting &&
+          (editingPost?.image ? true : caption.trim().length > 0)
+      )
+    : (isColorChallenge ? Boolean(photoUri) : Boolean(caption.trim() || photoUri)) &&
+      !isSubmitting;
 
   const handlePressSubmit = useCallback(async () => {
+    if (isEditMode && editingPost) {
+      if (!canSubmit) return;
+      setIsSubmitting(true);
+      try {
+        await onSubmitEdit?.(editingPost, caption.trim());
+        onClose();
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     if (isColorChallenge && !photoUri) {
       Alert.alert(
         '사진을 첨부해 주세요',
@@ -153,9 +181,20 @@ export default function FeedComposerModal({
     } finally {
       setIsSubmitting(false);
     }
-  }, [canSubmit, caption, photoUri, isColorChallenge, onSubmit, onClose]);
+  }, [
+    isEditMode,
+    editingPost,
+    canSubmit,
+    caption,
+    photoUri,
+    isColorChallenge,
+    onSubmit,
+    onSubmitEdit,
+    onClose,
+  ]);
 
   const { color } = challenge;
+  const editColorSpec = editingPost?.colorMission?.colorSpec || null;
 
   return (
     <Modal
@@ -170,7 +209,9 @@ export default function FeedComposerModal({
       >
         <View style={styles.composerSheet}>
           <View style={styles.composerHeader}>
-            <Text style={styles.composerTitle}>가족 피드 기록 올리기</Text>
+            <Text style={styles.composerTitle}>
+              {isEditMode ? '피드 기록 수정하기' : '가족 피드 기록 올리기'}
+            </Text>
             <TouchableOpacity
               style={styles.composerCloseBtn}
               onPress={onClose}
@@ -186,37 +227,69 @@ export default function FeedComposerModal({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* 사진 선택 (갤러리 / 카메라) */}
-            <View style={styles.photoPickerRow}>
-              <TouchableOpacity
-                style={styles.photoPickerBtn}
-                onPress={handlePickFromGallery}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="갤러리에서 사진 선택"
-              >
-                <ImageIcon size={17} color={colors.primaryText} />
-                <Text style={styles.photoPickerBtnText}>갤러리 사진</Text>
-              </TouchableOpacity>
+            {/* 사진 선택 (신규 작성 모드에서만 노출) */}
+            {!isEditMode && (
+              <View style={styles.photoPickerRow}>
+                <TouchableOpacity
+                  style={styles.photoPickerBtn}
+                  onPress={handlePickFromGallery}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="갤러리에서 사진 선택"
+                >
+                  <ImageIcon size={17} color={colors.primaryText} />
+                  <Text style={styles.photoPickerBtnText}>갤러리 사진</Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.photoPickerBtn}
-                onPress={handleTakePhoto}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel="카메라로 사진 촬영"
+                <TouchableOpacity
+                  style={styles.photoPickerBtn}
+                  onPress={handleTakePhoto}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="카메라로 사진 촬영"
+                >
+                  <Camera size={17} color={colors.primaryText} />
+                  <Text style={styles.photoPickerBtnText}>카메라 촬영</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* 수정 모드 컬러 챌린지 보존 안내 */}
+            {isEditMode && editColorSpec && (
+              <View
+                style={[
+                  styles.composerEditBadgeRow,
+                  {
+                    backgroundColor: editColorSpec.softBg,
+                    borderColor: editColorSpec.borderHex,
+                  },
+                ]}
               >
-                <Camera size={17} color={colors.primaryText} />
-                <Text style={styles.photoPickerBtnText}>카메라 촬영</Text>
-              </TouchableOpacity>
-            </View>
+                <View
+                  style={[
+                    styles.postColorDot,
+                    { backgroundColor: editColorSpec.hex },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.composerEditHintText,
+                    { color: editColorSpec.accentTextHex },
+                  ]}
+                >
+                  {editColorSpec.name} 컬러 챌린지 태그와 기존 공감은 그대로 유지돼요
+                </Text>
+              </View>
+            )}
 
             {/* 선택된 사진 미리보기 */}
             {photoUri ? (
               <View
                 style={[
                   styles.composerPreviewWrap,
-                  isColorChallenge && { borderColor: color.hex },
+                  (isEditMode ? Boolean(editColorSpec) : isColorChallenge) && {
+                    borderColor: editColorSpec ? editColorSpec.hex : color.hex,
+                  },
                 ]}
               >
                 <Image
@@ -224,15 +297,17 @@ export default function FeedComposerModal({
                   style={styles.composerPreviewImg}
                   resizeMode="cover"
                 />
-                <TouchableOpacity
-                  style={styles.composerRemovePhotoBtn}
-                  onPress={() => setPhotoUri(null)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="선택한 사진 제거"
-                >
-                  <X size={16} color={colors.text.inverse} />
-                </TouchableOpacity>
+                {!isEditMode && (
+                  <TouchableOpacity
+                    style={styles.composerRemovePhotoBtn}
+                    onPress={() => setPhotoUri(null)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="선택한 사진 제거"
+                  >
+                    <X size={16} color={colors.text.inverse} />
+                  </TouchableOpacity>
+                )}
               </View>
             ) : null}
 
@@ -242,66 +317,70 @@ export default function FeedComposerModal({
               value={caption}
               onChangeText={setCaption}
               placeholder={
-                isColorChallenge
-                  ? `${color.name} 순간을 가족에게 한 줄로 소개해 보세요`
-                  : '가족과 나누고 싶은 오늘의 한 줄 기록을 적어보세요'
+                isEditMode
+                  ? '수정할 내용을 입력해 주세요'
+                  : isColorChallenge
+                    ? `${color.name} 순간을 가족에게 한 줄로 소개해 보세요`
+                    : '가족과 나누고 싶은 오늘의 한 줄 기록을 적어보세요'
               }
               placeholderTextColor={colors.text.subtle}
               multiline={true}
               maxLength={400}
             />
 
-            {/* 이번 주 컬러 챌린지 토글 */}
-            <TouchableOpacity
-              style={[
-                styles.challengeToggleCard,
-                {
-                  backgroundColor: isColorChallenge ? color.softBg : colors.background,
-                  borderColor: isColorChallenge ? color.hex : colors.borderDark,
-                },
-              ]}
-              onPress={() => setIsColorChallenge((prev) => !prev)}
-              activeOpacity={0.85}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: isColorChallenge }}
-              accessibilityLabel="이번 주 컬러 챌린지로 올리기"
-            >
-              <View style={styles.challengeToggleLeft}>
-                <View
-                  style={[
-                    styles.colorSwatchLarge,
-                    { backgroundColor: color.hex },
-                  ]}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      styles.challengeToggleTitle,
-                      isColorChallenge && { color: color.accentTextHex },
-                    ]}
-                  >
-                    이번 주 컬러 챌린지로 올리기
-                  </Text>
-                  <Text style={styles.challengeToggleSub}>
-                    {color.name} ({color.shortTag}) · 사진 필수 (2×2 콜라주·도감 반영)
-                  </Text>
-                </View>
-              </View>
-
-              <View
+            {/* 이번 주 컬러 챌린지 토글 (신규 작성 모드에서만 노출) */}
+            {!isEditMode && (
+              <TouchableOpacity
                 style={[
-                  styles.togglePill,
+                  styles.challengeToggleCard,
                   {
-                    backgroundColor: isColorChallenge
-                      ? color.hex
-                      : colors.text.light,
-                    alignItems: isColorChallenge ? 'flex-end' : 'flex-start',
+                    backgroundColor: isColorChallenge ? color.softBg : colors.background,
+                    borderColor: isColorChallenge ? color.hex : colors.borderDark,
                   },
                 ]}
+                onPress={() => setIsColorChallenge((prev) => !prev)}
+                activeOpacity={0.85}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isColorChallenge }}
+                accessibilityLabel="이번 주 컬러 챌린지로 올리기"
               >
-                <View style={styles.toggleKnob} />
-              </View>
-            </TouchableOpacity>
+                <View style={styles.challengeToggleLeft}>
+                  <View
+                    style={[
+                      styles.colorSwatchLarge,
+                      { backgroundColor: color.hex },
+                    ]}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.challengeToggleTitle,
+                        isColorChallenge && { color: color.accentTextHex },
+                      ]}
+                    >
+                      이번 주 컬러 챌린지로 올리기
+                    </Text>
+                    <Text style={styles.challengeToggleSub}>
+                      {color.name} ({color.shortTag}) · 사진 필수 (2×2 콜라주·도감 반영)
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.togglePill,
+                    {
+                      backgroundColor: isColorChallenge
+                        ? color.hex
+                        : colors.text.light,
+                      alignItems: isColorChallenge ? 'flex-end' : 'flex-start',
+                    },
+                  ]}
+                >
+                  <View style={styles.toggleKnob} />
+                </View>
+              </TouchableOpacity>
+            )}
 
             {/* 컬러 챌린지 사진 필수 안내 */}
             {requiresPhotoForChallenge && (
@@ -313,7 +392,7 @@ export default function FeedComposerModal({
               </View>
             )}
 
-            {/* 등록 버튼 */}
+            {/* 등록 / 수정 완료 버튼 */}
             <TouchableOpacity
               style={[
                 styles.composerSubmitBtn,
@@ -323,9 +402,9 @@ export default function FeedComposerModal({
               disabled={!canSubmit}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel="피드에 기록 올리기"
+              accessibilityLabel={isEditMode ? '피드 기록 수정 완료' : '피드에 기록 올리기'}
             >
-              {isColorChallenge ? (
+              {!isEditMode && isColorChallenge ? (
                 <Sparkles
                   size={16}
                   color={canSubmit ? colors.text.inverse : colors.text.secondary}
@@ -343,10 +422,14 @@ export default function FeedComposerModal({
                 ]}
               >
                 {isSubmitting
-                  ? '올리는 중...'
-                  : isColorChallenge
-                    ? `${color.name} 챌린지 올리기`
-                    : '피드에 올리기'}
+                  ? isEditMode
+                    ? '저장 중...'
+                    : '올리는 중...'
+                  : isEditMode
+                    ? '수정 완료'
+                    : isColorChallenge
+                      ? `${color.name} 챌린지 올리기`
+                      : '피드에 올리기'}
               </Text>
             </TouchableOpacity>
           </ScrollView>

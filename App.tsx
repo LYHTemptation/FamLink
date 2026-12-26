@@ -54,6 +54,20 @@ export default function App() {
   const [visitedScreens, setVisitedScreens] = useState<Set<string>>(
     () => new Set(['home', 'chat', 'interior'])
   );
+  const [pendingPhotobookPhoto, setPendingPhotobookPhoto] = useState<{
+    uri: string;
+    token: number;
+  } | null>(null);
+
+  const handleAddFeedPhotoToPhotobook = useCallback((photoUri: string) => {
+    if (!photoUri) return;
+    setPendingPhotobookPhoto({ uri: photoUri, token: Date.now() });
+    setCurrentScreen('album');
+  }, []);
+
+  const handleConsumePendingPhotobookPhoto = useCallback(() => {
+    setPendingPhotobookPhoto(null);
+  }, []);
   const [userModalVisible, setUserModalVisible] = useState<boolean>(false);
   const [celebrationVisible, setCelebrationVisible] = useState<boolean>(false);
 
@@ -276,8 +290,10 @@ export default function App() {
                       memberCount={sync.familyMembersList.length}
                       familyMembers={sync.familyMembersList}
                       onUpdateMessageVote={actions.handleUpdateMessageVote}
+                      onEditMessage={actions.handleEditMessage}
                       onToggleMessageReaction={actions.handleToggleMessageReaction}
                       onDeleteMessage={actions.handleDeleteMessage}
+                      onAddToPhotobook={handleAddFeedPhotoToPhotobook}
                       onAwardPoints={actions.handleAwardFamilyPoints}
                       onSyncPointsBalance={actions.handleSyncAtomicPointBalance}
                     />
@@ -381,6 +397,8 @@ export default function App() {
                       onDeductPoints={actions.handleDeductPoints}
                       onSyncPointsBalance={actions.handleSyncAtomicPointBalance}
                       petmongCharacters={sync.petmongCharacters}
+                      pendingPhotobookPhoto={pendingPhotobookPhoto}
+                      onConsumePendingPhotobookPhoto={handleConsumePendingPhotobookPhoto}
                     />
                   </View>
                 )}

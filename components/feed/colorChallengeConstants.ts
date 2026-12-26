@@ -81,6 +81,7 @@ export interface FeedPostItem {
   senderName?: string | null;
   createdAt?: string;
   timestamp?: string;
+  isEdited?: boolean;
   isSending?: boolean;
   rawMessage: any;
 }

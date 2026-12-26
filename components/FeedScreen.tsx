@@ -55,6 +55,8 @@ import {
   filterFeedPosts,
   serializeColorMissionText,
   serializeFeedCommentText,
+  serializeEditedFeedPostText,
+  shouldCollapseChallengeBannerByDefault,
 } from './feed/feedTimelineHelpers';
 import ColorChallengeBanner from './feed/ColorChallengeBanner';
 import ColorArchiveModal from './feed/ColorArchiveModal';
@@ -75,6 +77,11 @@ export interface FeedScreenProps {
   memberCount?: number;
   familyMembers?: FamilyMember[];
   onUpdateMessageVote?: (msgId: any, voteData: any) => void;
+  onEditMessage?: (
+    msgId: any,
+    nextText: string,
+    previousText?: string
+  ) => Promise<boolean> | void;
   onToggleMessageReaction?: (
     msgId: any,
     emoji: string,
@@ -83,6 +90,7 @@ export interface FeedScreenProps {
     previousText?: string
   ) => Promise<void> | void;
   onDeleteMessage?: (msgId: any, deleteType?: any) => void;
+  onAddToPhotobook?: (photoUri: string) => void;
   onAwardPoints?: (amount: number, reason?: string) => Promise<boolean> | void;
   onSyncPointsBalance?: (
     newBalance: number,
@@ -117,8 +125,10 @@ export default function FeedScreen({
   memberCount = 0,
   familyMembers = [],
   onUpdateMessageVote,
+  onEditMessage,
   onToggleMessageReaction,
   onDeleteMessage,
+  onAddToPhotobook,
   onAwardPoints,
   onSyncPointsBalance,
 }: FeedScreenProps): React.ReactElement {
@@ -126,6 +136,7 @@ export default function FeedScreen({
   const [activeFilter, setActiveFilter] = useState<FeedFilterType>('all');
   const [composerVisible, setComposerVisible] = useState(false);
   const [composerInitialChallenge, setComposerInitialChallenge] = useState(false);
+  const [editingPost, setEditingPost] = useState<FeedPostItem | null>(null);
   const [archiveVisible, setArchiveVisible] = useState(false);
   const [viewerImage, setViewerImage] = useState<ViewerImageState | null>(null);
   const [weekRefreshTick, setWeekRefreshTick] = useState(0);
@@ -472,6 +483,34 @@ export default function FeedScreen({
     [onDeleteMessage]
   );
 
+  const handleOpenEditModal = useCallback((post: FeedPostItem) => {
+    if (!post.id || post.isSending || post.id.startsWith('temp-')) return;
+    setEditingPost(post);
+    setComposerInitialChallenge(Boolean(post.colorMission));
+    setComposerVisible(true);
+  }, []);
+
+  const handleSubmitEdit = useCallback(
+    async (post: FeedPostItem, nextBodyText: string) => {
+      if (!post.id || post.isSending || post.id.startsWith('temp-')) return;
+      const nextRaw = serializeEditedFeedPostText(post.rawText, nextBodyText);
+      if (onEditMessage) {
+        await onEditMessage(post.id, nextRaw, post.rawText);
+      } else if (onUpdateMessageVote) {
+        onUpdateMessageVote(post.id, nextRaw);
+      }
+    },
+    [onEditMessage, onUpdateMessageVote]
+  );
+
+  const handleAddToPhotobook = useCallback(
+    (post: FeedPostItem) => {
+      if (!post.image || !onAddToPhotobook) return;
+      onAddToPhotobook(post.image);
+    },
+    [onAddToPhotobook]
+  );
+
   const handlePressPhoto = useCallback(
     (post: FeedPostItem, senderInfo: ResolvedSenderInfo) => {
       if (!post.image) return;
@@ -543,7 +582,9 @@ export default function FeedScreen({
           resolveCommentSender={resolveCommentSender}
           onToggleHeart={handleToggleHeart}
           onSubmitComment={handleSubmitComment}
+          onEditPost={handleOpenEditModal}
           onDeletePost={handleDeletePost}
+          onAddToPhotobook={onAddToPhotobook ? handleAddToPhotobook : undefined}
           onPressPhoto={handlePressPhoto}
         />
       );
@@ -556,9 +597,22 @@ export default function FeedScreen({
       resolveCommentSender,
       handleToggleHeart,
       handleSubmitComment,
+      handleOpenEditModal,
       handleDeletePost,
+      onAddToPhotobook,
+      handleAddToPhotobook,
       handlePressPhoto,
     ]
+  );
+
+  const isBannerCollapsedByDefault = useMemo(
+    () =>
+      shouldCollapseChallengeBannerByDefault(weeklyChallengeStats, [
+        currentUserProfile?.id,
+        currentUserProfile?.role,
+        typeof currentUser === 'string' ? currentUser : null,
+      ]),
+    [weeklyChallengeStats, currentUserProfile?.id, currentUserProfile?.role, currentUser]
   );
 
   const renderListHeader = useCallback(
@@ -567,7 +621,11 @@ export default function FeedScreen({
         challenge={weeklyChallenge}
         stats={weeklyChallengeStats}
         homeMode={homeMode}
-        onPressJoinChallenge={() => handleOpenComposer(true)}
+        defaultCollapsed={isBannerCollapsedByDefault}
+        onPressJoinChallenge={() => {
+          setEditingPost(null);
+          handleOpenComposer(true);
+        }}
         onPressCollagePhoto={handlePressCollagePhoto}
       />
     ),
@@ -575,6 +633,7 @@ export default function FeedScreen({
       weeklyChallenge,
       weeklyChallengeStats,
       homeMode,
+      isBannerCollapsedByDefault,
       handleOpenComposer,
       handlePressCollagePhoto,
     ]
@@ -622,9 +681,26 @@ export default function FeedScreen({
             ? `${weeklyChallenge.color.hint}`
             : '오늘의 소소한 사진과 한 줄 기록이 모여 가족 포토북과 반려몽 온기가 자라나요.'}
         </Text>
+        <TouchableOpacity
+          style={styles.emptyCtaBtn}
+          onPress={() => {
+            setEditingPost(null);
+            handleOpenComposer(isWeeklyFilter);
+          }}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isWeeklyFilter ? '이번 주 컬러 참여하기' : '첫 사진·기록 올리기'
+          }
+        >
+          <Plus size={16} color={colors.text.inverse} />
+          <Text style={[styles.emptyCtaBtnText, { fontSize: fs(14) }]}>
+            {isWeeklyFilter ? '이번 주 컬러 참여하기' : '첫 사진·기록 올리기'}
+          </Text>
+        </TouchableOpacity>
       </View>
     );
-  }, [isLoading, posts.length, activeFilter, weeklyChallenge, fs]);
+  }, [isLoading, posts.length, activeFilter, weeklyChallenge, fs, handleOpenComposer]);
 
   return (
     <View style={styles.screenContainer}>
@@ -712,7 +788,10 @@ export default function FeedScreen({
       {/* 우하단 플로팅 '+ 기록 올리기' 버튼 */}
       <TouchableOpacity
         style={styles.fabButton}
-        onPress={() => handleOpenComposer(false)}
+        onPress={() => {
+          setEditingPost(null);
+          handleOpenComposer(false);
+        }}
         activeOpacity={0.88}
         accessibilityRole="button"
         accessibilityLabel="새 피드 기록 올리기"
@@ -721,13 +800,18 @@ export default function FeedScreen({
         <Text style={[styles.fabButtonText, { fontSize: fs(14) }]}>기록 올리기</Text>
       </TouchableOpacity>
 
-      {/* 기록 작성 모달 */}
+      {/* 기록 작성 / 수정 모달 */}
       <FeedComposerModal
         visible={composerVisible}
         challenge={weeklyChallenge}
         initialColorChallenge={composerInitialChallenge}
-        onClose={() => setComposerVisible(false)}
+        editingPost={editingPost}
+        onClose={() => {
+          setComposerVisible(false);
+          setEditingPost(null);
+        }}
         onSubmit={handleSubmitPost}
+        onSubmitEdit={handleSubmitEdit}
       />
 
       {/* 12색 컬러 도감 & 주차별 컬러 엽서 아카이브 모달 */}
@@ -738,6 +822,7 @@ export default function FeedScreen({
         onClose={() => setArchiveVisible(false)}
         onPressStartChallenge={() => {
           setArchiveVisible(false);
+          setEditingPost(null);
           handleOpenComposer(true);
         }}
       />

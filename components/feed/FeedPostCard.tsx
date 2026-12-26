@@ -7,7 +7,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import { Heart, MessageCircle, Trash2, Send } from 'lucide-react-native';
+import { Heart, MessageCircle, Trash2, Send, Pencil, BookOpen } from 'lucide-react-native';
 import UserAvatar from '../UserAvatar';
 import { colors } from '../../theme';
 import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
@@ -30,7 +30,9 @@ export interface FeedPostCardProps {
   resolveCommentSender: (comment: FeedCommentItem) => ResolvedSenderInfo;
   onToggleHeart: (post: FeedPostItem) => void;
   onSubmitComment: (postId: string, commentText: string) => void;
+  onEditPost?: (post: FeedPostItem) => void;
   onDeletePost: (post: FeedPostItem) => void;
+  onAddToPhotobook?: (post: FeedPostItem) => void;
   onPressPhoto?: (post: FeedPostItem, senderInfo: ResolvedSenderInfo) => void;
 }
 
@@ -43,7 +45,9 @@ function FeedPostCard({
   resolveCommentSender,
   onToggleHeart,
   onSubmitComment,
+  onEditPost,
   onDeletePost,
+  onAddToPhotobook,
   onPressPhoto,
 }: FeedPostCardProps): React.ReactElement {
   const [commentInputOpen, setCommentInputOpen] = useState(false);
@@ -131,21 +135,38 @@ function FeedPostCard({
               )}
             </View>
             <Text style={[styles.postTimeText, { fontSize: fs(12) }]}>
-              {post.isSending ? '올리는 중...' : formattedTime}
+              {post.isSending
+                ? '올리는 중...'
+                : post.isEdited
+                  ? `${formattedTime} · 수정됨`
+                  : formattedTime}
             </Text>
           </View>
         </View>
 
         {isMine && !isSyncing && (
-          <TouchableOpacity
-            style={styles.deleteIconBtn}
-            onPress={handleConfirmDelete}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="내 피드 기록 삭제"
-          >
-            <Trash2 size={15} color={colors.text.secondary} />
-          </TouchableOpacity>
+          <View style={styles.postOwnerActionsRow}>
+            {onEditPost && (
+              <TouchableOpacity
+                style={styles.editIconBtn}
+                onPress={() => onEditPost(post)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="내 피드 기록 수정"
+              >
+                <Pencil size={14} color={colors.text.secondary} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.deleteIconBtn}
+              onPress={handleConfirmDelete}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="내 피드 기록 삭제"
+            >
+              <Trash2 size={15} color={colors.text.secondary} />
+            </TouchableOpacity>
+          </View>
         )}
       </View>
 
@@ -226,6 +247,32 @@ function FeedPostCard({
               댓글 {commentCount > 0 ? commentCount : ''}
             </Text>
           </TouchableOpacity>
+
+          {post.image && onAddToPhotobook && (
+            <TouchableOpacity
+              style={[
+                styles.actionPillBtn,
+                styles.actionPillBtnPhotobook,
+                isSyncing && { opacity: 0.5 },
+              ]}
+              onPress={() => !isSyncing && onAddToPhotobook(post)}
+              disabled={isSyncing}
+              activeOpacity={0.78}
+              accessibilityRole="button"
+              accessibilityLabel="이 사진을 포토북에 담기"
+            >
+              <BookOpen size={14} color={colors.primaryText} />
+              <Text
+                style={[
+                  styles.actionPillText,
+                  styles.actionPillTextPhotobook,
+                  { fontSize: fs(12.5) },
+                ]}
+              >
+                포토북에 담기
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {heartSummaryLabel ? (

@@ -1415,6 +1415,118 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.divider,
   },
+  // ── 컴팩트 1줄 컬러 챌린지 배너 & 접기/펼치기 ──
+  bannerTopRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bannerCompactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  bannerCompactLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minWidth: 0,
+  },
+  bannerCompactTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  bannerCompactTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  bannerCompactTitle: {
+    fontWeight: '800',
+  },
+  bannerCompactMeta: {
+    color: colors.text.secondary,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  bannerToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderDark,
+    flexShrink: 0,
+  },
+  bannerToggleBtnText: {
+    color: colors.text.secondary,
+    fontWeight: '700',
+  },
+  // ── 빈 화면 원터치 CTA 버튼 ──
+  emptyCtaBtn: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: colors.primaryCta,
+  },
+  emptyCtaBtnText: {
+    color: colors.text.inverse,
+    fontWeight: '800',
+  },
+  // ── 본인 게시글 수정/삭제 액션 & 포토북 담기 ──
+  postOwnerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editIconBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionPillBtnPhotobook: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primaryBorder,
+  },
+  actionPillTextPhotobook: {
+    color: colors.primaryText,
+    fontWeight: '700',
+  },
+  composerEditBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  composerEditHintText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
 });
 
 export default styles;

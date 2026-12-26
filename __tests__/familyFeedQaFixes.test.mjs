@@ -33,6 +33,8 @@ const {
   buildFeedTimeline,
   buildWeeklyColorArchive,
   filterFeedPosts,
+  serializeEditedFeedPostText,
+  shouldCollapseChallengeBannerByDefault,
 } = await import('../components/feed/feedTimelineHelpers.ts');
 
 const __filename = fileURLToPath(import.meta.url);
@@ -477,4 +479,68 @@ test('Review hardening: SQL point cap & ISO week guard, single-line REACT regex,
   });
   assert.equal(wsArchive.collectedCount, 0);
   assert.equal(wsArchive.entries.length, 0);
+});
+
+test('Feed UX improvements: serializeEditedFeedPostText preserves color prefix & reactions with [[EDITED]], and shouldCollapseChallengeBannerByDefault works accurately', () => {
+  // 1. Color mission + existing reactions preserved, body replaced, [[EDITED]] attached
+  const rawMissionWithReact =
+    '[COLOR_MISSION:2026-W16:sunshine_yellow] 원래 본문 오타\n[[REACT:{"❤️":["엄마","아빠"]}]]';
+  const editedMission = serializeEditedFeedPostText(rawMissionWithReact, '수정된 예쁜 본문');
+  const parsedEdited = parseFeedMessage(editedMission);
+  assert.equal(parsedEdited.colorMission?.weekKey, '2026-W16');
+  assert.equal(parsedEdited.colorMission?.colorId, 'sunshine_yellow');
+  assert.equal(parsedEdited.bodyText, '수정된 예쁜 본문');
+  assert.deepEqual(parsedEdited.hearts, ['엄마', '아빠']);
+  assert.equal(parsedEdited.isEdited, true);
+
+  // 2. Re-editing an already-edited post does NOT duplicate [[EDITED]]
+  const editedTwice = serializeEditedFeedPostText(editedMission, '두 번째 수정 본문');
+  assert.equal((editedTwice.match(/\[\[EDITED\]\]/g) || []).length, 1);
+  const parsedTwice = parseFeedMessage(editedTwice);
+  assert.equal(parsedTwice.bodyText, '두 번째 수정 본문');
+  assert.deepEqual(parsedTwice.hearts, ['엄마', '아빠']);
+  assert.equal(parsedTwice.isEdited, true);
+
+  // 3. Plain post without reactions
+  const plainEdited = serializeEditedFeedPostText('원본 텍스트', '고친 텍스트');
+  const parsedPlain = parseFeedMessage(plainEdited);
+  assert.equal(parsedPlain.colorMission, null);
+  assert.equal(parsedPlain.bodyText, '고친 텍스트');
+  assert.deepEqual(parsedPlain.hearts, []);
+  assert.equal(parsedPlain.isEdited, true);
+
+  // 4. Banner default collapse logic
+  const partialStats = {
+    weekKey: '2026-W16',
+    participantKeys: ['uuid-mom-1'],
+    participantCount: 1,
+    totalMembers: 3,
+    isAllParticipated: false,
+    missionPostsCount: 1,
+    collagePhotos: [],
+  };
+  assert.equal(shouldCollapseChallengeBannerByDefault(partialStats, ['uuid-mom-1']), true);
+  assert.equal(shouldCollapseChallengeBannerByDefault(partialStats, ['UUID-MOM-1']), true);
+  assert.equal(shouldCollapseChallengeBannerByDefault(partialStats, ['uuid-dad-2']), false);
+  assert.equal(
+    shouldCollapseChallengeBannerByDefault({ ...partialStats, isAllParticipated: true }, ['uuid-dad-2']),
+    true
+  );
+  assert.equal(shouldCollapseChallengeBannerByDefault(null, ['uuid-mom-1']), false);
+
+  // 5. Static wiring checks for all 4 improvements
+  const postCardSrc = readSrc('components/feed/FeedPostCard.tsx');
+  const bannerSrc = readSrc('components/feed/ColorChallengeBanner.tsx');
+  const feedSrc = readSrc('components/FeedScreen.tsx');
+  const studioSrc = readSrc('components/PhotobookStudioScreen.tsx');
+  const actionsSrc = readSrc('hooks/useFamilyActions.ts');
+
+  assert.ok(postCardSrc.includes('포토북에 담기'));
+  assert.ok(postCardSrc.includes('수정됨'));
+  assert.ok(bannerSrc.includes('defaultCollapsed'));
+  assert.ok(bannerSrc.includes('펼치기'));
+  assert.ok(feedSrc.includes('emptyCtaBtn'));
+  assert.ok(feedSrc.includes('serializeEditedFeedPostText'));
+  assert.ok(studioSrc.includes('pendingPhotobookPhoto'));
+  assert.ok(actionsSrc.includes('handleEditMessage'));
 });

@@ -483,6 +483,7 @@ export function buildFeedTimeline(
         senderName: msg.senderName,
         createdAt: msg.created_at || msg.rawDate,
         timestamp: msg.timestamp,
+        isEdited: Boolean(parsed.isEdited),
         isSending: Boolean(msg.isSending),
         rawMessage: msg,
       },
@@ -819,4 +820,71 @@ export function filterFeedPosts(
           hasValidPhotoUri(p.image)
       )
   );
+}
+
+/**
+ * 본인 게시글 본문 수정 직렬화 순수 함수
+ * - 기존 [COLOR_MISSION:YYYY-Www:colorId] 프리픽스 100% 보존
+ * - 기존 [[REACT:{...}]] 하트 리액션 메타데이터 100% 보존
+ * - 본문만 새 텍스트로 교체하고 [[EDITED]] 태그를 안전하게 부여
+ */
+export function serializeEditedFeedPostText(
+  originalRawText: string | null | undefined,
+  newBodyText: string
+): string {
+  const { cleanText, reactions } = extractFeedReactions(originalRawText);
+  const existingMission = parseColorMissionText(cleanText);
+  const trimmedBody = typeof newBodyText === 'string' ? newBodyText.trim() : '';
+
+  const nextCore = existingMission
+    ? serializeColorMissionText(
+        existingMission.weekKey,
+        existingMission.colorId,
+        trimmedBody
+      )
+    : trimmedBody;
+
+  const withEdited = nextCore ? `${nextCore}\n[[EDITED]]` : '[[EDITED]]';
+
+  const activeReactions: Record<string, string[]> = {};
+  for (const key of Object.keys(reactions)) {
+    if (Array.isArray(reactions[key]) && reactions[key].length > 0) {
+      activeReactions[key] = reactions[key];
+    }
+  }
+
+  if (Object.keys(activeReactions).length === 0) {
+    return withEdited;
+  }
+
+  return `${withEdited}\n[[REACT:${JSON.stringify(activeReactions)}]]`;
+}
+
+/**
+ * 주간 컬러 챌린지 배너 기본 접힘(슬림 1줄 요약) 여부 판정 순수 함수
+ * - 가족 전원 참여 완료 상태이거나, 현재 사용자가 이번 주 챌린지에 이미 참여했다면 true
+ * - 미참여 상태이면 전체 배너를 펼쳐 참여를 유도(false)
+ */
+export function shouldCollapseChallengeBannerByDefault(
+  stats: WeeklyChallengeStats | null | undefined,
+  myParticipantKeys: readonly (string | null | undefined)[] = []
+): boolean {
+  if (!stats) return false;
+  if (stats.isAllParticipated) return true;
+
+  const normalizedMyKeys = new Set(
+    myParticipantKeys
+      .map((k) => (typeof k === 'string' ? k.trim().toLowerCase() : ''))
+      .filter((k) => k.length > 0)
+  );
+  if (normalizedMyKeys.size === 0) return false;
+
+  const participantKeys = Array.isArray(stats.participantKeys)
+    ? stats.participantKeys
+    : [];
+
+  return participantKeys.some((pk) => {
+    const norm = typeof pk === 'string' ? pk.trim().toLowerCase() : '';
+    return norm.length > 0 && normalizedMyKeys.has(norm);
+  });
 }

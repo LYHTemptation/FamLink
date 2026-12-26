@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
-import { Palette, Camera, Trophy } from 'lucide-react-native';
+import { Palette, Camera, Trophy, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react-native';
 import { colors } from '../../theme';
 import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
 import {
@@ -15,6 +15,7 @@ export interface ColorChallengeBannerProps {
   challenge: WeeklyColorChallengeInfo;
   stats: WeeklyChallengeStats;
   homeMode?: StoredHomeMode;
+  defaultCollapsed?: boolean;
   onPressJoinChallenge: () => void;
   onPressCollagePhoto?: (photo: WeeklyCollagePhotoItem) => void;
 }
@@ -25,9 +26,17 @@ export default function ColorChallengeBanner({
   challenge,
   stats,
   homeMode = 'default',
+  defaultCollapsed = false,
   onPressJoinChallenge,
   onPressCollagePhoto,
 }: ColorChallengeBannerProps): React.ReactElement {
+  const [manualCollapsed, setManualCollapsed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setManualCollapsed(null);
+  }, [challenge.weekKey]);
+
+  const isCollapsed = manualCollapsed !== null ? manualCollapsed : defaultCollapsed;
   const fs = (size: number) => scaleHomeFont(size, homeMode);
   const { color, weekLabel } = challenge;
   const totalMembers = Math.max(1, stats.totalMembers || 1);
@@ -35,6 +44,56 @@ export default function ColorChallengeBanner({
     100,
     Math.round((stats.participantCount / totalMembers) * 100)
   );
+
+  if (isCollapsed) {
+    return (
+      <TouchableOpacity
+        style={[
+          styles.bannerCompactCard,
+          { borderColor: color.borderHex, backgroundColor: color.softBg },
+        ]}
+        onPress={() => setManualCollapsed(false)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="이번 주 컬러 챌린지 배너 펼치기"
+      >
+        <View style={styles.bannerCompactLeft}>
+          <View
+            style={[
+              styles.colorSwatchLarge,
+              { backgroundColor: color.hex },
+            ]}
+          />
+          <View style={styles.bannerCompactTextCol}>
+            <View style={styles.bannerCompactTitleRow}>
+              <Text
+                style={[
+                  styles.bannerCompactTitle,
+                  { color: color.accentTextHex, fontSize: fs(14) },
+                ]}
+                numberOfLines={1}
+              >
+                {color.name}
+              </Text>
+              <CheckCircle2 size={14} color={stats.isAllParticipated ? colors.success : color.accentTextHex} />
+            </View>
+            <Text
+              style={[styles.bannerCompactMeta, { fontSize: fs(12) }]}
+              numberOfLines={1}
+            >
+              {stats.isAllParticipated
+                ? `전원 참여 완료! +${COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS}P 달성`
+                : `참여 완료 · 가족 ${stats.participantCount}/${totalMembers}명 참여 중`}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.bannerToggleBtn}>
+          <Text style={[styles.bannerToggleBtnText, { fontSize: fs(11.5) }]}>펼치기</Text>
+          <ChevronDown size={14} color={colors.text.secondary} />
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <View
@@ -55,8 +114,20 @@ export default function ColorChallengeBanner({
             이번 주 컬러 챌린지
           </Text>
         </View>
-        <View style={styles.bannerWeekPill}>
-          <Text style={[styles.bannerWeekText, { fontSize: fs(11) }]}>{weekLabel}</Text>
+        <View style={styles.bannerTopRightRow}>
+          <View style={styles.bannerWeekPill}>
+            <Text style={[styles.bannerWeekText, { fontSize: fs(11) }]}>{weekLabel}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.bannerToggleBtn}
+            onPress={() => setManualCollapsed(true)}
+            activeOpacity={0.78}
+            accessibilityRole="button"
+            accessibilityLabel="이번 주 컬러 챌린지 배너 접기"
+          >
+            <Text style={[styles.bannerToggleBtnText, { fontSize: fs(11) }]}>접기</Text>
+            <ChevronUp size={13} color={colors.text.secondary} />
+          </TouchableOpacity>
         </View>
       </View>
 

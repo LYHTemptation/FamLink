@@ -1012,6 +1012,63 @@ export function useFamilyActions({
     [setMessages]
   );
 
+  const handleEditMessage = useCallback(
+    async (
+      messageId: any,
+      nextText: string,
+      explicitPreviousText?: string
+    ): Promise<boolean> => {
+      let previousText: string | undefined = explicitPreviousText;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id === messageId) {
+            if (previousText === undefined) {
+              previousText = typeof m.text === 'string' ? m.text : '';
+            }
+            return { ...m, text: nextText };
+          }
+          return m;
+        })
+      );
+
+      if (isSupabaseReady && typeof messageId === 'string' && UUID_REGEX.test(messageId)) {
+        try {
+          const { error } = await supabase
+            .from('messages')
+            .update({ text: nextText })
+            .eq('id', messageId);
+
+          if (error) {
+            if (previousText !== undefined) {
+              const rollbackText = previousText;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === messageId ? { ...m, text: rollbackText } : m
+                )
+              );
+            }
+            Alert.alert('수정 실패', '본인이 작성한 기록만 수정할 수 있어요.');
+            return false;
+          }
+        } catch (err) {
+          if (previousText !== undefined) {
+            const rollbackText = previousText;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === messageId ? { ...m, text: rollbackText } : m
+              )
+            );
+          }
+          Alert.alert('수정 실패', '네트워크 상태를 확인한 뒤 다시 시도해 주세요.');
+          return false;
+        }
+      }
+
+      return true;
+    },
+    [setMessages]
+  );
+
   const handleToggleMessageReaction = useCallback(
     async (
       messageId: any,
@@ -1570,6 +1627,7 @@ export function useFamilyActions({
     handleSendMessage: useStableCallback(handleSendMessage),
     handleMarkMessagesAsRead: useStableCallback(handleMarkMessagesAsRead),
     handleUpdateMessageVote,
+    handleEditMessage,
     handleToggleMessageReaction,
     handleDeleteMessage,
     handleAddEvent: useStableCallback(handleAddEvent),
