@@ -20,6 +20,7 @@ export interface PhotobookChatPhotoItem {
   uri: string;
   sender: string;
   createdAt: string;
+  caption?: string;
   colorSpec?: PhotobookChatPhotoColorSpec | null;
 }
 
@@ -96,6 +97,7 @@ export function extractPhotobookChatPhotos(
     if (!uri) continue;
 
     let parsedMission: ParsedColorMissionLike | null = null;
+    let cleanCaption = '';
     if (!isDataImageText && rawText) {
       const cleanText = deps.extractFeedReactions(rawText).cleanText.trim();
       // FamLink DB 소프트 삭제 규약(text = '[삭제된 메시지입니다]')은 stale image가 남아도 제외
@@ -104,6 +106,9 @@ export function extractPhotobookChatPhotos(
       const missionCandidate = stripLegacyReplyPrefix(cleanText);
       if (missionCandidate) {
         parsedMission = deps.parseColorMissionText(missionCandidate);
+        cleanCaption = parsedMission
+          ? String(parsedMission.bodyText || '').trim()
+          : missionCandidate;
       }
     }
 
@@ -124,6 +129,7 @@ export function extractPhotobookChatPhotos(
       uri,
       sender: m.sender || m.userName || '가족',
       createdAt: m.createdAt || m.created_at || '최근',
+      caption: cleanCaption || undefined,
       colorSpec,
     });
   }

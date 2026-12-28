@@ -324,7 +324,7 @@ export default function PhotobookHudModals({
             </View>
 
             <Text style={styles.pageGridIntroSub}>
-              총 16페이지 낱장 중 이동할 페이지를 터치하세요:
+              총 {TOTAL_PHOTOBOOK_PAGES}페이지 낱장 중 이동할 페이지를 터치하세요:
             </Text>
 
             <TouchableOpacity
@@ -379,12 +379,15 @@ export default function PhotobookHudModals({
                     } else if (pageNum === 1) {
                       icon = '📖';
                       label = '프롤로그';
-                    } else if (pageNum === 15) {
+                    } else if (pageNum === TOTAL_PHOTOBOOK_PAGES - 1) {
                       icon = '📊';
-                      label = '리포트';
+                      label = '낱말사전';
                     } else if (pageNum === TOTAL_PHOTOBOOK_PAGES) {
                       icon = '✍️';
                       label = '에필로그';
+                    } else if (sIdx >= 7 && sIdx <= 10) {
+                      icon = '🎨';
+                      label = '컬러';
                     } else {
                       icon = '💬';
                       label = '스몰톡';

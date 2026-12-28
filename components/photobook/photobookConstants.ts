@@ -144,8 +144,10 @@ export const VOLUME_OPTIONS: VolumeOption[] = [
   { id: 'vol-3', title: 'Vol. 3', label: '제3권', period: '540일의 기록', desc: '우리 가족 세 번째 이야기' },
 ];
 
-export const TOTAL_PHOTOBOOK_PAGES = 16;
-export const TOTAL_PHOTOBOOK_SPREADS = 8;
+export const TOTAL_PHOTOBOOK_PAGES = 24;
+export const TOTAL_PHOTOBOOK_SPREADS = 12;
+export const PHOTO_SPREAD_MAX_INDEX = 10; // Spread 0~10 (P.2~P.22 우측 사진 페이지 11곳)
+export const TOTAL_PHOTOBOOK_PHOTO_SLOTS = 12; // 표지 1장 + 내지 사진 11장 = 총 12장
 
 /**
  * 100% 가족 활동 포인트 실물 도서 교환 토크노믹스 상수
@@ -154,8 +156,12 @@ export const PHOTOBOOK_POINT_PRICE = 12000; // 실물 양장본 1권 기본 교�
 export const PHOTOBOOK_EXTRA_COPY_POINT = 12000; // 부모님/선물용 추가 1권 교환 포인트 (+12,000 P)
 
 /**
- * 16페이지 (8 양면 스프레드) 구성 명세
+ * 24페이지 (12 양면 스프레드) 구성 명세
  * 150×210mm A5 세로형 (6×8인치) 클래식 양장 단행본
+ * - P.1~2: 프롤로그 & 가족 대표 화보
+ * - P.3~14: 6개월 월별 스몰톡 인터뷰 & 사진 (12P)
+ * - P.15~22: 주간 컬러 챌린지 하이라이트 (8P)
+ * - P.23~24: 우리 가족 낱말 사전 & 에필로그 판권지
  */
 export const SPREAD_DEFINITIONS: SpreadDefinition[] = [
   { spreadIndex: 0, leftPage: 1, rightPage: 2, category: 'prologue', title: '프롤로그 & 가족 대표 화보' },
@@ -165,10 +171,14 @@ export const SPREAD_DEFINITIONS: SpreadDefinition[] = [
   { spreadIndex: 4, leftPage: 9, rightPage: 10, category: 'interview', title: '소소한 위로와 응원 인터뷰', monthIndex: 3 },
   { spreadIndex: 5, leftPage: 11, rightPage: 12, category: 'interview', title: '감사와 사랑의 고백 인터뷰', monthIndex: 4 },
   { spreadIndex: 6, leftPage: 13, rightPage: 14, category: 'interview', title: '180일 추억 정리 인터뷰', monthIndex: 5 },
-  { spreadIndex: 7, leftPage: 15, rightPage: 16, category: 'epilogue', title: '180일 온기 리포트 & 에필로그 판권지' },
+  { spreadIndex: 7, leftPage: 15, rightPage: 16, category: 'color_challenge', title: '우리 가족 컬러 챌린지 ①', monthIndex: 6 },
+  { spreadIndex: 8, leftPage: 17, rightPage: 18, category: 'color_challenge', title: '우리 가족 컬러 챌린지 ②', monthIndex: 7 },
+  { spreadIndex: 9, leftPage: 19, rightPage: 20, category: 'color_challenge', title: '우리 가족 컬러 챌린지 ③', monthIndex: 8 },
+  { spreadIndex: 10, leftPage: 21, rightPage: 22, category: 'color_challenge', title: '우리 가족 컬러 챌린지 ④', monthIndex: 9 },
+  { spreadIndex: 11, leftPage: 23, rightPage: 24, category: 'epilogue', title: '우리 가족 낱말 사전 & 에필로그 판권지' },
 ];
 
-// 16P 테마별 3대 대표 인터뷰 질문 세트 (1페이지에 3개씩 수록)
+// 24P 테마별 대표 인터뷰 · 컬러 추억 질문 세트
 export const MONTHLY_INTERVIEW_TOPICS_PRESET: InterviewTopicPreset[][] = [
   [
     { id: '1-1', date: '첫 번째 이야기', topic: '새로운 시작에 우리 가족이 꼭 함께 이루고 싶은 소망은?', answers: {} },
@@ -199,6 +209,26 @@ export const MONTHLY_INTERVIEW_TOPICS_PRESET: InterviewTopicPreset[][] = [
     { id: '6-1', date: '첫 번째 이야기', topic: '지난 활동 기간 동안 스스로 가장 칭찬해주고 싶은 순간은?', answers: {} },
     { id: '6-2', date: '두 번째 이야기', topic: '다음 책(Vol. 2)을 만드는 동안 가족과 꼭 도전해보고 싶은 버킷리스트는?', answers: {} },
     { id: '6-3', date: '세 번째 이야기', topic: '지난 180일을 한 단어로 표현한다면?', answers: {} },
+  ],
+  [
+    { id: '7-1', date: '컬러 이야기 ①', topic: '이번 계절 우리 가족이 함께 찾은 가장 예쁜 색의 순간은?', answers: {} },
+    { id: '7-2', date: '컬러 이야기 ②', topic: '사진 속 그날의 공기와 기분을 한 줄로 남긴다면?', answers: {} },
+    { id: '7-3', date: '컬러 이야기 ③', topic: '우리 집을 가장 잘 닮은 색깔은 무엇일까요?', answers: {} },
+  ],
+  [
+    { id: '8-1', date: '컬러 이야기 ①', topic: '길에서 우연히 발견해 가족과 나누고 싶었던 색의 장면은?', answers: {} },
+    { id: '8-2', date: '컬러 이야기 ②', topic: '가족과 함께 찍은 사진 중 가장 마음이 따뜻해지는 한 장은?', answers: {} },
+    { id: '8-3', date: '컬러 이야기 ③', topic: '다음 주 컬러 챌린지에서 꼭 담아보고 싶은 풍경은?', answers: {} },
+  ],
+  [
+    { id: '9-1', date: '컬러 이야기 ①', topic: '우리 가족 식탁이나 거실에서 자주 보이는 기분 좋은 색은?', answers: {} },
+    { id: '9-2', date: '컬러 이야기 ②', topic: '함께 걸었던 산책길에서 기억에 남는 계절의 색은?', answers: {} },
+    { id: '9-3', date: '컬러 이야기 ③', topic: '서로에게 선물하고 싶은 색깔이 있다면 무엇인가요?', answers: {} },
+  ],
+  [
+    { id: '10-1', date: '컬러 이야기 ①', topic: '12색 컬러 도감을 채우며 가장 즐거웠던 순간은?', answers: {} },
+    { id: '10-2', date: '컬러 이야기 ②', topic: '6개월의 컬러 사진들을 모아보니 떠오르는 우리 가족의 모습은?', answers: {} },
+    { id: '10-3', date: '컬러 이야기 ③', topic: '다음 권에서 다시 함께 담고 싶은 우리만의 색은?', answers: {} },
   ],
 ];
 

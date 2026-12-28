@@ -618,7 +618,7 @@ export function StorybookEpiloguePage({
             지은이: {familyNames || '우리 가족'}
           </Text>
           <Text style={[styles.colophonClassicLine, fontStyle, { fontSize: colophonSize }]}>
-            발행처: 팜링크 (FamLink) · 16P 양장본
+            발행처: 팜링크 (FamLink) · 24P 양장본
           </Text>
         </View>
         <Text style={[styles.pageNumFoot, fontStyle]}>{pageNum}</Text>

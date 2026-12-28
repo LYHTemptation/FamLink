@@ -47,6 +47,8 @@ import {
   VOLUME_OPTIONS,
   TOTAL_PHOTOBOOK_PAGES,
   TOTAL_PHOTOBOOK_SPREADS,
+  PHOTO_SPREAD_MAX_INDEX,
+  TOTAL_PHOTOBOOK_PHOTO_SLOTS,
   SPREAD_DEFINITIONS,
   MONTHLY_INTERVIEW_TOPICS_PRESET,
   PHOTOBOOK_POINT_PRICE,
@@ -265,13 +267,17 @@ export default function PhotobookStudioScreen({
     return 1.0;
   }, [bookFontSize]);
 
-  // 단일 레트로 그림책 출판 공식: 왼쪽 페이지 = 이야기(프롤로그/스몰톡/낱말사전), 오른쪽 페이지 = 대표 사진 1장(P.16 에필로그 제외)
+  // 단일 레트로 그림책 출판 공식: 왼쪽 페이지 = 이야기(프롤로그/스몰톡/컬러추억/낱말사전), 오른쪽 페이지 = 대표 사진 1장(P.24 에필로그 제외)
   const getPageFormat = useCallback((sIdx: number, side: string) => {
     const sDef = SPREAD_DEFINITIONS[sIdx] || SPREAD_DEFINITIONS[0];
     if (sDef.category === 'epilogue') {
-      return 'smalltalk'; // P.15: 우리 가족 낱말 사전, P.16: 에필로그 & 판권지
+      return 'smalltalk'; // P.23: 우리 가족 낱말 사전, P.24: 에필로그 & 판권지
     }
-    if (sDef.category === 'prologue' || sDef.category === 'interview') {
+    if (
+      sDef.category === 'prologue' ||
+      sDef.category === 'interview' ||
+      sDef.category === 'color_challenge'
+    ) {
       return side === 'left' ? 'smalltalk' : 'photo';
     }
     return 'photo';
@@ -557,11 +563,29 @@ export default function PhotobookStudioScreen({
     [currentPageNum, pageFormats, setPageFormats, broadcastPhotobookChange]
   );
 
+  const colorChallengePhotoItems = useMemo(
+    () => chatPhotos.filter((p) => Boolean(p?.colorSpec && p?.uri)),
+    [chatPhotos]
+  );
+
   // 임의의 스프레드 번호에 할당된 사진 목록 반환 헬퍼
   const getSpreadPhotos = useCallback(
     (sIdx: number): string[] => {
       const custom = spreadPhotos[sIdx];
       if (custom && custom.length > 0) return custom;
+      const sDef = SPREAD_DEFINITIONS[sIdx];
+      if (sDef?.category === 'color_challenge') {
+        const colorIdx = sIdx - 7;
+        const matchedColorPhoto = colorChallengePhotoItems[colorIdx];
+        if (matchedColorPhoto?.uri) {
+          return [
+            matchedColorPhoto.uri,
+            matchedColorPhoto.uri,
+            matchedColorPhoto.uri,
+            matchedColorPhoto.uri,
+          ];
+        }
+      }
       if (chatPhotos.length > 0) {
         const startIdx = (sIdx * 2) % chatPhotos.length;
         return [
@@ -573,7 +597,7 @@ export default function PhotobookStudioScreen({
       }
       return [];
     },
-    [spreadPhotos, chatPhotos]
+    [spreadPhotos, chatPhotos, colorChallengePhotoItems]
   );
 
   // 최종 겉표지 대표 사진
@@ -606,7 +630,7 @@ export default function PhotobookStudioScreen({
     });
   };
 
-  // [완성도 계산] 표지(0) + P.2~14(7개 사진 페이지) = 총 8장 채움 현황
+  // [완성도 계산] 표지(0) + P.2~22(11개 사진 페이지) = 총 12장 채움 현황
   const photoCompletionInfo = useMemo(() => {
     const emptySlots: Array<{ label: string; pageNum: number }> = [];
     let filledCount = 0;
@@ -617,7 +641,7 @@ export default function PhotobookStudioScreen({
       emptySlots.push({ label: '표지', pageNum: 0 });
     }
 
-    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+    for (let sIdx = 0; sIdx <= PHOTO_SPREAD_MAX_INDEX; sIdx++) {
       const sDef = SPREAD_DEFINITIONS[sIdx];
       const sPhotos = getSpreadPhotos(sIdx);
       const rightPhoto = sPhotos[2] || sPhotos[1];
@@ -630,18 +654,25 @@ export default function PhotobookStudioScreen({
 
     return {
       filledCount,
-      totalCount: 8,
+      totalCount: TOTAL_PHOTOBOOK_PHOTO_SLOTS,
       emptySlots,
     };
   }, [effectiveCoverPhoto, getSpreadPhotos]);
 
-  // [원터치 자동 채우기] 가족 채팅·갤러리 사진을 빈 사진 페이지에만 채움
+  // [원터치 자동 채우기] 가족 피드·갤러리 사진을 빈 사진 페이지에만 채움 (컬러 챌린지 스프레드 7~10은 컬러 사진 우선)
   const handleAutoFillEmptyPhotos = () => {
     if (isVolumeLocked) {
       showLockedAlert();
       return;
     }
 
+    const colorPhotoPool = Array.from(
+      new Set(
+        chatPhotos
+          .filter((p) => Boolean(p?.colorSpec) && typeof p?.uri === 'string' && p.uri.length > 0)
+          .map((p) => p.uri)
+      )
+    );
     const pool = Array.from(
       new Set([
         ...customGalleryPhotos.filter((u) => typeof u === 'string' && u.length > 0),
@@ -659,16 +690,31 @@ export default function PhotobookStudioScreen({
 
     const usedSet = new Set<string>();
     if (coverPhoto) usedSet.add(coverPhoto);
-    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+    for (let sIdx = 0; sIdx <= PHOTO_SPREAD_MAX_INDEX; sIdx++) {
       const existing = spreadPhotos[sIdx]?.[2];
       if (existing) usedSet.add(existing);
     }
 
+    const unusedColorPool = colorPhotoPool.filter((u) => !usedSet.has(u));
     const unusedPool = pool.filter((u) => !usedSet.has(u));
+    let colorCursor = 0;
     let poolCursor = 0;
-    const pickNextPhoto = (): string => {
-      if (poolCursor < unusedPool.length) {
-        return unusedPool[poolCursor++];
+    const pickNextPhoto = (preferColor = false): string => {
+      if (preferColor) {
+        while (colorCursor < unusedColorPool.length) {
+          const candidate = unusedColorPool[colorCursor++];
+          if (!usedSet.has(candidate)) {
+            usedSet.add(candidate);
+            return candidate;
+          }
+        }
+      }
+      while (poolCursor < unusedPool.length) {
+        const candidate = unusedPool[poolCursor++];
+        if (!usedSet.has(candidate)) {
+          usedSet.add(candidate);
+          return candidate;
+        }
       }
       const fallback = pool[poolCursor % pool.length];
       poolCursor += 1;
@@ -680,21 +726,25 @@ export default function PhotobookStudioScreen({
     const nextSpreadPhotos: Record<string | number, string[]> = { ...spreadPhotos };
 
     if (!nextCoverPhoto) {
-      nextCoverPhoto = pickNextPhoto();
+      nextCoverPhoto = pickNextPhoto(false);
       filledNewCount += 1;
     }
 
-    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+    for (let sIdx = 0; sIdx <= PHOTO_SPREAD_MAX_INDEX; sIdx++) {
       const existingArr = [...(nextSpreadPhotos[sIdx] || getSpreadPhotos(sIdx))];
       if (!existingArr[2]) {
-        existingArr[2] = pickNextPhoto();
+        const isColorSpread = SPREAD_DEFINITIONS[sIdx]?.category === 'color_challenge';
+        existingArr[2] = pickNextPhoto(isColorSpread);
         nextSpreadPhotos[sIdx] = existingArr;
         filledNewCount += 1;
       }
     }
 
     if (filledNewCount === 0) {
-      Alert.alert('이미 모두 채워졌어요 ✨', '표지와 모든 사진 페이지(8/8장)가 이미 채워져 있습니다.');
+      Alert.alert(
+        '이미 모두 채워졌어요 ✨',
+        `표지와 모든 사진 페이지(${TOTAL_PHOTOBOOK_PHOTO_SLOTS}/${TOTAL_PHOTOBOOK_PHOTO_SLOTS}장)가 이미 채워져 있습니다.`
+      );
       return;
     }
 
@@ -738,7 +788,7 @@ export default function PhotobookStudioScreen({
       return;
     }
 
-    for (let sIdx = 0; sIdx <= 6; sIdx++) {
+    for (let sIdx = 0; sIdx <= PHOTO_SPREAD_MAX_INDEX; sIdx++) {
       const existingArr = [...(spreadPhotos[sIdx] || getSpreadPhotos(sIdx))];
       if (!existingArr[2]) {
         existingArr[2] = incomingUri;
@@ -757,13 +807,13 @@ export default function PhotobookStudioScreen({
       }
     }
 
-    // 8개 사진 슬롯이 모두 채워진 경우 → 안내 알림 후 사진 선택 모달 연결
+    // 모든 사진 슬롯이 채워진 경우 → 안내 알림 후 사진 선택 모달 연결
     setStudioViewMode('layout');
     setActivePhotoSlotIndex(0);
     setPhotoPickerVisible(true);
     Alert.alert(
       '모든 사진 칸이 채워져 있어요',
-      '현재 8개 사진 페이지가 모두 채워져 있어요. 교체할 페이지를 선택하거나 사진 목록에서 바꿔 담아보세요!'
+      `현재 ${TOTAL_PHOTOBOOK_PHOTO_SLOTS}개 사진 페이지가 모두 채워져 있어요. 교체할 페이지를 선택하거나 사진 목록에서 바꿔 담아보세요!`
     );
     onConsumePendingPhotobookPhoto?.();
   }, [
@@ -872,6 +922,36 @@ export default function PhotobookStudioScreen({
       const monthSet =
         MONTHLY_INTERVIEW_TOPICS_PRESET[mIdx % MONTHLY_INTERVIEW_TOPICS_PRESET.length];
 
+      // 컬러 챌린지 스프레드(P.15~22): 실제 가족 컬러 챌린지 기록(색상·주차·한 줄 메모)을 1순위로 배치
+      if (sDef.category === 'color_challenge') {
+        const colorIdx = sIdx - 7;
+        const colorPhoto = colorChallengePhotoItems[colorIdx];
+        if (colorPhoto?.colorSpec) {
+          const cleanCaption = stripEmojis(
+            String(colorPhoto.caption || '').replace(/^\[COLOR_MISSION:[^\]]+\]\s*/i, '')
+          ).trim();
+          const senderLabel = colorPhoto.sender || '가족';
+          const weekMatch = String(colorPhoto.colorSpec.weekKey || '').match(/^(\d{4})-W(\d{2})$/i);
+          const weekStr = weekMatch
+            ? `${weekMatch[1]}년 ${parseInt(weekMatch[2], 10)}주차`
+            : colorPhoto.colorSpec.weekKey;
+          const colorTitle = `${weekStr} · ${colorPhoto.colorSpec.name} 컬러 챌린지`;
+          const storyText =
+            cleanCaption || `${colorPhoto.colorSpec.name} 빛깔이 담긴 우리 가족의 오늘을 기록했어요.`;
+          return [
+            {
+              id: `color-${colorPhoto.id || colorIdx}`,
+              date: weekStr,
+              topic: colorTitle,
+              answers: { [senderLabel]: storyText },
+              rawAnswers: [{ name: senderLabel, text: storyText }],
+            },
+            monthSet[1],
+            monthSet[2],
+          ];
+        }
+      }
+
       // 1순위: 실제 가족이 답변한 스몰톡 문답을 스프레드 순서대로 자동 배치
       const answeredForSpread = answeredSmallTalkTopics[mIdx];
       if (answeredForSpread) {
@@ -898,7 +978,7 @@ export default function PhotobookStudioScreen({
 
       return enrichedMonthSet;
     },
-    [customSpreadTopics, answeredSmallTalkTopics, smallTalkArchiveList]
+    [customSpreadTopics, answeredSmallTalkTopics, smallTalkArchiveList, colorChallengePhotoItems]
   );
 
   const currentInterviewTopics = useMemo(
@@ -1257,7 +1337,7 @@ export default function PhotobookStudioScreen({
 
           <View style={styles.colophonBox}>
             <Text style={styles.colophonText}>기록 기간: 180일간의 발자취</Text>
-            <Text style={styles.colophonText}>판형: 150×210mm A5 세로형 16P 하드커버 양장제본</Text>
+            <Text style={styles.colophonText}>판형: 150×210mm A5 세로형 {TOTAL_PHOTOBOOK_PAGES}P 하드커버 양장제본</Text>
           </View>
           <Text style={styles.pageNumberFootnote}>- {pageNum} -</Text>
         </View>
@@ -2062,7 +2142,10 @@ export default function PhotobookStudioScreen({
                       if (photoCompletionInfo.emptySlots.length > 0) {
                         handleGoToPage(photoCompletionInfo.emptySlots[0].pageNum);
                       } else {
-                        Alert.alert('사진 완성 ✨', '표지와 모든 내지 사진(8/8장)이 모두 채워져 있어요!');
+                        Alert.alert(
+                          '사진 완성 ✨',
+                          `표지와 모든 내지 사진(${TOTAL_PHOTOBOOK_PHOTO_SLOTS}/${TOTAL_PHOTOBOOK_PHOTO_SLOTS}장)이 모두 채워져 있어요!`
+                        );
                       }
                     }}
                     activeOpacity={0.8}
@@ -2441,7 +2524,7 @@ export default function PhotobookStudioScreen({
           <View style={{ width: overviewGridMaxWidth }}>
             <View style={styles.overviewGridHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.overviewGridTitle}>전체 페이지 한눈에 보기 (표지 + 16P)</Text>
+                <Text style={styles.overviewGridTitle}>전체 페이지 한눈에 보기 (표지 + {TOTAL_PHOTOBOOK_PAGES}P)</Text>
                 <Text style={styles.overviewGridSub}>원하는 페이지 썸네일을 탭하면 바로 편집으로 이동합니다.</Text>
               </View>
             </View>
@@ -2469,7 +2552,7 @@ export default function PhotobookStudioScreen({
                       {bookTitle}
                     </Text>
                     <Text style={styles.overviewSummaryMeta} numberOfLines={3}>
-                      {currentVolObj.label} · 16P 양장본{'\n'}
+                      {currentVolObj.label} · {TOTAL_PHOTOBOOK_PAGES}P 양장본{'\n'}
                       테마: {currentTheme.name}{'\n'}
                       사진: {photoCompletionInfo.filledCount}/{photoCompletionInfo.totalCount}장
                     </Text>

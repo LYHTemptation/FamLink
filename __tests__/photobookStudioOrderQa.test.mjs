@@ -41,6 +41,10 @@ const editorModalsSrc = fs.readFileSync(
   path.join(ROOT, 'components/photobook/PhotobookEditorModals.tsx'),
   'utf8'
 );
+const constantsSrc = fs.readFileSync(
+  path.join(ROOT, 'components/photobook/photobookConstants.ts'),
+  'utf8'
+);
 const orderModalSrc = fs.readFileSync(
   path.join(ROOT, 'components/photobook/PhotobookOrderModal.tsx'),
   'utf8'
@@ -69,7 +73,7 @@ test('1. Top toolbar eliminates 520px horizontal clipping with flexWrap and rais
   assert.equal(studioSrc.includes("fontSize: 10, fontWeight: '700', color: '#1C1917'"), false);
 });
 
-test('2. Overview ("전체 보기") uses 2-column thumbnail grid (Cover + 1~16P spreads) with tap-to-edit navigation', () => {
+test('2. Overview ("전체 보기") uses 2-column thumbnail grid (Cover + 1~24P spreads) with tap-to-edit navigation', () => {
   // 2-column width calculation & row layout
   assert.equal(studioSrc.includes('overviewThumbWidth'), true);
   assert.equal(studioSrc.includes('overviewThumbHeight'), true);
@@ -136,6 +140,10 @@ test('4. Invariants preserved: StorybookPages, 4 paper themes, realtime sync, an
   assert.equal(studioSrc.includes('STUDIO_THEMES'), true);
   assert.equal(studioSrc.includes('usePhotobookSync'), true);
   assert.equal(orderModalSrc.includes('createPhotobookOrderInDB'), true);
+  assert.equal(constantsSrc.includes('export const TOTAL_PHOTOBOOK_PAGES = 24;'), true);
+  assert.equal(constantsSrc.includes('export const TOTAL_PHOTOBOOK_SPREADS = 12;'), true);
+  assert.equal(constantsSrc.includes('export const TOTAL_PHOTOBOOK_PHOTO_SLOTS = 12;'), true);
+  assert.equal(constantsSrc.includes("category: 'color_challenge'"), true);
 });
 
 test('5. Color challenge photos are tagged with colorSpec and filterable in PhotobookEditorModals', () => {

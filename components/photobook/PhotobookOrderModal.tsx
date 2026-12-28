@@ -34,6 +34,7 @@ import {
 import { withKoreanParticle } from '../../utils/koreanParticles';
 import {
   TOTAL_PHOTOBOOK_PAGES,
+  PHOTO_SPREAD_MAX_INDEX,
   SPREAD_DEFINITIONS,
   PHOTOBOOK_POINT_PRICE,
   PHOTOBOOK_EXTRA_COPY_POINT,
@@ -69,7 +70,7 @@ export function runOrderPreFlightCheck({
     localOnlyPages.push('표지');
   }
 
-  for (let sIdx = 0; sIdx <= 6; sIdx++) {
+  for (let sIdx = 0; sIdx <= PHOTO_SPREAD_MAX_INDEX; sIdx++) {
     const sDef = SPREAD_DEFINITIONS[sIdx];
     const sPhotos = getSpreadPhotos(sIdx);
     const rightPhoto = sPhotos[2] || sPhotos[1];
@@ -320,18 +321,25 @@ export default function PhotobookOrderModal({
         sDef.category !== 'prologue' &&
         sDef.category !== 'epilogue'
       ) {
+        const hasCustomCaption = Boolean(
+          typeof spreadCaptions?.[sIdx] === 'string' && spreadCaptions[sIdx].trim().length > 0
+        );
         const topics = getSpreadInterviewTopics(sIdx);
         const checkTargets = format === 'hybrid' ? topics.slice(0, 1) : topics.slice(0, 3);
-        const hasAnyAnswer = checkTargets.some((t: any) =>
-          activeFamilyList.some((m: any) =>
-            Boolean(
-              (m.id && t.answers?.[m.id]) ||
-                (m.profileId && t.answers?.[m.profileId]) ||
-                (m.name && t.answers?.[m.name]) ||
-                m.answer
-            )
-          )
-        );
+        const hasAnyAnswer =
+          hasCustomCaption ||
+          checkTargets.some(
+            (t: any) =>
+              (Array.isArray(t?.rawAnswers) && t.rawAnswers.length > 0) ||
+              activeFamilyList.some((m: any) =>
+                Boolean(
+                  (m.id && t.answers?.[m.id]) ||
+                    (m.profileId && t.answers?.[m.profileId]) ||
+                    (m.name && t.answers?.[m.name]) ||
+                    m.answer
+                )
+              )
+          );
         if (!hasAnyAnswer) {
           emptyTalkPages.push(pageNum);
         }
@@ -350,6 +358,7 @@ export default function PhotobookOrderModal({
     pageFormats,
     spreadPhotos,
     spreadLayouts,
+    spreadCaptions,
     customSpreadTopics,
     chatPhotos,
     smallTalkState,
@@ -418,7 +427,7 @@ export default function PhotobookOrderModal({
           : coverStyle === 'softcover'
           ? '소프트커버'
           : '양장본',
-      page_count: TOTAL_PHOTOBOOK_PAGES || 16,
+      page_count: TOTAL_PHOTOBOOK_PAGES || 24,
       recipient_name: orderName.trim(),
       recipient_phone: orderPhone.trim(),
       postal_code: orderPostalCode.trim(),
@@ -498,7 +507,7 @@ export default function PhotobookOrderModal({
     if (isFullyCovered) {
       Alert.alert(
         '양장본 실물 포토북 무료 교환 완료! 📦',
-        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 16P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n주문 접수된 권차는 원본 보존을 위해 수정이 잠금 처리되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
+        `[${bookTitle}] 총 ${orderAddCopy ? '2권 (선물용 1권 포함)' : '1권'}이 인쇄 제작에 들어갑니다.\n\n• 주문번호: ${orderNumber}\n• 가족 포인트 사용: -${usedPoints.toLocaleString()} P (100% 전액 교환)\n• 실결제 금액: 0원 (무료 배송)\n• 정밀 POD 인쇄 (150×210mm A5 클래식 ${TOTAL_PHOTOBOOK_PAGES}P 랑데뷰 160g 양장본)\n• 예상 배송일: 영업일 기준 3~4일 이내\n\n주문 접수된 권차는 원본 보존을 위해 수정이 잠금 처리되며, 다음 권차에서 새로운 이야기를 담아보세요! ✨`,
         [
           { text: '소장본 감상하기', style: 'cancel' },
           { text: '다음 권차 시작하기 ✨', onPress: onStartNextVolume },
@@ -570,7 +579,7 @@ export default function PhotobookOrderModal({
               </View>
             </View>
             <Text style={styles.orderBookSub}>
-              150×210mm A5 세로형 · 16페이지 · 무광 하드커버 양장제본 · 세네카 책등 4mm 인쇄
+              150×210mm A5 세로형 · {TOTAL_PHOTOBOOK_PAGES}페이지 · 무광 하드커버 양장제본 · 세네카 책등 6mm 인쇄
             </Text>
             <View style={styles.priceDivider} />
             <View style={styles.priceRow}>
@@ -606,7 +615,7 @@ export default function PhotobookOrderModal({
                 }}
               >
                 {preflightCheck.isAllReady
-                  ? '인쇄 사전 검수 완료 · 모든 16페이지가 알차게 채워졌습니다 ✨'
+                  ? `인쇄 사전 검수 완료 · 모든 ${TOTAL_PHOTOBOOK_PAGES}페이지가 알차게 채워졌습니다 ✨`
                   : '인쇄 전 확인 · 비어 있는 페이지가 감지되었습니다'}
               </Text>
             </View>
