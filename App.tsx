@@ -393,6 +393,7 @@ export default function App() {
                       familyMembers={sync.familyMembersList}
                       messages={sync.messages}
                       smallTalkState={sync.smallTalk}
+                      shoppingItems={sync.shoppingItems}
                       currentUserProfile={auth.profile}
                       onSendOrderNotice={actions.handleSendOrderNotice}
                       points={sync.points}

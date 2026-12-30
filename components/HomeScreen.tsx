@@ -8,7 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Plus, Edit3 } from 'lucide-react-native';
+import { Plus, Edit3, Newspaper } from 'lucide-react-native';
 import UserAvatar from './UserAvatar';
 import { supabase, isSupabaseReady } from '../lib/supabase';
 import {
@@ -742,7 +742,7 @@ function HomeScreenComponent({
                       isParentsMode && { fontSize: fs(12) },
                     ]}
                   >
-                    우리 가족 앨범
+                    우리 가족 주간 잡지
                   </Text>
                   <Text
                     style={[
@@ -750,7 +750,7 @@ function HomeScreenComponent({
                       isParentsMode && { fontSize: fs(20) },
                     ]}
                   >
-                    소중한 추억 모아보기
+                    매주 쌓이는 가족 신문 & 4컷 동화
                   </Text>
                 </View>
 
@@ -765,7 +765,7 @@ function HomeScreenComponent({
                       isParentsMode && { fontSize: fs(12) },
                     ]}
                   >
-                    앨범 보기 →
+                    잡지 보기 →
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -774,7 +774,7 @@ function HomeScreenComponent({
 
               <View style={styles.albumInnerRow}>
                 <View style={styles.albumEmojiBox}>
-                  <Text style={styles.albumEmojiText}>📸</Text>
+                  <Newspaper size={22} color={colors.primaryText} strokeWidth={2.2} />
                 </View>
 
                 <View style={styles.albumContentCol}>
@@ -785,7 +785,7 @@ function HomeScreenComponent({
                     ]}
                     numberOfLines={isParentsMode ? 2 : 1}
                   >
-                    함께 나눈 일상 사진과 이야기
+                    이번 주 가족 신문과 4컷 동화
                   </Text>
                   <Text
                     style={[
@@ -793,7 +793,7 @@ function HomeScreenComponent({
                       isParentsMode && { fontSize: fs(12), lineHeight: fs(17) },
                     ]}
                   >
-                    가족들과 나눈 따뜻한 순간들을 모아보세요
+                    컬러 사진과 스몰톡이 매주 한 호의 잡지로 쌓여요
                   </Text>
                 </View>
               </View>

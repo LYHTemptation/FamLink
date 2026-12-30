@@ -8,8 +8,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BookOpen, MessageSquare } from 'lucide-react-native';
-import PhotobookStudioScreen from './PhotobookStudioScreen';
+import { Newspaper, MessageSquare } from 'lucide-react-native';
+import { WeeklyMagazineView } from './album/WeeklyMagazineView';
 import { getTopicForToday, stripEmojis } from '../utils/topics';
 import { fetchSmallTalkTopicsFromDB, getTopicForDateFromList } from '../services/smallTalkService';
 import { supabase } from '../lib/supabase';
@@ -25,9 +25,10 @@ import type {
   SmallTalkArchiveAnswer,
   SmallTalkArchiveItem,
   PetmongCharacter,
+  ShoppingItem,
 } from '../types/domain';
 
-export type ArchiveTabType = 'photobook' | 'smalltalk-archive';
+export type ArchiveTabType = 'magazine' | 'smalltalk-archive';
 export type { ArchiveFilterType } from './album/SmallTalkArchiveView';
 
 export interface PhotoAlbumScreenProps {
@@ -35,6 +36,7 @@ export interface PhotoAlbumScreenProps {
   familyMembers?: FamilyMember[];
   messages?: ChatMessage[];
   smallTalkState?: SmallTalkState;
+  shoppingItems?: ShoppingItem[];
   currentUserProfile?: UserProfile | null;
   onSendOrderNotice?: (orderData: any) => void;
   points?: number;
@@ -64,34 +66,24 @@ const DEFAULT_AVATARS: Record<string, string> = {
 };
 
 function PhotoAlbumScreen({
-  currentUser,
   familyMembers = [],
   messages = [],
   smallTalkState,
+  shoppingItems = [],
   currentUserProfile,
-  onSendOrderNotice,
   points = 0,
   onDeductPoints,
-  onSyncPointsBalance,
   petmongCharacters = [],
   petCharacter = null,
-  pendingPhotobookPhoto = null,
-  onConsumePendingPhotobookPhoto,
 }: PhotoAlbumScreenProps): React.ReactElement {
   const { width: windowWidth } = useWindowDimensions();
   const rawWindowWidth = windowWidth || Dimensions.get('window').width;
   const screenWidth = Platform.OS === 'web' ? Math.min(rawWindowWidth, WEB_APP_MAX_WIDTH) : rawWindowWidth;
   const isSmallScreen = screenWidth < 380;
 
-  // Navigation Tabs: 'photobook' (포토북 스튜디오) | 'smalltalk-archive' (스몰톡 아카이브)
-  const [activeTab, setActiveTab] = useState<ArchiveTabType>('photobook');
+  // Navigation Tabs: 'magazine' (우리 가족 잡지) | 'smalltalk-archive' (지난 문답)
+  const [activeTab, setActiveTab] = useState<ArchiveTabType>('magazine');
   const [includedSmallTalkTopics, setIncludedSmallTalkTopics] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (pendingPhotobookPhoto?.uri) {
-      setActiveTab('photobook');
-    }
-  }, [pendingPhotobookPhoto?.token]);
 
   // SmallTalk Archive DB States
   const [dbResponses, setDbResponses] = useState<SmallTalkResponseRow[]>([]);
@@ -462,15 +454,15 @@ function PhotoAlbumScreen({
         <TouchableOpacity
           style={[
             styles.segmentBtn,
-            activeTab === 'photobook' && styles.segmentBtnActive,
+            activeTab === 'magazine' && styles.segmentBtnActive,
           ]}
-          onPress={() => setActiveTab('photobook')}
+          onPress={() => setActiveTab('magazine')}
           activeOpacity={0.8}
         >
-          <BookOpen
+          <Newspaper
             size={16}
             color={
-              activeTab === 'photobook'
+              activeTab === 'magazine'
                 ? colors.primary
                 : colors.text.secondary
             }
@@ -479,14 +471,14 @@ function PhotoAlbumScreen({
           <Text
             style={[
               styles.segmentBtnText,
-              activeTab === 'photobook' && styles.segmentBtnTextActive,
+              activeTab === 'magazine' && styles.segmentBtnTextActive,
               isSmallScreen && { fontSize: 12 },
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
           >
-            우리 가족 책
+            우리 가족 잡지
           </Text>
         </TouchableOpacity>
 
@@ -523,27 +515,23 @@ function PhotoAlbumScreen({
       </View>
 
       {/* 2. Main Content Views by Tab */}
-      {activeTab === 'photobook' ? (
+      {activeTab === 'magazine' ? (
         <View style={{ flex: 1 }}>
-          <PhotobookStudioScreen
-            currentUser={currentUser}
+          <WeeklyMagazineView
             familyMembers={familyMembers}
             messages={messages}
             smallTalkState={smallTalkState}
+            smallTalkArchiveList={smallTalkArchiveList}
+            shoppingItems={shoppingItems}
             currentUserProfile={currentUserProfile}
             points={points}
-            smallTalkArchiveList={smallTalkArchiveList}
             onDeductPoints={onDeductPoints}
-            onSyncPointsBalance={onSyncPointsBalance}
-            onSendOrderNotice={onSendOrderNotice}
             petCharacter={
               petCharacter ||
               (petmongCharacters && petmongCharacters.length > 0
                 ? petmongCharacters[0]
                 : null)
             }
-            pendingPhotobookPhoto={pendingPhotobookPhoto}
-            onConsumePendingPhotobookPhoto={onConsumePendingPhotobookPhoto}
           />
         </View>
       ) : (

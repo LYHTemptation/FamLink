@@ -7,7 +7,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import { Heart, MessageCircle, Trash2, Send, Pencil, BookOpen } from 'lucide-react-native';
+import { Heart, MessageCircle, Trash2, Send, Pencil } from 'lucide-react-native';
 import UserAvatar from '../UserAvatar';
 import { colors } from '../../theme';
 import { scaleHomeFont, type StoredHomeMode } from '../../utils/homeMode';
@@ -47,7 +47,6 @@ function FeedPostCard({
   onSubmitComment,
   onEditPost,
   onDeletePost,
-  onAddToPhotobook,
   onPressPhoto,
 }: FeedPostCardProps): React.ReactElement {
   const [commentInputOpen, setCommentInputOpen] = useState(false);
@@ -247,32 +246,6 @@ function FeedPostCard({
               댓글 {commentCount > 0 ? commentCount : ''}
             </Text>
           </TouchableOpacity>
-
-          {post.image && onAddToPhotobook && (
-            <TouchableOpacity
-              style={[
-                styles.actionPillBtn,
-                styles.actionPillBtnPhotobook,
-                isSyncing && { opacity: 0.5 },
-              ]}
-              onPress={() => !isSyncing && onAddToPhotobook(post)}
-              disabled={isSyncing}
-              activeOpacity={0.78}
-              accessibilityRole="button"
-              accessibilityLabel="이 사진을 포토북에 담기"
-            >
-              <BookOpen size={14} color={colors.primaryText} />
-              <Text
-                style={[
-                  styles.actionPillText,
-                  styles.actionPillTextPhotobook,
-                  { fontSize: fs(12.5) },
-                ]}
-              >
-                포토북에 담기
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {heartSummaryLabel ? (

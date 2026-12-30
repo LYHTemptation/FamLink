@@ -535,7 +535,7 @@ test('Feed UX improvements: serializeEditedFeedPostText preserves color prefix &
   const studioSrc = readSrc('components/PhotobookStudioScreen.tsx');
   const actionsSrc = readSrc('hooks/useFamilyActions.ts');
 
-  assert.ok(postCardSrc.includes('포토북에 담기'));
+  assert.ok(!postCardSrc.includes('포토북에 담기'));
   assert.ok(postCardSrc.includes('수정됨'));
   assert.ok(bannerSrc.includes('defaultCollapsed'));
   assert.ok(bannerSrc.includes('펼치기'));

@@ -305,7 +305,7 @@ export const SmallTalkArchiveView = React.memo(function SmallTalkArchiveView({
                 우리 가족 스몰톡 기록 보관소
               </Text>
               <Text style={styles.archiveBannerDesc}>
-                매일 나눈 질문과 가족들의 솔직한 답변들입니다. 답변이 완료된 소중한 문답은 우리 가족 포토북에 자동으로 수록됩니다.
+                매일 나눈 질문과 가족들의 솔직한 답변들입니다. 답변이 완료된 소중한 문답은 우리 가족 주간 잡지와 4컷 동화에 자동으로 반영됩니다.
               </Text>
             </View>
           </View>
@@ -577,7 +577,7 @@ export const SmallTalkArchiveView = React.memo(function SmallTalkArchiveView({
                           strokeWidth={2.5}
                           style={{ marginRight: 3 }}
                         />
-                        <Text style={styles.autoBookBadgeText}>포토북 수록</Text>
+                        <Text style={styles.autoBookBadgeText}>주간 잡지 반영</Text>
                       </View>
                     ) : (
                       <View style={styles.waitingAnswerBadge}>
