@@ -305,7 +305,7 @@ export const SmallTalkArchiveView = React.memo(function SmallTalkArchiveView({
                 우리 가족 스몰톡 기록 보관소
               </Text>
               <Text style={styles.archiveBannerDesc}>
-                매일 나눈 질문과 가족들의 솔직한 답변들입니다. 답변이 완료된 소중한 문답은 우리 가족 포토북에 자동으로 수록됩니다 📖
+                매일 나눈 질문과 가족들의 솔직한 답변들입니다. 답변이 완료된 소중한 문답은 우리 가족 포토북에 자동으로 수록됩니다.
               </Text>
             </View>
           </View>
@@ -393,18 +393,24 @@ export const SmallTalkArchiveView = React.memo(function SmallTalkArchiveView({
             <View style={styles.monthSummaryLeft}>
               {isSearchActive ? (
                 <>
-                  <Text style={styles.monthSummaryTitle}>
-                    🔍 '{searchQuery}' 검색 결과 ({filteredArchiveList.length}건)
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 }}>
+                    <Search size={14} color={colors.primaryText} />
+                    <Text style={[styles.monthSummaryTitle, { marginBottom: 0 }]}>
+                      '{searchQuery}' 검색 결과 ({filteredArchiveList.length}건)
+                    </Text>
+                  </View>
                   <Text style={styles.monthSummarySub}>
                     전체 기간의 질문 및 가족 답변에서 일치하는 기록입니다.
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text style={styles.monthSummaryTitle}>
-                    📅 {selectedMonthLabel} 스몰톡
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 }}>
+                    <Calendar size={14} color={colors.primaryText} />
+                    <Text style={[styles.monthSummaryTitle, { marginBottom: 0 }]}>
+                      {selectedMonthLabel} 스몰톡
+                    </Text>
+                  </View>
                   <Text style={styles.monthSummarySub}>
                     총 {monthScopedList.length}개 질문 중 {monthAnsweredCount}개 답변 완료 (
                     {monthScopedList.length > 0

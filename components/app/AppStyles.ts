@@ -81,6 +81,22 @@ const styles = StyleSheet.create({
     minWidth: 0,
     marginLeft: 8,
   },
+  calendarHeaderBtn: {
+    width: 32,
+    height: 30,
+    borderRadius: 11,
+    backgroundColor: '#FAF8F3',
+    borderWidth: 1,
+    borderColor: '#E7E0D5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
+    flexShrink: 0,
+  },
+  calendarHeaderBtnActive: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primaryText,
+  },
   pointIndicator: {
     flexDirection: 'row',
     alignItems: 'center',

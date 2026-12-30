@@ -506,10 +506,9 @@ function PetmongGameEngine({
   // 총총걸음 + 좌우 갸우뚱(Waddle Tilt) + 착지 탄성 물리 보행 엔진
   const walkToPosition = useCallback(
     (targetX: number, onFinish?: () => void, speedMultiplier = 1) => {
-      const clampedTargetX = Math.max(
-        16,
-        Math.min(roomWidth - 150, targetX)
-      );
+      const minPetX = Math.max(16, Math.round(roomWidth * 0.12));
+      const maxPetX = Math.max(minPetX, Math.min(roomWidth - 168, Math.round(roomWidth * 0.54)));
+      const clampedTargetX = Math.max(minPetX, Math.min(maxPetX, targetX));
       const startX = currentPetXRef.current;
       const distance = Math.abs(clampedTargetX - startX);
       if (distance < 10) {
@@ -596,11 +595,11 @@ function PetmongGameEngine({
 
       let targetX = INITIAL_PET_X;
       if (nextRoutine === 'window') {
-        targetX = Math.round(roomWidth * 0.18);
+        targetX = Math.round(roomWidth * 0.16);
       } else if (nextRoutine === 'photo') {
-        targetX = Math.round(roomWidth * 0.65);
+        targetX = Math.round(roomWidth * 0.5);
       } else if (nextRoutine === 'reading') {
-        targetX = Math.round(roomWidth * 0.38);
+        targetX = Math.round(roomWidth * 0.34);
       } else if (nextRoutine === 'napping') {
         targetX = Math.round(roomWidth * 0.5 - 70);
       }

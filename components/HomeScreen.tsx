@@ -938,7 +938,7 @@ function HomeScreenComponent({
                     isParentsMode && { fontSize: fs(12) },
                   ]}
                 >
-                  오늘 함께
+                  오늘의 집안일
                 </Text>
                 <View style={styles.questTitleRow}>
                   <Text

@@ -113,11 +113,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   monthChipBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-    shadowColor: colors.primary,
+    backgroundColor: colors.primaryCta,
+    borderColor: colors.primaryCta,
+    shadowColor: colors.primaryCta,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 4,
     elevation: 2,
   },
@@ -137,7 +137,7 @@ export const styles = StyleSheet.create({
   moreMonthPickerBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: colors.primary,
+    color: colors.primaryText,
   },
   monthSummaryRow: {
     flexDirection: 'row',
@@ -222,7 +222,7 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   archiveFilterChipActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCta,
   },
   archiveFilterChipText: {
     fontSize: 12,

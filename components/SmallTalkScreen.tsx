@@ -592,7 +592,7 @@ function SmallTalkScreen({
               <View style={styles.quickAnswerInputContainer}>
                 <TextInput
                   style={styles.quickAnswerInput}
-                  placeholder="오늘의 스몰톡 답변 남기기... (+5P, 대화 온기 충전)"
+                  placeholder="오늘의 스몰톡 답변 남기기... (+5 P, 대화 온기 충전)"
                   placeholderTextColor="#A8A29E"
                   value={quickAnswerText}
                   onChangeText={setQuickAnswerText}
@@ -641,6 +641,8 @@ function SmallTalkScreen({
                 const isMe = isCurrentMember(member);
                 const memberResponse = isMe ? myAnswer : getMemberResponse(member);
                 const hasAnswer = Boolean(memberResponse);
+                // 아직 답변 전인 본인(isMe)은 상단 인라인 입력창과 중복 노출을 피하기 위해 카드 생략
+                if (isMe && !hasAnswer) return null;
 
                 return (
                   <TouchableOpacity
@@ -699,34 +701,51 @@ function SmallTalkScreen({
             </View>
 
             {/* 카드 하단 30P 보너스 배너 */}
-            <View style={styles.dailyTalkBonusBanner}>
-              <Text style={styles.dailyTalkBonusText}>모두 참여하면 가족 +30 P 보너스 🎁</Text>
+            <View style={[styles.dailyTalkBonusBanner, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }]}>
+              <Gift size={14} color={colors.primaryText} />
+              <Text style={styles.dailyTalkBonusText}>모두 참여하면 가족 +30 P 보너스</Text>
             </View>
           </View>
         </View>
 
         {/* ========================================================= */}
-        {/* 3. 2단 서브탭 스위처: [✅ 집안일] vs [🎮 게임] (Figma 14:1790) */}
+        {/* 3. 2단 서브탭 스위처: [집안일] vs [게임] (벡터 아이콘)      */}
         {/* ========================================================= */}
         <View style={styles.sectionPad}>
           <View style={styles.subTabSegmentContainer}>
             <TouchableOpacity
-              style={[styles.subTabSegmentBtn, activeTab === 'chores' && styles.subTabSegmentBtnActive]}
+              style={[
+                styles.subTabSegmentBtn,
+                { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+                activeTab === 'chores' && styles.subTabSegmentBtnActive,
+              ]}
               onPress={() => setActiveTab('chores')}
               activeOpacity={0.85}
             >
+              <CheckCircle2
+                size={16}
+                color={activeTab === 'chores' ? colors.primaryText : '#78716C'}
+              />
               <Text style={[styles.subTabSegmentText, activeTab === 'chores' && styles.subTabSegmentTextActive]}>
-                ✅ 집안일
+                집안일
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.subTabSegmentBtn, activeTab === 'games' && styles.subTabSegmentBtnActive]}
+              style={[
+                styles.subTabSegmentBtn,
+                { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+                activeTab === 'games' && styles.subTabSegmentBtnActive,
+              ]}
               onPress={() => setActiveTab('games')}
               activeOpacity={0.85}
             >
+              <Gamepad2
+                size={16}
+                color={activeTab === 'games' ? colors.primaryText : '#78716C'}
+              />
               <Text style={[styles.subTabSegmentText, activeTab === 'games' && styles.subTabSegmentTextActive]}>
-                🎮 게임
+                게임
               </Text>
             </TouchableOpacity>
           </View>
@@ -749,7 +768,7 @@ function SmallTalkScreen({
               </View>
 
               <View style={styles.choresProgressRight}>
-                <Text style={styles.choresScorePoints}>⭐ {todayEarnedScore}P</Text>
+                <Text style={styles.choresScorePoints}>{todayEarnedScore} P</Text>
                 <Text style={styles.choresScoreSub}>오늘 획득한 포인트</Text>
               </View>
             </View>
@@ -911,7 +930,10 @@ function SmallTalkScreen({
           <View style={styles.tabContentContainer}>
             {/* 상단 안내 배너 */}
             <View style={styles.gamesNoticeBanner}>
-              <Text style={styles.gamesNoticeTitle}>🎮 반려몽과 놀며 성장 EXP를 모아요!</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <Gamepad2 size={16} color={colors.primaryText} />
+                <Text style={[styles.gamesNoticeTitle, { marginBottom: 0 }]}>반려몽과 놀며 성장 EXP를 모아요!</Text>
+              </View>
               <Text style={styles.gamesNoticeSub}>
                 모든 게임은 짧고 재밌으며 반려몽을 쑥쑥 성장시킬 수 있어요.
               </Text>

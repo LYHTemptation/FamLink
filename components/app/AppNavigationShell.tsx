@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Trophy, RotateCcw } from 'lucide-react-native';
+import { Trophy, RotateCcw, Calendar } from 'lucide-react-native';
 import {
   TabHomeIcon,
   TabQuestIcon,
@@ -95,6 +95,7 @@ export interface AppTopNavbarProps {
   userId?: string | null;
   currentScreen?: string;
   onPressLogo?: () => void;
+  onPressCalendar?: () => void;
   onPressProfile: () => void;
 }
 
@@ -106,12 +107,14 @@ export function AppTopNavbar({
   userId,
   currentScreen,
   onPressLogo,
+  onPressCalendar,
   onPressProfile,
 }: AppTopNavbarProps): React.ReactElement {
   const resolvedUserId = userId ?? activeMember?.id ?? activeMember?.role ?? null;
   const homeMode = useShellHomeMode(resolvedUserId);
   const isParentsMode = homeMode === 'parents';
   const isFamilyActive = currentScreen === 'family';
+  const isCalendarActive = currentScreen === 'calendar';
   const displayName = !isSupabaseReady
     ? `${activeMember.name} (시뮬)`
     : profileName || activeMember.name;
@@ -132,6 +135,24 @@ export function AppTopNavbar({
       </TouchableOpacity>
 
       <View style={styles.topRightControls}>
+        {onPressCalendar && (
+          <TouchableOpacity
+            style={[
+              styles.calendarHeaderBtn,
+              isCalendarActive && styles.calendarHeaderBtnActive,
+            ]}
+            onPress={onPressCalendar}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="가족 공유 캘린더 열기"
+          >
+            <Calendar
+              size={isParentsMode ? 17 : 15}
+              color={isCalendarActive ? colors.primaryText : colors.text.secondary}
+            />
+          </TouchableOpacity>
+        )}
+
         <View style={styles.pointIndicator}>
           <Trophy size={isParentsMode ? 15 : 14} color="#B45309" style={{ marginRight: 4 }} />
           <Text

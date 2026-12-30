@@ -135,6 +135,7 @@ export default function App() {
   }, [currentScreen]);
 
   const handleNavigateFamily = useCallback(() => setCurrentScreen('family'), []);
+  const handleNavigateCalendar = useCallback(() => setCurrentScreen('calendar'), []);
   const handleResetToHome = useCallback(() => setCurrentScreen('home'), []);
   const handleSwitchUser = useCallback(
     (memberOrKey: any) => {
@@ -232,6 +233,7 @@ export default function App() {
           userId={homeModeUserId}
           currentScreen={currentScreen}
           onPressLogo={handleResetToHome}
+          onPressCalendar={handleNavigateCalendar}
           onPressProfile={handleNavigateFamily}
         />
 
