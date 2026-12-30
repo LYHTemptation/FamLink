@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
 
-  // 2x2 Color Collage Preview
+  // Adaptive Color Collage Preview (1~4 slots + +N overlay for 5~10 photos)
   collageCol: {
     width: 112,
     flexShrink: 0,
@@ -249,18 +249,37 @@ const styles = StyleSheet.create({
   collageGrid: {
     width: 112,
     height: 112,
+    gap: 4,
+  },
+  collageRow: {
+    flex: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 4,
   },
   collageCell: {
-    width: 54,
-    height: 54,
+    flex: 1,
     borderRadius: 11,
     overflow: 'hidden',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  collageOverflowOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28, 25, 23, 0.58)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  collageOverflowText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: colors.text.inverse,
+    letterSpacing: -0.3,
   },
   collageImage: {
     width: '100%',
@@ -1022,10 +1041,16 @@ const styles = StyleSheet.create({
     gap: 4,
     marginBottom: 9,
   },
+  postcardMiniCollageDense: {
+    gap: 3,
+  },
   postcardMiniCollageRow: {
     flex: 1,
     flexDirection: 'row',
     gap: 4,
+  },
+  postcardMiniCollageRowDense: {
+    gap: 3,
   },
   postcardMiniCell: {
     flex: 1,
@@ -1034,6 +1059,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  postcardMiniCellDense: {
+    borderRadius: 6,
   },
   postcardMiniImage: {
     width: '100%',
@@ -1151,10 +1179,16 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 16,
   },
+  postcardLargeCollageDense: {
+    gap: 5,
+  },
   postcardLargeCollageRow: {
     flex: 1,
     flexDirection: 'row',
     gap: 8,
+  },
+  postcardLargeCollageRowDense: {
+    gap: 5,
   },
   postcardLargeCell: {
     flex: 1,
@@ -1164,6 +1198,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  postcardLargeCellDense: {
+    borderRadius: 10,
   },
   postcardLargeCellAuthorPill: {
     position: 'absolute',
@@ -1175,10 +1212,20 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     maxWidth: '88%',
   },
+  postcardLargeCellAuthorPillCompact: {
+    left: 4,
+    bottom: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    maxWidth: '90%',
+  },
   postcardLargeCellAuthorText: {
     fontSize: 11.5,
     fontWeight: '700',
     color: colors.text.inverse,
+  },
+  postcardLargeCellAuthorTextCompact: {
+    fontSize: 10,
   },
   postcardDashedDivider: {
     borderTopWidth: 1.5,

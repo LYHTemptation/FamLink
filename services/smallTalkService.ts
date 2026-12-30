@@ -166,7 +166,7 @@ export function getTopicForDateFromList(
   const diff = d.getTime() - start.getTime();
   const oneDay = 1000 * 60 * 60 * 24;
   const dayOfYear = Math.floor(diff / oneDay);
-  const index = Math.abs(dayOfYear) % list.length;
+  const index = Math.max(0, dayOfYear - 1) % list.length;
 
   const item = list[index];
   const qText =

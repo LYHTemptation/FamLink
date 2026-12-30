@@ -68,12 +68,17 @@ import PhotobookHudModals from './photobook/PhotobookHudModals';
 import PhotobookEditorModals from './photobook/PhotobookEditorModals';
 import {
   extractPhotobookChatPhotos,
+  buildColorCollageUri,
   PhotobookChatPhotoItem,
 } from './photobook/photobookPhotoHelpers';
+import PhotobookPhotoContent from './photobook/PhotobookPhotoContent';
 import {
   extractFeedReactions,
   parseColorMissionText,
+  buildFeedTimeline,
+  buildWeeklyColorArchive,
 } from './feed/feedTimelineHelpers';
+import type { WeeklyColorArchiveEntry } from './feed/colorChallengeConstants';
 import PhotobookOrderModal, {
   runOrderPreFlightCheck,
 } from './photobook/PhotobookOrderModal';
@@ -568,6 +573,25 @@ export default function PhotobookStudioScreen({
     [chatPhotos]
   );
 
+  // 주간 컬러 챌린지 1~10장 합본 콜라주 목록 및 주차별 맵 (포토북 슬롯 배치·렌더링용)
+  const { weeklyColorCollages, colorCollagesByWeekKey } = useMemo(() => {
+    const timeline = buildFeedTimeline(messages, {
+      totalMembers: Math.max(1, familyMembers.length || 1),
+    });
+    const archive = buildWeeklyColorArchive(timeline.posts, {
+      totalMembers: Math.max(1, familyMembers.length || 1),
+    });
+    const entries = archive.entries.filter((e) => e.collagePhotos.length > 0);
+    const byWeek: Record<string, WeeklyColorArchiveEntry> = {};
+    for (const entry of entries) {
+      byWeek[entry.weekKey] = entry;
+    }
+    return {
+      weeklyColorCollages: entries,
+      colorCollagesByWeekKey: byWeek,
+    };
+  }, [messages, familyMembers.length]);
+
   // 임의의 스프레드 번호에 할당된 사진 목록 반환 헬퍼
   const getSpreadPhotos = useCallback(
     (sIdx: number): string[] => {
@@ -576,6 +600,11 @@ export default function PhotobookStudioScreen({
       const sDef = SPREAD_DEFINITIONS[sIdx];
       if (sDef?.category === 'color_challenge') {
         const colorIdx = sIdx - 7;
+        const matchedCollage = weeklyColorCollages[colorIdx];
+        if (matchedCollage) {
+          const collageUri = buildColorCollageUri(matchedCollage.weekKey);
+          return [collageUri, collageUri, collageUri, collageUri];
+        }
         const matchedColorPhoto = colorChallengePhotoItems[colorIdx];
         if (matchedColorPhoto?.uri) {
           return [
@@ -597,7 +626,7 @@ export default function PhotobookStudioScreen({
       }
       return [];
     },
-    [spreadPhotos, chatPhotos, colorChallengePhotoItems]
+    [spreadPhotos, chatPhotos, colorChallengePhotoItems, weeklyColorCollages]
   );
 
   // 최종 겉표지 대표 사진
@@ -1097,6 +1126,7 @@ export default function PhotobookStudioScreen({
             bookTitle={bookTitle}
             coverSignature={coverSignature}
             effectiveCoverPhoto={effectiveCoverPhoto}
+            colorCollagesByWeekKey={colorCollagesByWeekKey}
             theme={currentTheme}
             fontStyle={fontStyle}
             fontScale={fontScale}
@@ -1363,7 +1393,11 @@ export default function PhotobookStudioScreen({
                 activeOpacity={0.85}
               >
                 {primaryPhotoUri ? (
-                  <Image source={{ uri: primaryPhotoUri }} style={styles.slotImageFull} resizeMode="cover" />
+                  <PhotobookPhotoContent
+                    uri={primaryPhotoUri}
+                    style={styles.slotImageFull}
+                    colorCollagesByWeekKey={colorCollagesByWeekKey}
+                  />
                 ) : (
                   <View style={styles.emptySlotPlaceholder}><Camera size={18} color="#A8A29E" /></View>
                 )}
@@ -1377,7 +1411,11 @@ export default function PhotobookStudioScreen({
                 activeOpacity={0.85}
               >
                 {secondaryPhotoUri ? (
-                  <Image source={{ uri: secondaryPhotoUri }} style={styles.slotImageFull} resizeMode="cover" />
+                  <PhotobookPhotoContent
+                    uri={secondaryPhotoUri}
+                    style={styles.slotImageFull}
+                    colorCollagesByWeekKey={colorCollagesByWeekKey}
+                  />
                 ) : (
                   <View style={styles.emptySlotPlaceholder}><Camera size={18} color="#A8A29E" /></View>
                 )}
@@ -1393,7 +1431,11 @@ export default function PhotobookStudioScreen({
               activeOpacity={0.85}
             >
               {primaryPhotoUri ? (
-                <Image source={{ uri: primaryPhotoUri }} style={styles.slotImageFull} resizeMode="cover" />
+                <PhotobookPhotoContent
+                  uri={primaryPhotoUri}
+                  style={styles.slotImageFull}
+                  colorCollagesByWeekKey={colorCollagesByWeekKey}
+                />
               ) : (
                 <View style={styles.emptySlotPlaceholder}>
                   <Camera size={26} color="#A8A29E" />
@@ -1613,7 +1655,11 @@ export default function PhotobookStudioScreen({
           activeOpacity={0.85}
         >
           {hybridPhotoUri ? (
-            <Image source={{ uri: hybridPhotoUri }} style={styles.slotImageFull} resizeMode="cover" />
+            <PhotobookPhotoContent
+              uri={hybridPhotoUri}
+              style={styles.slotImageFull}
+              colorCollagesByWeekKey={colorCollagesByWeekKey}
+            />
           ) : (
             <View style={styles.emptySlotPlaceholder}>
               <Camera size={22} color="#A8A29E" />
@@ -1707,6 +1753,7 @@ export default function PhotobookStudioScreen({
     customGalleryPhotos,
     setCustomGalleryPhotos,
     chatPhotos,
+    weeklyColorCollages,
     spreadPhotos,
     setSpreadPhotos,
     setCoverPhoto,
@@ -1849,7 +1896,12 @@ export default function PhotobookStudioScreen({
           <View style={[styles.overviewThumbCoverInner, { paddingLeft: 14 }]}>
             <View style={styles.overviewThumbCoverPhotoBox}>
               {effectiveCoverPhoto ? (
-                <Image source={{ uri: effectiveCoverPhoto }} style={styles.overviewThumbPhoto} resizeMode="cover" />
+                <PhotobookPhotoContent
+                  uri={effectiveCoverPhoto}
+                  style={styles.overviewThumbPhoto}
+                  colorCollagesByWeekKey={colorCollagesByWeekKey}
+                  compact
+                />
               ) : (
                 <Camera size={22} color="#A8A29E" />
               )}
@@ -1939,7 +1991,12 @@ export default function PhotobookStudioScreen({
 
         {isPhotoPage ? (
           photoUri ? (
-            <Image source={{ uri: photoUri }} style={styles.overviewThumbPhoto} resizeMode="cover" />
+            <PhotobookPhotoContent
+              uri={photoUri}
+              style={styles.overviewThumbPhoto}
+              colorCollagesByWeekKey={colorCollagesByWeekKey}
+              compact
+            />
           ) : (
             <View style={styles.overviewThumbEmpty}>
               <Camera size={22} color="#A8A29E" />

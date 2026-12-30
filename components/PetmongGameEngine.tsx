@@ -1153,7 +1153,7 @@ function PetmongGameEngine({
                     )
                   ) : (
                     <Text style={styles.petEmojiSprite}>
-                      {evolvedEmoji || character.emoji || '🐶'}
+                      {character.emoji || evolvedEmoji || '🐶'}
                     </Text>
                   )}
                 </Animated.View>

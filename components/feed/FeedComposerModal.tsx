@@ -361,7 +361,7 @@ export default function FeedComposerModal({
                       이번 주 컬러 챌린지로 올리기
                     </Text>
                     <Text style={styles.challengeToggleSub}>
-                      {color.name} ({color.shortTag}) · 사진 필수 (2×2 콜라주·도감 반영)
+                      {color.name} ({color.shortTag}) · 사진 필수 (컬러 콜라주·도감 반영)
                     </Text>
                   </View>
                 </View>

@@ -24,7 +24,29 @@ export interface PhotobookChatPhotoItem {
   colorSpec?: PhotobookChatPhotoColorSpec | null;
 }
 
-export type PhotobookPhotoTrayFilter = 'all' | 'color_challenge';
+export type PhotobookPhotoTrayFilter = 'all' | 'color_collage' | 'color_challenge';
+
+export const COLOR_COLLAGE_URI_PREFIX = 'color-collage://';
+
+/**
+ * 주차 키('2026-W16')를 포토북 슬롯용 가상 컬러 콜라주 URI로 변환합니다.
+ * 예: 'color-collage://2026-W16'
+ */
+export function buildColorCollageUri(weekKey: string): string {
+  const clean = String(weekKey || '').trim().toUpperCase();
+  return clean ? `${COLOR_COLLAGE_URI_PREFIX}${clean}` : '';
+}
+
+/**
+ * 포토북 슬롯 URI가 주간 컬러 콜라주('color-collage://YYYY-Www')이면 주차 키를 반환합니다.
+ */
+export function parseColorCollageWeekKey(uri?: string | null): string | null {
+  if (typeof uri !== 'string') return null;
+  const trimmed = uri.trim();
+  if (!trimmed.toLowerCase().startsWith(COLOR_COLLAGE_URI_PREFIX)) return null;
+  const weekKey = trimmed.slice(COLOR_COLLAGE_URI_PREFIX.length).trim().toUpperCase();
+  return weekKey || null;
+}
 
 export interface ParsedColorMissionLike {
   weekKey: string;

@@ -280,3 +280,24 @@ test('5. Color challenge photos are tagged with colorSpec and filterable in Phot
   );
   assert.match(stylesSrc, /colorChallengeThumbBadge:\s*\{[\s\S]*?position:\s*'absolute'[\s\S]*?top:\s*4[\s\S]*?left:\s*4/);
 });
+
+test('6. Weekly color collages (1~10 photos) can be inserted directly into photobook slots via color-collage:// URI', async () => {
+  const { buildColorCollageUri, parseColorCollageWeekKey } = await import(
+    '../components/photobook/photobookPhotoHelpers.ts'
+  );
+  assert.equal(buildColorCollageUri('2026-W16'), 'color-collage://2026-W16');
+  assert.equal(buildColorCollageUri('  2026-w05  '), 'color-collage://2026-W05');
+  assert.equal(buildColorCollageUri(''), '');
+
+  assert.equal(parseColorCollageWeekKey('color-collage://2026-W16'), '2026-W16');
+  assert.equal(parseColorCollageWeekKey('COLOR-COLLAGE://2026-w05'), '2026-W05');
+  assert.equal(parseColorCollageWeekKey('https://example.com/photo.jpg'), null);
+  assert.equal(parseColorCollageWeekKey(null), null);
+
+  assert.equal(studioSrc.includes('PhotobookPhotoContent'), true);
+  assert.equal(studioSrc.includes('colorCollagesByWeekKey'), true);
+  assert.equal(studioSrc.includes('weeklyColorCollages'), true);
+  assert.equal(editorModalsSrc.includes("setPhotoTrayFilter('color_collage')"), true);
+  assert.equal(editorModalsSrc.includes('컬러 콜라주 ({safeColorCollages.length})'), true);
+  assert.equal(editorModalsSrc.includes('buildColorCollageUri'), true);
+});

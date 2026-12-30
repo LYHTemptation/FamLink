@@ -1,6 +1,10 @@
 import { Platform, Share } from 'react-native';
 import { colors } from '../../theme/colors';
-import type { WeeklyColorArchiveEntry } from './colorChallengeConstants';
+import {
+  MAX_COLOR_COLLAGE_PHOTOS,
+  computeAdaptiveCollageRects,
+  type WeeklyColorArchiveEntry,
+} from './colorChallengeConstants';
 
 export const POSTCARD_CANVAS_WIDTH = 1080;
 export const POSTCARD_CANVAS_HEIGHT = 1350;
@@ -128,7 +132,7 @@ export function buildPostcardExportPayload(
   };
 
   const photos: PostcardExportPhoto[] = (entry.collagePhotos || [])
-    .slice(0, 4)
+    .slice(0, MAX_COLOR_COLLAGE_PHOTOS)
     .filter((p) => Boolean(p && typeof p.uri === 'string' && p.uri.trim()))
     .map((photo) => ({
       uri: photo.uri.trim(),
@@ -443,18 +447,22 @@ export function drawColorPostcardOnContext(
   );
   ctx.fillText(weekLines[0] || payload.weekLabel, titleX, headerTopY + 52);
 
-  // 4. 2×2 컬러 사진 콜라주 (700×700 중앙 배치)
+  // 4. 적응형 컬러 사진 콜라주 (700×700 중앙 배치, 1~10장 빈 칸 없는 벤토 그리드)
   const collageSize = 700;
-  const cellGap = 20;
-  const cellSize = (collageSize - cellGap) / 2;
+  const photoCount = payload.photos.length;
+  const cellGap = photoCount >= 7 ? 12 : photoCount >= 5 ? 16 : 20;
+  const cellRadius = photoCount >= 7 ? 16 : 22;
   const collageX = (W - collageSize) / 2;
   const collageY = headerTopY + 104;
+  const cellRects = computeAdaptiveCollageRects(photoCount, collageSize, cellGap);
 
-  for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
-    const col = slotIdx % 2;
-    const row = Math.floor(slotIdx / 2);
-    const cx = collageX + col * (cellSize + cellGap);
-    const cy = collageY + row * (cellSize + cellGap);
+  for (const rect of cellRects) {
+    const slotIdx = rect.index;
+    const cx = collageX + rect.x;
+    const cy = collageY + rect.y;
+    const cw = rect.width;
+    const ch = rect.height;
+    const minSide = Math.min(cw, ch);
 
     const photo = payload.photos[slotIdx];
     const img = loadedImages[slotIdx] || null;
@@ -462,11 +470,11 @@ export function drawColorPostcardOnContext(
     const imgH = img ? img.naturalHeight || img.height || 0 : 0;
 
     ctx.save();
-    drawRoundedRectPath(ctx, cx, cy, cellSize, cellSize, 22);
+    drawRoundedRectPath(ctx, cx, cy, cw, ch, cellRadius);
     ctx.clip();
 
     if (img && imgW > 0 && imgH > 0) {
-      const crop = computeCoverCropRect(imgW, imgH, cellSize, cellSize);
+      const crop = computeCoverCropRect(imgW, imgH, cw, ch);
       ctx.drawImage(
         img,
         crop.sx,
@@ -475,68 +483,77 @@ export function drawColorPostcardOnContext(
         crop.sh,
         cx,
         cy,
-        cellSize,
-        cellSize
+        cw,
+        ch
       );
     } else {
       // 빈 슬롯 또는 CORS/로드 실패 시 따뜻한 컬러 플레이스홀더 폴백
       ctx.fillStyle = payload.softBg;
-      ctx.fillRect(cx, cy, cellSize, cellSize);
+      ctx.fillRect(cx, cy, cw, ch);
+
+      const outerR = Math.max(24, Math.min(56, Math.round(minSide * 0.17)));
+      const innerR = Math.max(10, Math.min(22, Math.round(minSide * 0.07)));
+      const labelFontSize = Math.max(15, Math.min(22, Math.round(minSide * 0.08)));
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx + cellSize / 2, cy + cellSize / 2 - 10, 56, 0, Math.PI * 2);
+      ctx.arc(cx + cw / 2, cy + ch / 2 - 8, outerR, 0, Math.PI * 2);
       ctx.fillStyle = payload.swatchHex;
       ctx.globalAlpha = 0.2;
       ctx.fill();
       ctx.restore();
 
       ctx.beginPath();
-      ctx.arc(cx + cellSize / 2, cy + cellSize / 2 - 10, 22, 0, Math.PI * 2);
+      ctx.arc(cx + cw / 2, cy + ch / 2 - 8, innerR, 0, Math.PI * 2);
       ctx.fillStyle = payload.swatchHex;
       ctx.fill();
 
-      ctx.font = `700 22px ${FONT_FAMILY}`;
+      ctx.font = `700 ${labelFontSize}px ${FONT_FAMILY}`;
       ctx.fillStyle = payload.accentTextHex;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(
         `#${payload.colorName}`,
-        cx + cellSize / 2,
-        cy + cellSize / 2 + 56
+        cx + cw / 2,
+        cy + ch / 2 + outerR
       );
     }
 
     // 작성자 배지 (사진이 존재하는 슬롯)
     if (photo && photo.authorName) {
-      ctx.font = `700 21px ${FONT_FAMILY}`;
+      const isCompact = rect.colsInRow >= 3 || rect.rowCount >= 3;
+      const badgeFontSize = isCompact ? 16 : 21;
+      const padX = isCompact ? 10 : 15;
+      const pillH = isCompact ? 28 : 38;
+      const inset = isCompact ? 10 : 14;
+
+      ctx.font = `700 ${badgeFontSize}px ${FONT_FAMILY}`;
       const label = wrapCanvasText(
         (t) => ctx.measureText(t).width,
         photo.authorName,
-        cellSize - 56,
+        Math.max(48, cw - inset * 2 - padX * 2),
         1
       )[0];
       if (label) {
         const pillTextW = ctx.measureText(label).width;
-        const pillW = pillTextW + 30;
-        const pillH = 38;
-        const pillX = cx + 14;
-        const pillY = cy + cellSize - pillH - 14;
-        drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 19);
+        const pillW = Math.min(cw - inset * 2, pillTextW + padX * 2);
+        const pillX = cx + inset;
+        const pillY = cy + ch - pillH - inset;
+        drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
         ctx.fillStyle = 'rgba(28, 25, 23, 0.76)';
         ctx.fill();
 
         ctx.fillStyle = colors.text.inverse;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, pillX + 15, pillY + pillH / 2 + 1);
+        ctx.fillText(label, pillX + padX, pillY + pillH / 2 + 1);
       }
     }
 
     ctx.restore();
 
     // 셀 외곽선
-    drawRoundedRectPath(ctx, cx, cy, cellSize, cellSize, 22);
+    drawRoundedRectPath(ctx, cx, cy, cw, ch, cellRadius);
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = payload.borderHex;
     ctx.stroke();

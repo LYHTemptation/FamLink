@@ -513,3 +513,33 @@ test('Static UI & theme integrity checks for ColorArchiveModal, FeedStyles, and 
     assert.equal(src.includes('#F2F2F7'), false);
   }
 });
+
+test('drawColorPostcardOnContext renders 1 to 10 photos in adaptive Bento Grid without clipping or empty holes', () => {
+  for (const count of [1, 3, 5, 7, 10]) {
+    const photos = Array.from({ length: count }, (_, i) => ({
+      postId: `p-${i + 1}`,
+      uri: `https://example.com/photo-${i + 1}.jpg`,
+      senderKey: `m-${i + 1}`,
+      senderName: `가족${i + 1}`,
+    }));
+    const payload = buildPostcardExportPayload(
+      makeSampleEntry({
+        participantCount: count,
+        totalMembers: count,
+        collagePhotos: photos,
+      })
+    );
+    assert.equal(payload.photos.length, count);
+
+    const mockCanvas = createMockCanvas();
+    const loaded = photos.map(() => ({ naturalWidth: 1000, naturalHeight: 750 }));
+    drawColorPostcardOnContext(mockCanvas.ctx, payload, loaded);
+
+    assert.equal(mockCanvas.drawnImages.length, count);
+    for (const imgCall of mockCanvas.drawnImages) {
+      assert.ok(imgCall.dw > 0 && imgCall.dh > 0);
+      assert.ok(imgCall.dx >= 190 && imgCall.dx + imgCall.dw <= 890.01);
+      assert.ok(imgCall.dy >= 190 && imgCall.dy + imgCall.dh <= 890.01);
+    }
+  }
+});

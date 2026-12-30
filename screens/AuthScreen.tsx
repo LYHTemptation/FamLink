@@ -611,7 +611,7 @@ export default function AuthScreen({ onAuthComplete }: AuthScreenProps) {
               <View style={styles.signupHintBanner}>
                 <Sparkles size={14} color="#FF6B47" style={{ marginRight: 6 }} />
                 <Text style={styles.signupHintText}>
-                  프로필 아바타와 닉네임은 가입 후 [가족] 탭에서 언제든지 자유롭게 변경할 수 있어요!
+                  프로필 아바타와 닉네임은 가입 후 우상단 [내 가족] 메뉴에서 언제든지 자유롭게 변경할 수 있어요!
                 </Text>
               </View>
 

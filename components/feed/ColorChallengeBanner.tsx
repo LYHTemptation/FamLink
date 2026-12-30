@@ -8,6 +8,7 @@ import {
   WeeklyChallengeStats,
   WeeklyCollagePhotoItem,
   COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
+  getAdaptiveCollageRowCounts,
 } from './colorChallengeConstants';
 import styles from './FeedStyles';
 
@@ -19,8 +20,6 @@ export interface ColorChallengeBannerProps {
   onPressJoinChallenge: () => void;
   onPressCollagePhoto?: (photo: WeeklyCollagePhotoItem) => void;
 }
-
-const COLLAGE_SLOTS = [0, 1, 2, 3] as const;
 
 export default function ColorChallengeBanner({
   challenge,
@@ -195,56 +194,96 @@ export default function ColorChallengeBanner({
           </View>
         </View>
 
-        {/* 2×2 컬러 콜라주 미리보기 */}
+        {/* 적응형 컬러 콜라주 미리보기 (최대 4칸 + 5~10장 시 +N 배지) */}
         <View style={styles.collageCol}>
-          <View style={styles.collageGrid}>
-            {COLLAGE_SLOTS.map((slotIdx) => {
-              const photo = stats.collagePhotos[slotIdx];
-              if (photo) {
-                return (
-                  <TouchableOpacity
-                    key={`collage-${photo.postId}-${slotIdx}`}
-                    style={[
-                      styles.collageCell,
-                      { borderColor: color.borderHex },
-                    ]}
-                    activeOpacity={0.85}
-                    onPress={() => onPressCollagePhoto?.(photo)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`이번 주 컬러 챌린지 사진 ${slotIdx + 1} 크게 보기`}
-                  >
-                    <Image
-                      source={{ uri: photo.uri }}
-                      style={styles.collageImage}
-                      resizeMode="cover"
-                    />
-                  </TouchableOpacity>
-                );
-              }
+          {(() => {
+            const photoCount = stats.collagePhotos.length;
+            const previewSlotCount = stats.isAllParticipated
+              ? Math.min(4, Math.max(1, photoCount))
+              : Math.min(4, Math.max(1, totalMembers, photoCount));
+            const rowCounts = getAdaptiveCollageRowCounts(previewSlotCount);
+            const overflowCount = Math.max(0, photoCount - 4);
+            let cursor = 0;
 
-              return (
-                <TouchableOpacity
-                  key={`collage-empty-${slotIdx}`}
-                  style={[
-                    styles.collageCell,
-                    styles.collageEmptyCell,
-                    {
-                      backgroundColor: color.softBg,
-                      borderColor: color.borderHex,
-                    },
-                  ]}
-                  activeOpacity={0.75}
-                  onPress={onPressJoinChallenge}
-                  accessibilityRole="button"
-                  accessibilityLabel="이번 주 컬러 사진 올리기"
-                >
-                  <Camera size={16} color={color.accentTextHex} />
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+            return (
+              <View style={styles.collageGrid}>
+                {rowCounts.map((cols, rowIdx) => {
+                  const startIdx = cursor;
+                  cursor += cols;
+                  return (
+                    <View
+                      key={`banner-collage-row-${rowIdx}`}
+                      style={styles.collageRow}
+                    >
+                      {Array.from({ length: cols }, (_, colIdx) => {
+                        const slotIdx = startIdx + colIdx;
+                        const photo = stats.collagePhotos[slotIdx];
+                        const showOverflow =
+                          overflowCount > 0 && slotIdx === 3;
+
+                        if (photo) {
+                          return (
+                            <TouchableOpacity
+                              key={`collage-${photo.postId}-${slotIdx}`}
+                              style={[
+                                styles.collageCell,
+                                { borderColor: color.borderHex },
+                              ]}
+                              activeOpacity={0.85}
+                              onPress={() => onPressCollagePhoto?.(photo)}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                showOverflow
+                                  ? `이번 주 컬러 챌린지 사진 외 ${overflowCount}장 더 보기`
+                                  : `이번 주 컬러 챌린지 사진 ${slotIdx + 1} 크게 보기`
+                              }
+                            >
+                              <Image
+                                source={{ uri: photo.uri }}
+                                style={styles.collageImage}
+                                resizeMode="cover"
+                              />
+                              {showOverflow && (
+                                <View style={styles.collageOverflowOverlay}>
+                                  <Text style={styles.collageOverflowText}>
+                                    +{overflowCount}
+                                  </Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        }
+
+                        return (
+                          <TouchableOpacity
+                            key={`collage-empty-${slotIdx}`}
+                            style={[
+                              styles.collageCell,
+                              styles.collageEmptyCell,
+                              {
+                                backgroundColor: color.softBg,
+                                borderColor: color.borderHex,
+                              },
+                            ]}
+                            activeOpacity={0.75}
+                            onPress={onPressJoinChallenge}
+                            accessibilityRole="button"
+                            accessibilityLabel="이번 주 컬러 사진 올리기"
+                          >
+                            <Camera size={16} color={color.accentTextHex} />
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })()}
           <Text style={[styles.collageCaption, { fontSize: fs(11) }]}>
-            컬러 콜라주 ({stats.collagePhotos.length}/4)
+            {stats.collagePhotos.length > 0
+              ? `컬러 콜라주 (${stats.collagePhotos.length}장)`
+              : `컬러 콜라주 (0/${Math.min(10, totalMembers)})`}
           </Text>
         </View>
       </View>

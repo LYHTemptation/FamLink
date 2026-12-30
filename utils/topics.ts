@@ -55,7 +55,7 @@ export function getTopicForDate(date: Date | string | number = new Date()): stri
   const oneDay = 1000 * 60 * 60 * 24;
   const dayOfYear = Math.floor(diff / oneDay);
 
-  const index = Math.abs(dayOfYear) % PREDEFINED_TOPICS.length;
+  const index = Math.max(0, dayOfYear - 1) % PREDEFINED_TOPICS.length;
   return stripEmojis(PREDEFINED_TOPICS[index]);
 }
 

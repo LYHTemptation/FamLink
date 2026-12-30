@@ -9,6 +9,7 @@ import {
   getColorSpecById,
   getIsoWeekInfo,
   formatWeekKeyLabel,
+  computeWeeklyCollageLimit,
   type WeeklyColorSpec,
   type ParsedColorMission,
   type ParsedFeedComment,
@@ -534,12 +535,19 @@ export function buildFeedTimeline(
     return hydrated;
   });
 
-  // 2×2 콜라주: 서로 다른 가족 구성원의 최신 사진을 우선 1장씩 배치한 뒤, 남는 칸을 추가 사진으로 채움
-  const collagePhotos = selectWeeklyCollagePhotos(allMissionPhotoCandidates, 4);
-
   const participantKeys = Array.from(participantSet);
   const participantCount = participantKeys.length;
   const effectiveTotalMembers = Math.max(totalMembers, participantCount);
+  const collageLimit = computeWeeklyCollageLimit(
+    effectiveTotalMembers,
+    participantCount
+  );
+
+  // 적응형 컬러 콜라주(최대 10장): 서로 다른 가족 구성원의 최신 사진을 우선 1장씩 배치한 뒤, 남는 칸을 추가 사진으로 채움
+  const collagePhotos = selectWeeklyCollagePhotos(
+    allMissionPhotoCandidates,
+    collageLimit
+  );
 
   return {
     posts,
@@ -748,7 +756,11 @@ export function buildWeeklyColorArchive(
         ? 'in_progress'
         : 'archived';
 
-    const collagePhotos = selectWeeklyCollagePhotos(photoCandidates, 4);
+    const collageLimit = computeWeeklyCollageLimit(
+      effectiveTotalMembers,
+      participantCount
+    );
+    const collagePhotos = selectWeeklyCollagePhotos(photoCandidates, collageLimit);
     const memos = memoOrderKeys
       .map((k) => memoBySender.get(k))
       .filter((m): m is WeeklyArchiveMemoItem => Boolean(m));

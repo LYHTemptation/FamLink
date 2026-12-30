@@ -3906,6 +3906,44 @@ const styles = StyleSheet.create({
     backgroundColor: '#FF6B47',
     flex: 1,
   },
+  collagePickerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  collagePickerCard: {
+    width: '48%',
+    backgroundColor: '#FFFDF9',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 8,
+    overflow: 'hidden',
+  },
+  collagePickerPreviewBox: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 10,
+    overflow: 'hidden',
+    marginBottom: 7,
+  },
+  collagePickerMeta: {
+    gap: 2,
+  },
+  collagePickerColorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  collagePickerColorName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  collagePickerWeekText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#78716C',
+  },
 });
 
 

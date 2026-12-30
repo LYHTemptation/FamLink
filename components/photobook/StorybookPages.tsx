@@ -9,12 +9,15 @@ import {
 } from 'react-native';
 import { Camera, Edit3 } from 'lucide-react-native';
 import { StudioTheme } from './photobookConstants';
+import PhotobookPhotoContent from './PhotobookPhotoContent';
+import type { WeeklyColorArchiveEntry } from '../feed/colorChallengeConstants';
 
 export interface StorybookCoverViewProps {
   volumeNumber: string;
   bookTitle: string;
   coverSignature?: string;
   effectiveCoverPhoto: string | null;
+  colorCollagesByWeekKey?: Record<string, WeeklyColorArchiveEntry>;
   theme: StudioTheme;
   fontStyle: TextStyle;
   fontScale: number;
@@ -36,6 +39,7 @@ export function StorybookCoverView({
   bookTitle,
   coverSignature,
   effectiveCoverPhoto,
+  colorCollagesByWeekKey,
   theme,
   fontStyle,
   fontScale,
@@ -161,10 +165,11 @@ export function StorybookCoverView({
         disabled={isViewer}
       >
         {effectiveCoverPhoto ? (
-          <Image
-            source={{ uri: effectiveCoverPhoto }}
+          <PhotobookPhotoContent
+            uri={effectiveCoverPhoto}
             style={styles.coverBottomPhotoImg}
-            resizeMode="cover"
+            colorCollagesByWeekKey={colorCollagesByWeekKey}
+            compact={isCompact}
           />
         ) : (
           <View style={[styles.coverBottomPhotoEmpty, { borderTopColor: theme.border || '#E2D9C5' }]}>

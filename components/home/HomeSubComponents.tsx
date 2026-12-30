@@ -634,11 +634,15 @@ function HomeModeSelectModalComponent({
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  fontSize: 15.5,
+                  fontSize: 14.5,
                   fontWeight: '800',
                   color: colors.text.primary,
                   marginBottom: 3,
+                  letterSpacing: -0.3,
                 }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
               >
                 부모님과 함께 (안부 · 추억 · 큰 글씨)
               </Text>

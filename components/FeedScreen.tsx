@@ -785,20 +785,22 @@ export default function FeedScreen({
         keyboardShouldPersistTaps="handled"
       />
 
-      {/* 우하단 플로팅 '+ 기록 올리기' 버튼 */}
-      <TouchableOpacity
-        style={styles.fabButton}
-        onPress={() => {
-          setEditingPost(null);
-          handleOpenComposer(false);
-        }}
-        activeOpacity={0.88}
-        accessibilityRole="button"
-        accessibilityLabel="새 피드 기록 올리기"
-      >
-        <Plus size={18} color={colors.text.inverse} />
-        <Text style={[styles.fabButtonText, { fontSize: fs(14) }]}>기록 올리기</Text>
-      </TouchableOpacity>
+      {/* 우하단 플로팅 '+ 기록 올리기' 버튼 (빈 피드에서는 빈 상태 카드 CTA와 중복 방지) */}
+      {filteredPosts.length > 0 && (
+        <TouchableOpacity
+          style={styles.fabButton}
+          onPress={() => {
+            setEditingPost(null);
+            handleOpenComposer(false);
+          }}
+          activeOpacity={0.88}
+          accessibilityRole="button"
+          accessibilityLabel="새 피드 기록 올리기"
+        >
+          <Plus size={18} color={colors.text.inverse} />
+          <Text style={[styles.fabButtonText, { fontSize: fs(14) }]}>기록 올리기</Text>
+        </TouchableOpacity>
+      )}
 
       {/* 기록 작성 / 수정 모달 */}
       <FeedComposerModal

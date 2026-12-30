@@ -42,10 +42,13 @@ import styles from './PhotobookStyles';
 import { PhotobookVolumeOption } from './usePhotobookSync';
 import {
   filterPhotobookChatPhotos,
+  buildColorCollageUri,
   PhotobookChatPhotoColorSpec,
   PhotobookChatPhotoItem,
   PhotobookPhotoTrayFilter,
 } from './photobookPhotoHelpers';
+import PhotobookPhotoContent from './PhotobookPhotoContent';
+import type { WeeklyColorArchiveEntry } from '../feed/colorChallengeConstants';
 
 export type { PhotobookChatPhotoColorSpec, PhotobookChatPhotoItem };
 
@@ -61,6 +64,7 @@ export interface PhotobookEditorModalsProps {
   customGalleryPhotos: string[];
   setCustomGalleryPhotos: React.Dispatch<React.SetStateAction<string[]>>;
   chatPhotos: PhotobookChatPhotoItem[];
+  weeklyColorCollages?: WeeklyColorArchiveEntry[];
   spreadPhotos: Record<string | number, string[]>;
   setSpreadPhotos: React.Dispatch<React.SetStateAction<Record<string | number, string[]>>>;
   setCoverPhoto: React.Dispatch<React.SetStateAction<string | null>>;
@@ -132,6 +136,7 @@ export default function PhotobookEditorModals({
   customGalleryPhotos,
   setCustomGalleryPhotos,
   chatPhotos,
+  weeklyColorCollages = [],
   spreadPhotos,
   setSpreadPhotos,
   setCoverPhoto,
@@ -198,6 +203,19 @@ export default function PhotobookEditorModals({
     () => filterPhotobookChatPhotos(safeChatPhotos, 'color_challenge'),
     [safeChatPhotos]
   );
+
+  const safeColorCollages = useMemo(
+    () => (Array.isArray(weeklyColorCollages) ? weeklyColorCollages.filter((e) => e?.collagePhotos?.length > 0) : []),
+    [weeklyColorCollages]
+  );
+
+  const colorCollagesByWeekKey = useMemo(() => {
+    const map: Record<string, WeeklyColorArchiveEntry> = {};
+    for (const entry of safeColorCollages) {
+      map[entry.weekKey] = entry;
+    }
+    return map;
+  }, [safeColorCollages]);
 
   const displayedChatPhotos = useMemo(
     () => filterPhotobookChatPhotos(safeChatPhotos, photoTrayFilter),
@@ -609,10 +627,12 @@ export default function PhotobookEditorModals({
             </View>
           )}
 
-          {/* B. 가족 피드 공유 사진 목록 */}
+          {/* B. 가족 피드 공유 사진 & 주간 컬러 콜라주 목록 */}
           <View style={{ width: '100%' }}>
             <Text style={styles.photoTraySectionTitle}>
-              가족 공유 사진 ({displayedChatPhotos.length}장)
+              {photoTrayFilter === 'color_collage'
+                ? `주간 컬러 콜라주 (${safeColorCollages.length}주)`
+                : `가족 공유 사진 (${displayedChatPhotos.length}장)`}
             </Text>
 
             <View style={styles.photoTrayFilterRow}>
@@ -639,6 +659,31 @@ export default function PhotobookEditorModals({
               <TouchableOpacity
                 style={[
                   styles.photoTrayFilterChip,
+                  photoTrayFilter === 'color_collage' && styles.photoTrayFilterChipActive,
+                ]}
+                onPress={() => setPhotoTrayFilter('color_collage')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: photoTrayFilter === 'color_collage' }}
+              >
+                <Palette
+                  size={13}
+                  color={photoTrayFilter === 'color_collage' ? '#FF6B47' : '#78716C'}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.photoTrayFilterChipText,
+                    photoTrayFilter === 'color_collage' && styles.photoTrayFilterChipTextActive,
+                  ]}
+                >
+                  컬러 콜라주 ({safeColorCollages.length})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.photoTrayFilterChip,
                   photoTrayFilter === 'color_challenge' && styles.photoTrayFilterChipActive,
                 ]}
                 onPress={() => setPhotoTrayFilter('color_challenge')}
@@ -646,11 +691,6 @@ export default function PhotobookEditorModals({
                 accessibilityRole="button"
                 accessibilityState={{ selected: photoTrayFilter === 'color_challenge' }}
               >
-                <Palette
-                  size={13}
-                  color={photoTrayFilter === 'color_challenge' ? '#FF6B47' : '#78716C'}
-                  strokeWidth={2.2}
-                />
                 <Text
                   style={[
                     styles.photoTrayFilterChipText,
@@ -662,7 +702,69 @@ export default function PhotobookEditorModals({
               </TouchableOpacity>
             </View>
 
-            {displayedChatPhotos.length === 0 ? (
+            {photoTrayFilter === 'color_collage' ? (
+              safeColorCollages.length === 0 ? (
+                <View style={styles.emptyNotice}>
+                  <Palette size={30} color="#A8A29E" style={{ marginBottom: 6 }} />
+                  <Text style={styles.emptyNoticeText}>
+                    아직 완성된 주간 컬러 콜라주가 없습니다.
+                  </Text>
+                  <Text style={styles.emptyNoticeSubText}>
+                    가족 피드에서 주간 컬러 챌린지 사진을 올리면 가족 합본 콜라주를 바로 포토북에 넣을 수 있어요!
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.collagePickerGrid}>
+                  {safeColorCollages.map((entry) => {
+                    const spec = entry.colorSpec;
+                    const collageUri = buildColorCollageUri(entry.weekKey);
+                    return (
+                      <TouchableOpacity
+                        key={`collage-pick-${entry.weekKey}`}
+                        style={[
+                          styles.collagePickerCard,
+                          { borderColor: spec?.borderHex || '#E7E0D5' },
+                        ]}
+                        onPress={() => handleSelectPhoto(collageUri)}
+                        activeOpacity={0.84}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${entry.weekLabel} ${spec?.name || '컬러'} 콜라주 선택`}
+                      >
+                        <View style={styles.collagePickerPreviewBox}>
+                          <PhotobookPhotoContent
+                            uri={collageUri}
+                            colorCollagesByWeekKey={colorCollagesByWeekKey}
+                            compact
+                          />
+                        </View>
+                        <View style={styles.collagePickerMeta}>
+                          <View style={styles.collagePickerColorRow}>
+                            <View
+                              style={[
+                                styles.colorChallengeThumbDot,
+                                { backgroundColor: spec?.hex || '#FF6B47' },
+                              ]}
+                            />
+                            <Text
+                              style={[
+                                styles.collagePickerColorName,
+                                { color: spec?.accentTextHex || '#1C1917' },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {spec?.name || '컬러'} ({entry.collagePhotos.length}장)
+                            </Text>
+                          </View>
+                          <Text style={styles.collagePickerWeekText} numberOfLines={1}>
+                            {entry.weekLabel}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )
+            ) : displayedChatPhotos.length === 0 ? (
               photoTrayFilter === 'color_challenge' ? (
                 <View style={styles.emptyNotice}>
                   <Palette size={30} color="#A8A29E" style={{ marginBottom: 6 }} />

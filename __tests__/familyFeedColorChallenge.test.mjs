@@ -30,6 +30,10 @@ const {
   formatWeekKeyLabel,
   getQuarterLabelForWeekKey,
   COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS,
+  MAX_COLOR_COLLAGE_PHOTOS,
+  getAdaptiveCollageRowCounts,
+  computeAdaptiveCollageRects,
+  computeWeeklyCollageLimit,
 } = await import('../components/feed/colorChallengeConstants.ts');
 const {
   serializeColorMissionText,
@@ -841,4 +845,64 @@ test('buildWeeklyColorArchive tracks repeat color counts, completed rounds, and 
   assert.equal(multiRoundArchive.currentRoundCollectedCount, 2);
   assert.equal(multiRoundArchive.collectedCountByColorId[WEEKLY_COLOR_PALETTE[0].id], 2);
   assert.equal(multiRoundArchive.collectedCountByColorId[WEEKLY_COLOR_PALETTE[2].id], 1);
+});
+
+test('Adaptive Bento Grid collage supports 1 to 10 family members with zero empty holes', () => {
+  assert.equal(MAX_COLOR_COLLAGE_PHOTOS, 10);
+  assert.deepEqual(getAdaptiveCollageRowCounts(0), [2, 2]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(1), [1]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(2), [2]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(3), [1, 2]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(4), [2, 2]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(5), [2, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(6), [3, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(7), [2, 2, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(8), [2, 3, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(9), [3, 3, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(10), [3, 4, 3]);
+  assert.deepEqual(getAdaptiveCollageRowCounts(15), [3, 4, 3]);
+
+  // Every count 1..10 produces exact cell count matching photoCount and stays within bounds
+  for (let n = 1; n <= 10; n++) {
+    const rects = computeAdaptiveCollageRects(n, 700, 12);
+    assert.equal(rects.length, n, `count=${n} should produce exactly ${n} cells`);
+    for (const r of rects) {
+      assert.ok(r.width > 0 && r.height > 0);
+      assert.ok(r.x >= 0 && r.y >= 0);
+      assert.ok(r.x + r.width <= 700.01);
+      assert.ok(r.y + r.height <= 700.01);
+    }
+  }
+
+  // Family scale collage limit: 1~4 -> 4, 5~10 -> N, 12 -> capped at 10
+  assert.equal(computeWeeklyCollageLimit(2, 2), 4);
+  assert.equal(computeWeeklyCollageLimit(3, 3), 4);
+  assert.equal(computeWeeklyCollageLimit(7, 5), 7);
+  assert.equal(computeWeeklyCollageLimit(10, 10), 10);
+  assert.equal(computeWeeklyCollageLimit(14, 12), 10);
+
+  // 10-member family: all 10 unique members' photos are included in weekly collage & archive
+  const tenMessages = Array.from({ length: 10 }, (_, i) => ({
+    id: `m-${i + 1}`,
+    text: serializeColorMissionText('2026-W20', 'forest_green', `가족 ${i + 1}의 초록`),
+    image: `https://example.com/green-${i + 1}.jpg`,
+    profile_id: `member-${i + 1}`,
+    senderName: `구성원${i + 1}`,
+    created_at: `2026-05-12T0${i}:00:00Z`,
+  }));
+
+  const timeline = buildFeedTimeline(tenMessages, {
+    currentWeekKey: '2026-W20',
+    totalMembers: 10,
+  });
+  assert.equal(timeline.weeklyChallengeStats.isAllParticipated, true);
+  assert.equal(timeline.weeklyChallengeStats.participantCount, 10);
+  assert.equal(timeline.weeklyChallengeStats.collagePhotos.length, 10);
+
+  const archive = buildWeeklyColorArchive(timeline.posts, {
+    currentWeekKey: '2026-W20',
+    totalMembers: 10,
+  });
+  assert.equal(archive.entries[0].collagePhotos.length, 10);
+  assert.equal(archive.entries[0].status, 'completed');
 });

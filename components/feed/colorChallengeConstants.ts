@@ -157,6 +157,95 @@ export type FeedFilterType = 'all' | 'weekly_color' | 'photos';
 
 export const COLOR_CHALLENGE_ALL_PARTICIPATED_POINTS = 30;
 export const FEED_HEART_EMOJI = '❤️';
+export const MAX_COLOR_COLLAGE_PHOTOS = 10;
+
+export interface AdaptiveCollageCellRect {
+  index: number;
+  row: number;
+  col: number;
+  colsInRow: number;
+  rowCount: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 1~10장 사진 개수에 따라 빈 칸이 0개인 벤토 그리드(Bento Grid) 행별 셀 개수 배열을 반환합니다.
+ * - 0장: [2, 2] (빈 플레이스홀더 4칸)
+ * - 1장: [1] / 2장: [2] / 3장: [1, 2] / 4장: [2, 2]
+ * - 5장: [2, 3] / 6장: [3, 3] / 7장: [2, 2, 3] / 8장: [2, 3, 3]
+ * - 9장: [3, 3, 3] / 10장+: [3, 4, 3]
+ */
+export function getAdaptiveCollageRowCounts(photoCount: number): number[] {
+  const count = Math.floor(Number(photoCount) || 0);
+  if (count <= 0) return [2, 2];
+  if (count === 1) return [1];
+  if (count === 2) return [2];
+  if (count === 3) return [1, 2];
+  if (count === 4) return [2, 2];
+  if (count === 5) return [2, 3];
+  if (count === 6) return [3, 3];
+  if (count === 7) return [2, 2, 3];
+  if (count === 8) return [2, 3, 3];
+  if (count === 9) return [3, 3, 3];
+  return [3, 4, 3];
+}
+
+/**
+ * 정사각형 콜라주 영역(collageSize × collageSize) 내 각 셀의 픽셀 좌표를 계산합니다.
+ */
+export function computeAdaptiveCollageRects(
+  photoCount: number,
+  collageSize: number,
+  gap: number
+): AdaptiveCollageCellRect[] {
+  const rowCounts = getAdaptiveCollageRowCounts(photoCount);
+  const rowCount = rowCounts.length;
+  const safeSize = Math.max(1, collageSize);
+  const safeGap = Math.max(0, gap);
+  const rowHeight = (safeSize - safeGap * (rowCount - 1)) / rowCount;
+
+  const rects: AdaptiveCollageCellRect[] = [];
+  let index = 0;
+  for (let row = 0; row < rowCount; row++) {
+    const colsInRow = rowCounts[row];
+    const cellWidth = (safeSize - safeGap * (colsInRow - 1)) / colsInRow;
+    const y = row * (rowHeight + safeGap);
+    for (let col = 0; col < colsInRow; col++) {
+      rects.push({
+        index,
+        row,
+        col,
+        colsInRow,
+        rowCount,
+        x: col * (cellWidth + safeGap),
+        y,
+        width: cellWidth,
+        height: rowHeight,
+      });
+      index += 1;
+    }
+  }
+  return rects;
+}
+
+/**
+ * 가족 규모(1~10인)에 맞는 주간 컬러 콜라주 최대 사진 장수를 계산합니다.
+ * - 1~4인 가족은 기본 4장까지 수용해 기존 동작과 호환
+ * - 5~10인 대가족은 전원 사진이 빠지지 않도록 최대 10장까지 확장
+ */
+export function computeWeeklyCollageLimit(
+  totalMembers: number,
+  participantCount: number
+): number {
+  const familyScale = Math.max(
+    Math.floor(Number(totalMembers) || 0),
+    Math.floor(Number(participantCount) || 0)
+  );
+  return Math.max(4, Math.min(MAX_COLOR_COLLAGE_PHOTOS, familyScale));
+}
 
 /**
  * 12색 주간 컬러 챌린지 팔레트

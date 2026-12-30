@@ -35,6 +35,7 @@ import {
   WeeklyColorArchiveStatus,
   WeeklyCollagePhotoItem,
   getQuarterLabelForWeekKey,
+  getAdaptiveCollageRowCounts,
 } from './colorChallengeConstants';
 import {
   buildPostcardExportPayload,
@@ -311,6 +312,8 @@ export default function ColorArchiveModal({
     const softBg = spec?.softBg || colors.background;
     const borderHex = spec?.borderHex || colors.borderDark;
     const accentHex = spec?.accentTextHex || colors.text.secondary;
+    const rowCounts = getAdaptiveCollageRowCounts(entry.collagePhotos.length);
+    const isDense = rowCounts.length >= 3 || rowCounts.some((c) => c >= 3);
 
     const renderCell = (slotIdx: number) => {
       const photo = entry.collagePhotos[slotIdx];
@@ -318,7 +321,11 @@ export default function ColorArchiveModal({
         return (
           <View
             key={`mini-${entry.weekKey}-${slotIdx}`}
-            style={[styles.postcardMiniCell, { borderColor: borderHex }]}
+            style={[
+              styles.postcardMiniCell,
+              isDense && styles.postcardMiniCellDense,
+              { borderColor: borderHex },
+            ]}
           >
             <Image
               source={{ uri: photo.uri }}
@@ -333,25 +340,41 @@ export default function ColorArchiveModal({
           key={`mini-empty-${entry.weekKey}-${slotIdx}`}
           style={[
             styles.postcardMiniCell,
+            isDense && styles.postcardMiniCellDense,
             styles.collageEmptyCell,
             { backgroundColor: softBg, borderColor: borderHex },
           ]}
         >
-          <Camera size={13} color={accentHex} />
+          <Camera size={isDense ? 10 : 13} color={accentHex} />
         </View>
       );
     };
 
+    let cursor = 0;
     return (
-      <View style={styles.postcardMiniCollage}>
-        <View style={styles.postcardMiniCollageRow}>
-          {renderCell(0)}
-          {renderCell(1)}
-        </View>
-        <View style={styles.postcardMiniCollageRow}>
-          {renderCell(2)}
-          {renderCell(3)}
-        </View>
+      <View
+        style={[
+          styles.postcardMiniCollage,
+          isDense && styles.postcardMiniCollageDense,
+        ]}
+      >
+        {rowCounts.map((cols, rowIdx) => {
+          const startIdx = cursor;
+          cursor += cols;
+          return (
+            <View
+              key={`mini-row-${entry.weekKey}-${rowIdx}`}
+              style={[
+                styles.postcardMiniCollageRow,
+                isDense && styles.postcardMiniCollageRowDense,
+              ]}
+            >
+              {Array.from({ length: cols }, (_, colIdx) =>
+                renderCell(startIdx + colIdx)
+              )}
+            </View>
+          );
+        })}
       </View>
     );
   };
@@ -365,8 +388,13 @@ export default function ColorArchiveModal({
     const borderHex = spec?.borderHex || colors.borderDark;
     const effectiveTotal = Math.max(entry.totalMembers, entry.participantCount, 1);
 
-    const renderLargeCell = (slotIdx: number) => {
+    const largeRowCounts = getAdaptiveCollageRowCounts(entry.collagePhotos.length);
+    const isLargeDense =
+      largeRowCounts.length >= 3 || largeRowCounts.some((c) => c >= 3);
+
+    const renderLargeCell = (slotIdx: number, colsInRow: number) => {
       const photo = entry.collagePhotos[slotIdx];
+      const isCompactPill = colsInRow >= 3;
       if (photo) {
         const sender = resolveSender(
           photo.senderKey,
@@ -377,7 +405,11 @@ export default function ColorArchiveModal({
         return (
           <TouchableOpacity
             key={`large-${entry.weekKey}-${slotIdx}`}
-            style={[styles.postcardLargeCell, { borderColor: borderHex }]}
+            style={[
+              styles.postcardLargeCell,
+              isLargeDense && styles.postcardLargeCellDense,
+              { borderColor: borderHex },
+            ]}
             activeOpacity={0.88}
             onPress={() => handlePressDetailPhoto(photo)}
             accessibilityRole="button"
@@ -388,8 +420,19 @@ export default function ColorArchiveModal({
               style={styles.postcardMiniImage}
               resizeMode="cover"
             />
-            <View style={styles.postcardLargeCellAuthorPill}>
-              <Text style={styles.postcardLargeCellAuthorText} numberOfLines={1}>
+            <View
+              style={[
+                styles.postcardLargeCellAuthorPill,
+                isCompactPill && styles.postcardLargeCellAuthorPillCompact,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.postcardLargeCellAuthorText,
+                  isCompactPill && styles.postcardLargeCellAuthorTextCompact,
+                ]}
+                numberOfLines={1}
+              >
                 {sender.name}
               </Text>
             </View>
@@ -402,11 +445,12 @@ export default function ColorArchiveModal({
           key={`large-empty-${entry.weekKey}-${slotIdx}`}
           style={[
             styles.postcardLargeCell,
+            isLargeDense && styles.postcardLargeCellDense,
             styles.collageEmptyCell,
             { backgroundColor: softBg, borderColor: borderHex },
           ]}
         >
-          <Camera size={22} color={accentHex} />
+          <Camera size={isCompactPill ? 16 : 22} color={accentHex} />
         </View>
       );
     };
@@ -447,16 +491,33 @@ export default function ColorArchiveModal({
             </View>
           </View>
 
-          {/* 큰 2×2 컬러 콜라주 */}
-          <View style={styles.postcardLargeCollage}>
-            <View style={styles.postcardLargeCollageRow}>
-              {renderLargeCell(0)}
-              {renderLargeCell(1)}
-            </View>
-            <View style={styles.postcardLargeCollageRow}>
-              {renderLargeCell(2)}
-              {renderLargeCell(3)}
-            </View>
+          {/* 적응형 컬러 콜라주 (1~10장 빈 칸 없는 벤토 그리드) */}
+          <View
+            style={[
+              styles.postcardLargeCollage,
+              isLargeDense && styles.postcardLargeCollageDense,
+            ]}
+          >
+            {(() => {
+              let cursor = 0;
+              return largeRowCounts.map((cols, rowIdx) => {
+                const startIdx = cursor;
+                cursor += cols;
+                return (
+                  <View
+                    key={`large-row-${entry.weekKey}-${rowIdx}`}
+                    style={[
+                      styles.postcardLargeCollageRow,
+                      isLargeDense && styles.postcardLargeCollageRowDense,
+                    ]}
+                  >
+                    {Array.from({ length: cols }, (_, colIdx) =>
+                      renderLargeCell(startIdx + colIdx, cols)
+                    )}
+                  </View>
+                );
+              });
+            })()}
           </View>
 
           {/* 점선 엽서 구분선 */}

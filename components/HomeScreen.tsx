@@ -1284,23 +1284,6 @@ function HomeScreenComponent({
                 </View>
               </TouchableOpacity>
             </View>
-
-            {/* 실시간 포인트 뱃지 */}
-            <TouchableOpacity
-              style={styles.pointsBadge}
-              onPress={handleNavigateSmallTalk}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.pointsStar}>⭐</Text>
-              <Text
-                style={[
-                  styles.pointsText,
-                  isParentsMode && { fontSize: fs(14) },
-                ]}
-              >
-                {points} pts
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* 가족 멤버 아바타 레일 */}
